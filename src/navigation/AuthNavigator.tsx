@@ -1,0 +1,33 @@
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import LoginScreen from '../features/authentication/screens/LoginScreen';
+import OtpVerifyScreen from '../features/authentication/screens/OtpVerifyScreen';
+import SignUpScreen from '../features/authentication/screens/SignUpScreen';
+import ForgotPasswordScreen from '../features/authentication/screens/ForgotPasswordScreen';
+import TermsScreen from '../features/authentication/screens/TermsScreen';
+import HelpScreen from '../features/authentication/screens/HelpScreen';
+import ReferralDetailsScreen from '../features/authentication/screens/ReferralDetailsScreen';
+import HomeScreen from '../features/authentication/screens/HomeScreen';
+import ProfileScreen from '../features/authentication/screens/ProfileScreen';
+import AccountScreen from '../features/authentication/screens/AccountScreen';
+import { AuthStackParamList } from './types';
+
+const Stack = createNativeStackNavigator<AuthStackParamList>();
+
+const AuthNavigator: React.FC = () => (
+  <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="Login" component={LoginScreen} />
+    <Stack.Screen name="OtpVerify" component={OtpVerifyScreen} />
+    <Stack.Screen name="SignUp" component={SignUpScreen} />
+    <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+    <Stack.Screen name="Terms" component={TermsScreen} />
+    <Stack.Screen name="Help" component={HelpScreen} />
+    <Stack.Screen name="ReferralDetails" component={ReferralDetailsScreen} />
+    <Stack.Screen name="Home" component={HomeScreen} />
+    <Stack.Screen name="Profile" component={ProfileScreen} />
+    <Stack.Screen name="Account" component={AccountScreen} />
+  </Stack.Navigator>
+);
+
+export default AuthNavigator;
