@@ -8,6 +8,7 @@ import { LangProvider } from './context/LangContext';
 import { AudioProvider } from './context/AudioContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import AuthNavigator from './navigation/AuthNavigator';
+import { SignUpProvider } from './context/SignUpContext';
 
 const ThemedApp: React.FC = () => {
   const { mode, palette } = useTheme();
@@ -18,6 +19,9 @@ const ThemedApp: React.FC = () => {
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
         <AudioProvider>
           <NavigationContainer>
+            <SignUpProvider>
+  <AuthNavigator />
+</SignUpProvider>
             <AuthNavigator />
           </NavigationContainer>
         </AudioProvider>
