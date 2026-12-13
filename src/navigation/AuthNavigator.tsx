@@ -4,6 +4,11 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import LoginScreen from '../features/authentication/screens/LoginScreen';
 import OtpVerifyScreen from '../features/authentication/screens/OtpVerifyScreen';
 import SignUpScreen from '../features/authentication/screens/SignUpScreen';
+import KycDetailsScreen from '../features/authentication/screens/KycDetailsScreen';
+import BankDetailsScreen from '../features/authentication/screens/BankDetailsScreen';
+import ServiceSelectionScreen from '../features/authentication/screens/ServiceSelectionScreen';
+import VehicleDetailsScreen from '../features/authentication/screens/VehicleDetailsScreen';
+import OnboardingSubmitScreen from '../features/authentication/screens/OnboardingSubmitScreen';
 import ForgotPasswordScreen from '../features/authentication/screens/ForgotPasswordScreen';
 import TermsScreen from '../features/authentication/screens/TermsScreen';
 import HelpScreen from '../features/authentication/screens/HelpScreen';
@@ -13,26 +18,18 @@ import ProfileScreen from '../features/authentication/screens/ProfileScreen';
 import AccountScreen from '../features/authentication/screens/AccountScreen';
 import { AuthStackParamList } from './types';
 
-import KycDetailsScreen from '../features/authentication/screens/KycDetailsScreen';
-import BankDetailsScreen from '../features/authentication/screens/BankDetailsScreen';
-import ServiceSelectionScreen from '../features/authentication/screens/ServiceSelectionScreen';
-import VehicleDetailsScreen from '../features/authentication/screens/VehicleDetailsScreen';
-import OnboardingSubmitScreen from '../features/authentication/screens/OnboardingSubmitScreen';
-
-
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 const AuthNavigator: React.FC = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
-<Stack.Screen name="SignUp" component={SignUpScreen} />
-<Stack.Screen name="KycDetails" component={KycDetailsScreen} />
-<Stack.Screen name="BankDetails" component={BankDetailsScreen} />
-<Stack.Screen name="ServiceSelection" component={ServiceSelectionScreen} />
-<Stack.Screen name="VehicleDetails" component={VehicleDetailsScreen} />
-<Stack.Screen name="OnboardingSubmit" component={OnboardingSubmitScreen} />
     <Stack.Screen name="Login" component={LoginScreen} />
     <Stack.Screen name="OtpVerify" component={OtpVerifyScreen} />
     <Stack.Screen name="SignUp" component={SignUpScreen} />
+    <Stack.Screen name="KycDetails" component={KycDetailsScreen} />
+    <Stack.Screen name="BankDetails" component={BankDetailsScreen} />
+    <Stack.Screen name="ServiceSelection" component={ServiceSelectionScreen} />
+    <Stack.Screen name="VehicleDetails" component={VehicleDetailsScreen} />
+    <Stack.Screen name="OnboardingSubmit" component={OnboardingSubmitScreen} />
     <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
     <Stack.Screen name="Terms" component={TermsScreen} />
     <Stack.Screen name="Help" component={HelpScreen} />

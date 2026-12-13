@@ -20,9 +20,8 @@ const ThemedApp: React.FC = () => {
         <AudioProvider>
           <NavigationContainer>
             <SignUpProvider>
-  <AuthNavigator />
-</SignUpProvider>
-            <AuthNavigator />
+              <AuthNavigator />
+            </SignUpProvider>
           </NavigationContainer>
         </AudioProvider>
       </View>
