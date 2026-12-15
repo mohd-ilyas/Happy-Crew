@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
+import { calculateAge } from '../components/signUpShared';
+import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Account'>;
 
@@ -14,7 +26,9 @@ type AccountProfile = {
   mobileNumber: string;
   email: string;
   username: string;
+  gender: 'male' | 'female' | '';
   dateOfBirth: string;
+  languagesKnown: string;
   referralCode: string;
 };
 
@@ -84,11 +98,12 @@ const AccountDateField: React.FC<{
           editable={editable}
           onChangeText={(text) => {
             const digits = text.replace(/\D/g, '').slice(0, 8);
-            const formatted = digits.length > 4
-              ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
-              : digits.length > 2
-                ? `${digits.slice(0, 2)}/${digits.slice(2)}`
-                : digits;
+            const formatted =
+              digits.length > 4
+                ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
+                : digits.length > 2
+                  ? `${digits.slice(0, 2)}/${digits.slice(2)}`
+                  : digits;
             onChangeText(formatted);
           }}
           placeholder={editable ? 'dd/mm/yyyy' : 'Not provided'}
@@ -113,30 +128,54 @@ const AccountDateField: React.FC<{
           accessibilityState={{ disabled: !editable }}
         >
           <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
-            <Path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z" stroke="#000" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+            <Path
+              d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
+              stroke="#000"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </Svg>
         </Pressable>
       </View>
-      <Modal visible={showCalendar} transparent animationType="fade" onRequestClose={() => setShowCalendar(false)}>
+      <Modal
+        visible={showCalendar}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCalendar(false)}
+      >
         <View style={styles.modalBackdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCalendar(false)} />
           <View style={styles.calendarCard}>
             <View style={styles.calendarHeader}>
-              <Pressable onPress={() => changeMonth(-1)} accessibilityRole="button" accessibilityLabel="Previous month">
+              <Pressable
+                onPress={() => changeMonth(-1)}
+                accessibilityRole="button"
+                accessibilityLabel="Previous month"
+              >
                 <Text style={styles.monthArrow}>‹</Text>
               </Pressable>
               <Text style={styles.calendarTitle}>
-                {new Intl.DateTimeFormat('en', { month: 'long' }).format(new Date(calendarYear, calendarMonth, 1))} {calendarYear}
+                {new Intl.DateTimeFormat('en', { month: 'long' }).format(
+                  new Date(calendarYear, calendarMonth, 1)
+                )}{' '}
+                {calendarYear}
               </Text>
-              <Pressable onPress={() => changeMonth(1)} accessibilityRole="button" accessibilityLabel="Next month">
+              <Pressable
+                onPress={() => changeMonth(1)}
+                accessibilityRole="button"
+                accessibilityLabel="Next month"
+              >
                 <Text style={styles.monthArrow}>›</Text>
               </Pressable>
             </View>
             <View style={styles.calendarGrid}>
               {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
-                <Text key={`weekday-${index}`} style={styles.calendarWeekday}>{day}</Text>
+                <Text key={`weekday-${index}`} style={styles.calendarWeekday}>
+                  {day}
+                </Text>
               ))}
-              {days.map((day, index) => (
+              {days.map((day, index) =>
                 day === null ? (
                   <View key={`empty-${index}`} style={styles.calendarDay} />
                 ) : (
@@ -144,7 +183,9 @@ const AccountDateField: React.FC<{
                     key={`day-${day}`}
                     style={styles.calendarDay}
                     onPress={() => {
-                      onChangeText(`${String(day).padStart(2, '0')}/${String(calendarMonth + 1).padStart(2, '0')}/${calendarYear}`);
+                      onChangeText(
+                        `${String(day).padStart(2, '0')}/${String(calendarMonth + 1).padStart(2, '0')}/${calendarYear}`
+                      );
                       setShowCalendar(false);
                     }}
                     accessibilityRole="button"
@@ -152,7 +193,7 @@ const AccountDateField: React.FC<{
                     <Text style={styles.calendarDayText}>{day}</Text>
                   </Pressable>
                 )
-              ))}
+              )}
             </View>
           </View>
         </View>
@@ -168,13 +209,24 @@ const AccountScreen: React.FC = () => {
     mobileNumber: '',
     email: '',
     username: '',
+    gender: '',
     dateOfBirth: '',
+    languagesKnown: '',
     referralCode: '',
   });
   const [isEditing, setIsEditing] = useState(false);
   const [showSaveNotice, setShowSaveNotice] = useState(false);
 
-  const updateProfile = (field: keyof AccountProfile, value: string) => {
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const computedAge = calculateAge(profile.dateOfBirth);
+
+  const updateProfile = <K extends keyof AccountProfile>(field: K, value: AccountProfile[K]) => {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
@@ -189,10 +241,62 @@ const AccountScreen: React.FC = () => {
     setIsEditing(true);
   };
 
+  const showNotice = (title: string, message: string) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}: ${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setPasswordError('');
+    if (!currentPassword || !newPassword || !confirmNewPassword) {
+      setPasswordError('Please fill in all password fields.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('New password and confirm password do not match.');
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) {
+          setPasswordError(error.message);
+          return;
+        }
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setShowChangePasswordModal(false);
+      showNotice('Success', 'Password updated successfully.');
+    } catch (err: any) {
+      setPasswordError(err?.message ?? 'Unable to update password.');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable style={styles.back} onPress={() => navigation.goBack()} accessibilityRole="button"><Text style={styles.backText}>←</Text></Pressable>
+        <Pressable
+          style={styles.back}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Text style={styles.backText}>←</Text>
+        </Pressable>
         <Pressable
           style={styles.saveButton}
           onPress={handleEditSavePress}
@@ -202,16 +306,25 @@ const AccountScreen: React.FC = () => {
           <Text style={styles.saveText}>{isEditing ? 'SAVE' : 'EDIT'}</Text>
         </Pressable>
       </View>
+
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         <View style={styles.profileCard}>
-          <View style={styles.profileIcon}><Svg width={38} height={38} viewBox="0 0 24 24" fill="none"><Path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2" stroke="#000" strokeWidth={1.5} /></Svg></View>
-          <View style={styles.profileDetails}>
-            <Text style={styles.profileName}>{profile.fullName || 'Profile details'}</Text>
-            <Text style={styles.profileMeta}>Account information</Text>
+          <View style={styles.profileIcon}>
+            <Svg width={38} height={38} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
+                stroke="#000"
+                strokeWidth={1.5}
+              />
+            </Svg>
           </View>
-          <View style={styles.riderIdInfo} accessibilityLabel="Rider ID: Not available">
-            <Text style={styles.riderIdLabel}>RIDER ID</Text>
-            <Text style={styles.riderIdValue}>Not available</Text>
+          <View style={styles.profileDetails}>
+            <Text style={styles.profileName}>{profile.fullName || 'Pranay Swaroop'}</Text>
+            <Text style={styles.profileMeta}>4.5 ★   By 405   👤</Text>
+          </View>
+          <View style={styles.crewIdInfo} accessibilityLabel="crew ID: Not available">
+            <Text style={styles.crewIdLabel}>CREW ID</Text>
+            <Text style={styles.crewIdValue}>Not available</Text>
           </View>
         </View>
 
@@ -233,10 +346,12 @@ const AccountScreen: React.FC = () => {
           value={profile.mobileNumber}
           editable={isEditing}
           placeholder="Enter mobile number"
-          onChangeText={(value) => updateProfile('mobileNumber', value)}
+          onChangeText={(value) =>
+            updateProfile('mobileNumber', value.replace(/\D/g, '').slice(0, 10))
+          }
         />
         <AccountField
-          label="Email ID"
+          label="Gmail"
           value={profile.email}
           editable={isEditing}
           placeholder="Enter email address"
@@ -249,46 +364,156 @@ const AccountScreen: React.FC = () => {
           placeholder="Enter username"
           onChangeText={(value) => updateProfile('username', value)}
         />
-        <Text style={styles.section}>Change Password</Text>
-        <AccountField label="Gender" value="Not provided" />
+
+        <View style={styles.field}>
+          <Text style={styles.label}>PASSWORD</Text>
+          <Pressable
+            style={styles.changePasswordButton}
+            onPress={() => {
+              setPasswordError('');
+              setShowChangePasswordModal(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Change Password"
+          >
+            <Text style={styles.changePasswordText}>CHANGE PASSWORD</Text>
+          </Pressable>
+        </View>
+
         <View style={styles.row}>
           <AccountDateField
-            label="Date of birth"
+            label="DOB"
             value={profile.dateOfBirth}
             editable={isEditing}
             onChangeText={(value) => updateProfile('dateOfBirth', value)}
           />
           <View style={styles.fieldSmall}>
             <Text style={styles.label}>AGE</Text>
-            <TextInput style={styles.input} value="Not available" editable={false} />
+            <TextInput
+              style={styles.input}
+              value={computedAge || 'Not available'}
+              editable={false}
+            />
           </View>
         </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>YOUR GENDER</Text>
+          <View style={styles.row}>
+            {(['male', 'female'] as const).map((option) => {
+              const selected = profile.gender === option;
+              return (
+                <Pressable
+                  key={option}
+                  style={[
+                    styles.genderBox,
+                    selected && styles.genderBoxSelected,
+                    !isEditing && styles.genderBoxReadOnly,
+                  ]}
+                  onPress={() => {
+                    if (isEditing) updateProfile('gender', option);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.genderText, selected && styles.genderTextSelected]}>
+                    {option === 'male' ? 'MALE' : 'FEMALE'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         <AccountField
-          label="Referral code"
+          label="Languages Known"
+          value={profile.languagesKnown}
+          editable={isEditing}
+          placeholder="Enter languages known"
+          onChangeText={(value) => updateProfile('languagesKnown', value)}
+        />
+        <AccountField
+          label="Your Referral Code"
           value={profile.referralCode}
           editable={isEditing}
           placeholder="Enter referral code"
           onChangeText={(value) => updateProfile('referralCode', value)}
         />
 
-        <Text style={styles.section}>KYC Documents</Text>
-        <AccountField label="Aadhaar card number" value="Not provided" />
-        <AccountField label="Aadhaar card front" value="Not uploaded" />
-        <AccountField label="Aadhaar card back" value="Not uploaded" />
-        <AccountField label="PAN card number" value="Not provided" />
-        <AccountField label="PAN card front" value="Not uploaded" />
-        <AccountField label="PAN card back" value="Not uploaded" />
-        <AccountField label="Driving licence number" value="Not provided" />
-        <AccountField label="Driving licence front" value="Not uploaded" />
-        <AccountField label="Driving licence back" value="Not uploaded" />
-        <AccountField label="Fitness certificate number" value="Not provided" />
-        <AccountField label="Fitness certificate front" value="Not uploaded" />
-        <AccountField label="Fitness certificate back" value="Not uploaded" />
-        <AccountField label="Police NOC front" value="Not uploaded" />
-        <AccountField label="Police NOC back" value="Not uploaded" />
-
-        <Pressable style={styles.deleteButton} accessibilityRole="button"><Text style={styles.deleteText}>DELETE ACCOUNT</Text></Pressable>
+        <Text style={styles.footer}>© All Rights Reserved with EvoRES Technology LLP</Text>
       </ScrollView>
+
+      <Modal
+        visible={showChangePasswordModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowChangePasswordModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowChangePasswordModal(false)}
+          />
+          <View style={styles.passwordModalCard}>
+            <Text style={styles.passwordModalTitle}>Change Password</Text>
+
+            <Text style={styles.label}>CURRENT PASSWORD</Text>
+            <TextInput
+              style={[styles.input, styles.modalInput]}
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              placeholder="Enter current password"
+              placeholderTextColor="#777"
+              secureTextEntry
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.label}>NEW PASSWORD</Text>
+            <TextInput
+              style={[styles.input, styles.modalInput]}
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="Enter new password"
+              placeholderTextColor="#777"
+              secureTextEntry
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.label}>CONFIRM NEW PASSWORD</Text>
+            <TextInput
+              style={[styles.input, styles.modalInput]}
+              value={confirmNewPassword}
+              onChangeText={setConfirmNewPassword}
+              placeholder="Re-enter new password"
+              placeholderTextColor="#777"
+              secureTextEntry
+              autoCapitalize="none"
+            />
+
+            {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                style={styles.modalCancelButton}
+                onPress={() => setShowChangePasswordModal(false)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalCancelText}>CANCEL</Text>
+              </Pressable>
+              <Pressable
+                style={styles.modalUpdateButton}
+                onPress={handleChangePassword}
+                disabled={savingPassword}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalUpdateText}>
+                  {savingPassword ? 'SAVING...' : 'UPDATE'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -296,19 +521,61 @@ const AccountScreen: React.FC = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF' },
   scrollView: { flex: 1 },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
-  back: { width: 34, height: 34, borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  topBar: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+  },
+  back: {
+    width: 34,
+    height: 34,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   backText: { fontSize: 20, color: '#000' },
   content: { flexGrow: 1, paddingHorizontal: 8, paddingBottom: 20 },
-  profileCard: { minHeight: 92, borderWidth: 2, borderColor: '#000', flexDirection: 'row', alignItems: 'center', padding: 10, marginBottom: 10 },
-  profileIcon: { width: 62, height: 62, borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  profileCard: {
+    minHeight: 92,
+    borderWidth: 2,
+    borderColor: '#000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    marginBottom: 10,
+  },
+  profileIcon: {
+    width: 62,
+    height: 62,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
   profileDetails: { flex: 1, minWidth: 0 },
-  profileName: { fontSize: 18, fontWeight: '800' },
-  profileMeta: { marginTop: 6, fontSize: 11, fontWeight: '700' },
-  riderIdInfo: { alignItems: 'flex-end', marginLeft: 8 },
-  riderIdLabel: { fontSize: 8, fontWeight: '900' },
-  riderIdValue: { maxWidth: 84, marginTop: 4, fontSize: 9, fontWeight: '700', textAlign: 'right' },
-  saveButton: { marginLeft: 'auto', backgroundColor: '#000', paddingHorizontal: 10, height: 30, justifyContent: 'center' },
+  profileName: { fontSize: 18, fontWeight: '800', color: '#000' },
+  profileMeta: { marginTop: 6, fontSize: 11, fontWeight: '700', color: '#000' },
+  crewIdInfo: { alignItems: 'flex-end', marginLeft: 8 },
+  crewIdLabel: { fontSize: 8, fontWeight: '900', color: '#000' },
+  crewIdValue: {
+    maxWidth: 84,
+    marginTop: 4,
+    fontSize: 9,
+    fontWeight: '700',
+    textAlign: 'right',
+    color: '#000',
+  },
+  saveButton: {
+    marginLeft: 'auto',
+    backgroundColor: '#000',
+    paddingHorizontal: 10,
+    height: 30,
+    justifyContent: 'center',
+  },
   saveText: { color: '#FFF', fontSize: 9, fontWeight: '800' },
   saveNotice: { color: '#8A4B08', fontSize: 11, marginBottom: 10 },
   field: { marginBottom: 9 },
@@ -316,24 +583,156 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   fieldSmall: { flex: 1, marginBottom: 9 },
   label: { fontSize: 8, fontWeight: '900', color: '#000', marginBottom: 3 },
-  input: { height: 34, borderWidth: 2, borderColor: '#000', paddingHorizontal: 8, fontSize: 11, color: '#000' },
+  input: {
+    height: 34,
+    borderWidth: 2,
+    borderColor: '#000',
+    paddingHorizontal: 8,
+    fontSize: 11,
+    color: '#000',
+  },
   editableInput: { backgroundColor: '#FFF' },
+  changePasswordButton: {
+    height: 34,
+    borderWidth: 2,
+    borderColor: '#000',
+    backgroundColor: '#F2F2F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  changePasswordText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#000',
+    letterSpacing: 0.6,
+  },
+  genderBox: {
+    flex: 1,
+    height: 34,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFF',
+  },
+  genderBoxSelected: {
+    backgroundColor: '#000',
+  },
+  genderBoxReadOnly: {
+    opacity: 0.85,
+  },
+  genderText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000',
+  },
+  genderTextSelected: {
+    color: '#FFF',
+  },
   dateInputRow: { flexDirection: 'row', borderWidth: 2, borderColor: '#000', height: 34 },
   dateInput: { flex: 1, height: 30, borderWidth: 0 },
-  calendarButton: { width: 36, height: 30, borderLeftWidth: 1, borderLeftColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  calendarButton: {
+    width: 36,
+    height: 30,
+    borderLeftWidth: 1,
+    borderLeftColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   disabledCalendarButton: { opacity: 0.4 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.35)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  calendarCard: { width: '100%', maxWidth: 340, backgroundColor: '#FFF', borderWidth: 2, borderColor: '#000', padding: 12 },
-  calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  calendarCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFF',
+    borderWidth: 2,
+    borderColor: '#000',
+    padding: 12,
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
   monthArrow: { fontSize: 26, color: '#000', paddingHorizontal: 8 },
   calendarTitle: { fontSize: 14, fontWeight: '700', color: '#000' },
   calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calendarWeekday: { width: '14.285%', textAlign: 'center', fontSize: 11, fontWeight: '700', paddingVertical: 8 },
+  calendarWeekday: {
+    width: '14.285%',
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '700',
+    paddingVertical: 8,
+  },
   calendarDay: { width: '14.285%', height: 38, alignItems: 'center', justifyContent: 'center' },
   calendarDayText: { color: '#000', fontSize: 12 },
-  section: { backgroundColor: '#F2F2F2', height: 28, textAlign: 'center', textAlignVertical: 'center', fontSize: 9, fontWeight: '900', marginBottom: 9 },
-  deleteButton: { height: 38, borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  deleteText: { fontSize: 11, fontWeight: '900' },
+  passwordModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFF',
+    borderWidth: 2,
+    borderColor: '#000',
+    padding: 14,
+  },
+  passwordModalTitle: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#000',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  modalInput: {
+    marginBottom: 10,
+  },
+  errorText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#b10000',
+    marginBottom: 8,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  modalCancelButton: {
+    flex: 1,
+    height: 34,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000',
+  },
+  modalUpdateButton: {
+    flex: 1,
+    height: 34,
+    backgroundColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalUpdateText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFF',
+  },
+  footer: {
+    marginTop: 14,
+    textAlign: 'center',
+    fontSize: 10,
+    color: '#000',
+  },
 });
 
 export default AccountScreen;

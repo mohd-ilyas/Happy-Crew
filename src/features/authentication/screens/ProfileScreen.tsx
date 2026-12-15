@@ -58,11 +58,10 @@ const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
 
-  const menu = [
+ const menu = [
     'Wallet',
     'History',
-    'Services',
-    'Vehicles',
+    'KYC',
     'Customer Support',
     'Help',
     'Announcements',
