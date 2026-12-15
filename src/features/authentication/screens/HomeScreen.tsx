@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -16,6 +16,18 @@ type TabKey = 'home' | 'history' | 'profile';
 
 const AUDIO_ANNOUNCEMENT =
   'Happy Crew. Hey Pranay. Welcome back. Your profile is under verification. We will let you know once your verification is completed.';
+
+const BellIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9ZM13.73 21a2 2 0 0 1-3.46 0"
+      stroke={color}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
 
 const BottomIcon: React.FC<{
   type: TabKey;
@@ -65,6 +77,8 @@ const HomeScreen: React.FC = () => {
   const { palette } = useTheme();
   const { t } = useLang();
   const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [isOnline, setIsOnline] = useState(true);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
 
@@ -98,16 +112,74 @@ const HomeScreen: React.FC = () => {
               {t('tagline').toUpperCase()}
             </Text>
           </View>
-          <View style={[styles.speakerFrame, { borderColor: palette.border }]}>
-            <View style={styles.speakerButton}>
-              <AudioButton />
+          <View style={styles.headerActions}>
+            <View style={[styles.speakerFrame, { borderColor: palette.border }]}>
+              <View style={styles.speakerButton}>
+                <AudioButton />
+              </View>
             </View>
+            <Pressable
+              style={[styles.bellFrame, { borderColor: palette.border }]}
+              onPress={() => setShowNotificationsModal(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+            >
+              <BellIcon color={palette.text} />
+              <View style={[styles.bellDot, { backgroundColor: palette.text }]} />
+            </Pressable>
           </View>
         </View>
 
-        <View style={styles.welcome}>
-          <Text style={[styles.greeting, { color: palette.text }]}>Hey Pranay!!!</Text>
-          <Text style={[styles.greeting, { color: palette.text }]}>Welcome Back</Text>
+        <View style={styles.welcomeRow}>
+          <View style={styles.welcome}>
+            <Text style={[styles.greeting, { color: palette.text }]}>Hey Pranay!!!</Text>
+            <Text style={[styles.greeting, { color: palette.text }]}>Welcome Back</Text>
+          </View>
+
+          <View style={styles.toggleRow}>
+            <Text
+              style={[
+                styles.toggleLabel,
+                { color: isOnline ? palette.text : '#777777' },
+                isOnline && styles.toggleLabelActive,
+              ]}
+            >
+              Online
+            </Text>
+            <Pressable
+              style={[
+                styles.toggleTrack,
+                {
+                  borderColor: palette.border,
+                  backgroundColor: isOnline ? palette.background : '#E5E5E5',
+                },
+              ]}
+              onPress={() => setIsOnline((prev) => !prev)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: isOnline }}
+              accessibilityLabel="Online or Offline status"
+            >
+              <View
+                style={[
+                  styles.toggleThumb,
+                  {
+                    borderColor: palette.border,
+                    backgroundColor: isOnline ? palette.text : '#FFFFFF',
+                  },
+                  isOnline ? styles.toggleThumbLeft : styles.toggleThumbRight,
+                ]}
+              />
+            </Pressable>
+            <Text
+              style={[
+                styles.toggleLabel,
+                { color: !isOnline ? palette.text : '#777777' },
+                !isOnline && styles.toggleLabelActive,
+              ]}
+            >
+              Offline
+            </Text>
+          </View>
         </View>
 
         <View style={styles.messageContainer}>
@@ -181,6 +253,44 @@ const HomeScreen: React.FC = () => {
           {'\u00A9'} All Rights Reserved with EvoRES Technology LLP
         </Text>
       </View>
+
+      <Modal
+        visible={showNotificationsModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowNotificationsModal(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setShowNotificationsModal(false)}
+        >
+          <View
+            style={[
+              styles.notificationSheet,
+              { backgroundColor: palette.background, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.notificationTitle, { color: palette.text }]}>
+              Notifications
+            </Text>
+            <View style={[styles.notificationItem, { borderColor: palette.border }]}>
+              <Text style={[styles.notificationItemTitle, { color: palette.text }]}>
+                Profile Verification Pending
+              </Text>
+              <Text style={[styles.notificationItemBody, { color: palette.text }]}>
+                Your documents are under review. You will be notified once approved.
+              </Text>
+            </View>
+            <Pressable
+              style={styles.notificationCloseButton}
+              onPress={() => setShowNotificationsModal(false)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.notificationCloseText}>CLOSE</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -233,11 +343,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textAlign: 'center',
   },
-  speakerFrame: {
+  headerActions: {
     position: 'absolute',
     right: 0,
-    width: 42,
-    height: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 6,
+  },
+  speakerFrame: {
+    width: 38,
+    height: 38,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -246,14 +361,68 @@ const styles = StyleSheet.create({
   speakerButton: {
     transform: [{ scale: 0.72 }],
   },
-  welcome: {
+  bellFrame: {
+    width: 38,
+    height: 38,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 6,
+    right: 7,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  welcomeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     marginBottom: 20,
+  },
+  welcome: {
     gap: 4,
   },
   greeting: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 6,
+    marginTop: 2,
+  },
+  toggleLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  toggleLabelActive: {
+    fontWeight: '800',
+  },
+  toggleTrack: {
+    width: 46,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    paddingHorizontal: 2,
+    justifyContent: 'center',
+  },
+  toggleThumb: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+  },
+  toggleThumbLeft: {
+    alignSelf: 'flex-start',
+  },
+  toggleThumbRight: {
+    alignSelf: 'flex-end',
   },
   messageContainer: {
     flex: 1,
@@ -305,6 +474,51 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 10,
     lineHeight: 13,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  notificationSheet: {
+    width: '100%',
+    maxWidth: 320,
+    borderWidth: 2,
+    padding: 16,
+  },
+  notificationTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  notificationItem: {
+    borderWidth: 1.5,
+    padding: 12,
+    marginBottom: 14,
+  },
+  notificationItemTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  notificationItemBody: {
+    fontSize: 10,
+    lineHeight: 15,
+  },
+  notificationCloseButton: {
+    minHeight: 36,
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notificationCloseText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
 });
 
