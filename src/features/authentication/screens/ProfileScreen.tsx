@@ -9,25 +9,90 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Profile'>;
+type TabKey = 'home' | 'history' | 'profile';
+
+const BottomIcon: React.FC<{
+  type: TabKey;
+  active?: boolean;
+  inactiveColor: string;
+}> = ({ type, active = false, inactiveColor }) => {
+  const color = active ? '#1686F8' : inactiveColor;
+
+  if (type === 'home') {
+    return (
+      <Svg width={27} height={27} viewBox="0 0 24 24" fill="none">
+        <Path d="m2 11 10-8 10 8v10h-7v-7H9v7H2V11Z" fill={color} />
+        <Path d="M17 4h3v4l-3-2.4V4Z" fill={color} />
+      </Svg>
+    );
+  }
+
+  if (type === 'history') {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M12 7v5l3 2m5-2a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+          stroke={color}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width={28} height={27} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-2a8 8 0 0 1 16 0v2H4Z"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+      {active ? <Path d="M4 19h16v2H4z" fill={color} /> : null}
+    </Svg>
+  );
+};
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
 
-  const menu = ['Wallet', 'History', 'Services', 'Vehicles', 'Customer Support', 'Help', 'Announcements', 'Settings', 'Terms & Conditions', 'About'];
+  const menu = [
+    'Wallet',
+    'History',
+    'Services',
+    'Vehicles',
+    'Customer Support',
+    'Help',
+    'Announcements',
+    'Settings',
+    'Terms & Conditions',
+    'About',
+  ];
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-        <Pressable style={styles.profileCard} onPress={() => navigation.navigate('Account')} accessibilityRole="button">
+        <Pressable
+          style={styles.profileCard}
+          onPress={() => navigation.navigate('Account')}
+          accessibilityRole="button"
+        >
           <View style={styles.profileIcon}>
             <Svg width={44} height={44} viewBox="0 0 24 24" fill="none">
-              <Path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2" stroke="#000" strokeWidth={1.5} />
+              <Path
+                d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
+                stroke="#000"
+                strokeWidth={1.5}
+              />
             </Svg>
           </View>
           <View>
             <Text style={styles.profileName}>Pranay Swaroop</Text>
-            <Text style={styles.profileMeta}>4.5 <Text>★</Text>  By 495  <Text>👤</Text></Text>
+            <Text style={styles.profileMeta}>
+              4.5 <Text>★</Text>  By 495  <Text>👤</Text>
+            </Text>
           </View>
         </Pressable>
         {menu.map((item) => (
@@ -40,38 +105,130 @@ const ProfileScreen: React.FC = () => {
             <Text style={styles.menuText}>{item}</Text>
           </Pressable>
         ))}
-        <Pressable style={styles.menuItem} onPress={() => navigation.navigate('Login')} accessibilityRole="button">
+        <Pressable
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('Login')}
+          accessibilityRole="button"
+        >
           <Text style={styles.menuText}>Logout</Text>
         </Pressable>
       </ScrollView>
-      <Text style={styles.footer}>© All Rights Reserved with EvoRES Technology LLP</Text>
-      <View style={styles.bottomNav}>
-        <Pressable style={styles.navButton} onPress={() => navigation.navigate('Home')} accessibilityRole="button">
-          <Text style={styles.navText}>⌂</Text>
-        </Pressable>
-        <Pressable style={styles.navButton} accessibilityRole="button"><Text style={styles.navText}>◷</Text></Pressable>
-        <Pressable style={[styles.navButton, styles.navActive]} accessibilityRole="button"><Text style={[styles.navText, styles.navTextActive]}>♙</Text></Pressable>
+
+      <View style={[styles.bottomArea, { backgroundColor: palette.background }]}>
+        <View style={[styles.bottomNav, { borderColor: palette.border }]}>
+          <Pressable
+            style={styles.navItem}
+            onPress={() => navigation.navigate('Home')}
+            accessibilityRole="button"
+            accessibilityLabel="Home"
+            accessibilityState={{ selected: false }}
+          >
+            <BottomIcon type="home" active={false} inactiveColor={palette.text} />
+          </Pressable>
+          <Pressable
+            style={styles.navItem}
+            onPress={() => navigation.navigate('Home')}
+            accessibilityRole="button"
+            accessibilityLabel="History"
+            accessibilityState={{ selected: false }}
+          >
+            <BottomIcon type="history" active={false} inactiveColor={palette.text} />
+          </Pressable>
+          <Pressable
+            style={styles.navItem}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+            accessibilityState={{ selected: true }}
+          >
+            <BottomIcon type="profile" active={true} inactiveColor={palette.text} />
+          </Pressable>
+        </View>
+        <Text style={[styles.footer, { color: palette.text }]}>
+          {'\u00A9'} All Rights Reserved with EvoRES Technology LLP
+        </Text>
       </View>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  scrollView: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 32, paddingBottom: 12 },
-  profileCard: { height: 132, borderWidth: 2, borderColor: '#000', flexDirection: 'row', alignItems: 'center', padding: 16, marginBottom: 16 },
-  profileIcon: { width: 96, height: 96, borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
-  profileName: { fontSize: 22, fontWeight: '800', color: '#000' },
-  profileMeta: { marginTop: 8, fontSize: 13, fontWeight: '700' },
-  menuItem: { height: 56, borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  menuText: { fontSize: 16, fontWeight: '800', color: '#000' },
-  footer: { textAlign: 'center', fontSize: 10, color: '#777', paddingVertical: 8 },
-  bottomNav: { height: 74, borderTopWidth: 2, borderTopColor: '#000', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
-  navButton: { width: '31%', height: 58, borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center' },
-  navActive: { backgroundColor: '#000' },
-  navText: { fontSize: 24, color: '#000' },
-  navTextActive: { color: '#FFF' },
+  screen: {
+    flex: 1,
+    paddingHorizontal: 16,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    flexGrow: 1,
+    paddingTop: 32,
+    paddingBottom: 12,
+  },
+  profileCard: {
+    height: 132,
+    borderWidth: 2,
+    borderColor: '#000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    marginBottom: 16,
+  },
+  profileIcon: {
+    width: 96,
+    height: 96,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  profileName: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#000',
+  },
+  profileMeta: {
+    marginTop: 8,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  menuItem: {
+    height: 56,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  menuText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#000',
+  },
+  bottomArea: {
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  bottomNav: {
+    height: 48,
+    borderWidth: 1.5,
+    borderRadius: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  navItem: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: {
+    marginTop: 8,
+    textAlign: 'center',
+    fontSize: 10,
+    lineHeight: 13,
+  },
 });
 
 export default ProfileScreen;
