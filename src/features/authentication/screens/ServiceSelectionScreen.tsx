@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -8,9 +8,32 @@ import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { SignUpShell } from '../components/SignUpShell';
-import { signUpStyles } from '../components/signUpShared';
+import {
+  ServiceOption,
+  ServiceTier,
+  signUpStyles,
+  VehicleCategory,
+} from '../components/signUpShared';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'ServiceSelection'>;
+
+const VEHICLE_TYPE_CARDS: readonly {
+  option: ServiceOption;
+  label: string;
+  category: VehicleCategory;
+}[] = [
+  { option: '2W', label: '2W', category: 'twoWheeler' },
+  { option: '3W', label: '3W', category: 'threeWheeler' },
+  { option: '4W', label: '4W', category: 'fourWheeler' },
+];
+
+const FOUR_WHEELER_TIERS: readonly {
+  tier: ServiceTier;
+  label: string;
+}[] = [
+  { tier: 'commercialVehicle', label: 'Commercial Vehicle' },
+  { tier: 'privateVehicle', label: 'Private Vehicle' },
+];
 
 const ServiceSelectionScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
@@ -19,35 +42,38 @@ const ServiceSelectionScreen: React.FC = () => {
   const {
     serviceOption,
     setServiceOption,
-    selectedDriverService,
-    setSelectedDriverService,
+    serviceTier,
+    setServiceTier,
     setVehicleCategory,
     setVehicleStepError,
   } = useSignUp();
 
-  const serviceOptions =
-    selectedDriverService === 'intercity'
-      ? ([
-          ['commercialCarTaxi', 'serviceCommercialCarTaxi', 'fourWheeler'],
-          ['carPooling', 'serviceCarPooling', 'fourWheeler'],
-        ] as const)
-      : ([
-          ['twoWheeler', 'vehicleTwoWheeler', 'twoWheeler'],
-          ['threeWheeler', 'vehicleThreeWheeler', 'threeWheeler'],
-          ['fourWheeler', 'vehicleFourWheeler', 'fourWheeler'],
-        ] as const);
+  const [showFourWheelerTier, setShowFourWheelerTier] = useState(
+    serviceOption === '4W' && serviceTier !== null,
+  );
+
+  const canContinue = showFourWheelerTier
+    ? serviceTier !== null
+    : serviceOption !== null;
+
+  const handleContinue = () => {
+    if (!showFourWheelerTier && serviceOption === '4W') {
+      setShowFourWheelerTier(true);
+      return;
+    }
+    navigation.navigate('VehicleDetails');
+  };
 
   return (
     <SignUpShell step={4} showSkip>
       <View style={styles.form}>
         <View style={styles.serviceSelectionHeader}>
-          {selectedDriverService ? (
+          {showFourWheelerTier ? (
             <Pressable
               style={styles.serviceSelectionBackButton}
               onPress={() => {
-                setSelectedDriverService(null);
-                setServiceOption(null);
-                setVehicleCategory(null);
+                setShowFourWheelerTier(false);
+                setServiceTier(null);
               }}
               accessibilityRole="button"
               accessibilityLabel={t('back')}
@@ -60,69 +86,63 @@ const ServiceSelectionScreen: React.FC = () => {
           <Text style={styles.serviceSelectionTitle}>{t('serviceSelection')}</Text>
           <View style={styles.serviceSelectionSpacer} />
         </View>
-        {selectedDriverService ? (
-          <>
-            <Text style={styles.serviceSelectionSubtitle}>
-              {t(selectedDriverService === 'intercity' ? 'serviceIntercity' : 'serviceIntracity')}:
-              [{t(selectedDriverService === 'intercity' ? 'serviceLongDistance' : 'serviceInsideCity')}]
-            </Text>
-            <View style={styles.driverServiceCards}>
-              {serviceOptions.map(([option, labelKey, category]) => (
-                <Pressable
-                  key={option}
-                  style={[
-                    styles.driverServiceCard,
-                    serviceOption === option && styles.driverServiceCardSelected,
-                  ]}
-                  onPress={() => {
-                    setServiceOption(option);
-                    setVehicleCategory(category);
-                    setVehicleStepError('');
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: serviceOption === option }}
-                  accessibilityLabel={t(labelKey)}
-                >
-                  <Text style={styles.driverServiceCardText}>{t(labelKey)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        ) : (
+
+        {showFourWheelerTier ? (
           <View style={styles.driverServiceCards}>
-            {([
-              ['intercity', 'serviceIntercity', 'serviceLongDistance'],
-              ['intracity', 'serviceIntracity', 'serviceInsideCity'],
-            ] as const).map(([service, labelKey, descriptorKey]) => (
+            {FOUR_WHEELER_TIERS.map(({ tier, label }) => (
               <Pressable
-                key={service}
-                style={({ pressed }) => [
+                key={tier}
+                style={[
                   styles.driverServiceCard,
-                  pressed && styles.driverServiceCardSelected,
+                  serviceTier === tier && styles.driverServiceCardSelected,
                 ]}
                 onPress={() => {
-                  setSelectedDriverService(service);
-                  setServiceOption(null);
-                  setVehicleCategory(null);
+                  setServiceTier(tier);
                   setVehicleStepError('');
                 }}
-                accessibilityRole="button"
-                accessibilityLabel={`${t(labelKey)}: [${t(descriptorKey)}]`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: serviceTier === tier }}
+                accessibilityLabel={label}
               >
-                <Text style={styles.driverServiceCardText}>{t(labelKey)}</Text>
-                <Text style={styles.driverServiceCardDescription}>[{t(descriptorKey)}]</Text>
+                <Text style={styles.driverServiceCardText}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.driverServiceCards}>
+            {VEHICLE_TYPE_CARDS.map(({ option, label, category }) => (
+              <Pressable
+                key={option}
+                style={[
+                  styles.driverServiceCard,
+                  serviceOption === option && styles.driverServiceCardSelected,
+                ]}
+                onPress={() => {
+                  setServiceOption(option);
+                  setVehicleCategory(category);
+                  if (option !== '4W') {
+                    setServiceTier(null);
+                  }
+                  setVehicleStepError('');
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: serviceOption === option }}
+                accessibilityLabel={label}
+              >
+                <Text style={styles.driverServiceCardText}>{label}</Text>
               </Pressable>
             ))}
           </View>
         )}
+
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
             pressed && styles.pressed,
-            !serviceOption && styles.continueButtonDisabled,
+            !canContinue && styles.continueButtonDisabled,
           ]}
-          onPress={() => navigation.navigate('VehicleDetails')}
-          disabled={!serviceOption}
+          onPress={handleContinue}
+          disabled={!canContinue}
           accessibilityRole="button"
         >
           <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>

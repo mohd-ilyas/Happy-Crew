@@ -12,7 +12,6 @@ import {
   CalendarDropdown,
   CalendarTarget,
   CameraIcon,
-  DriverService,
   FormErrors,
   FormValues,
   Gender,
@@ -24,6 +23,7 @@ import {
   RegistrationDocumentAsset,
   RegistrationDocumentField,
   ServiceOption,
+  ServiceTier,
   signUpStyles,
   VehicleCategory,
   VehicleField,
@@ -45,8 +45,8 @@ interface SignUpContextValue {
   setBank: React.Dispatch<React.SetStateAction<BankValues>>;
   serviceOption: ServiceOption | null;
   setServiceOption: React.Dispatch<React.SetStateAction<ServiceOption | null>>;
-  selectedDriverService: DriverService | null;
-  setSelectedDriverService: React.Dispatch<React.SetStateAction<DriverService | null>>;
+  serviceTier: ServiceTier | null;
+  setServiceTier: React.Dispatch<React.SetStateAction<ServiceTier | null>>;
   vehicleCategory: VehicleCategory | null;
   setVehicleCategory: React.Dispatch<React.SetStateAction<VehicleCategory | null>>;
   ownershipType: OwnershipType | null;
@@ -111,7 +111,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     branchName: '',
   });
   const [serviceOption, setServiceOption] = useState<ServiceOption | null>(null);
-  const [selectedDriverService, setSelectedDriverService] = useState<DriverService | null>(null);
+  const [serviceTier, setServiceTier] = useState<ServiceTier | null>(null);
   const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory | null>(null);
   const [ownershipType, setOwnershipType] = useState<OwnershipType | null>(null);
   const [ownerConsent, setOwnerConsent] = useState(false);
@@ -261,8 +261,8 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setBank,
         serviceOption,
         setServiceOption,
-        selectedDriverService,
-        setSelectedDriverService,
+        serviceTier,
+        setServiceTier,
         vehicleCategory,
         setVehicleCategory,
         ownershipType,

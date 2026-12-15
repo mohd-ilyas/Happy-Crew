@@ -40,8 +40,8 @@ export type RegistrationDocumentField =
   | 'permitDocument'
   | 'rentalAgreement';
 
-export type DriverService = 'intracity' | 'intercity';
-export type ServiceOption = 'commercialCarTaxi' | 'carPooling' | 'twoWheeler' | 'threeWheeler' | 'fourWheeler';
+export type ServiceOption = '2W' | '3W' | '4W';
+export type ServiceTier = 'commercialVehicle' | 'privateVehicle';
 export type VehicleCategory = 'twoWheeler' | 'threeWheeler' | 'fourWheeler' | 'passengerGoodsAuto';
 export type OwnershipType = 'own' | 'friendsFamily' | 'rent';
 export type CalendarDropdown = 'month' | 'year' | null;

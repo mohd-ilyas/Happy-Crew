@@ -29,7 +29,7 @@ const VehicleDetailsScreen: React.FC = () => {
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
-    serviceOption,
+    serviceTier,
     vehicleCategory,
     setVehicleCategory,
     ownershipType,
@@ -452,7 +452,7 @@ const VehicleDetailsScreen: React.FC = () => {
           ),
         )}
         {renderDocumentPicker('puccDocument', 'puccDocumentUpload')}
-        {vehicleCategory !== 'twoWheeler' && serviceOption !== 'carPooling' ? (
+        {vehicleCategory !== 'twoWheeler' && serviceTier !== 'privateVehicle' ? (
           <>
             <Text style={styles.vehicleSectionTitle}>{t('permitDetails').toUpperCase()}</Text>
             {([
