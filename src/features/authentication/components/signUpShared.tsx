@@ -94,6 +94,10 @@ export type VehicleField =
   | 'vehicleColor'
   | 'autoType'
   | 'carCategory'
+  | 'acAvailable'
+  | 'autoType'
+  | 'carCategory'
+  | 'commercialServiceType'
   | 'acAvailable';
 
 export type VehiclePickerField = 'bikeModel' | 'autoType' | 'carCategory' | 'fuelType' | 'ownerRelationship';

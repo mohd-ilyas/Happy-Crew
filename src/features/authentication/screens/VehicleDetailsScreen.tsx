@@ -23,6 +23,8 @@ import {
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'VehicleDetails'>;
 
+const COMMERCIAL_SERVICE_OPTIONS = ['Intercity', 'Intracity', 'Both'] as const;
+
 const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
@@ -47,6 +49,7 @@ const VehicleDetailsScreen: React.FC = () => {
   } = useSignUp();
 
   const [vehiclePickerField, setVehiclePickerField] = useState<VehiclePickerField | null>(null);
+  const [showCommercialServiceModal, setShowCommercialServiceModal] = useState(false);
   const [showRegistrationStateModal, setShowRegistrationStateModal] = useState(false);
   const [registrationStateSearch, setRegistrationStateSearch] = useState('');
   const [showNumberPlateSourceModal, setShowNumberPlateSourceModal] = useState(false);
@@ -193,6 +196,29 @@ const VehicleDetailsScreen: React.FC = () => {
         {vehicleCategory === 'fourWheeler'
           ? renderVehicleDropdown('carCategory', 'carCategory', 'selectCarCategory')
           : null}
+        {vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' ? (
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>SELECT YOUR SERVICES</Text>
+            <Pressable
+              style={styles.fieldBox}
+              onPress={() => setShowCommercialServiceModal(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Select Your Services"
+            >
+              <Text
+                style={[
+                  styles.fieldInput,
+                  vehicleValues.commercialServiceType
+                    ? styles.pickerValue
+                    : styles.pickerPlaceholder,
+                ]}
+              >
+                {vehicleValues.commercialServiceType || 'Select Your Services'}
+              </Text>
+              <Text style={styles.dropdownChevron}>▼</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <FormField
           label={t('vehicleRcNumber')}
           value={vehicleValues.rcNumber ?? ''}
@@ -490,6 +516,41 @@ const VehicleDetailsScreen: React.FC = () => {
           <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
         </Pressable>
       </View>
+
+      <Modal
+        visible={showCommercialServiceModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCommercialServiceModal(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setShowCommercialServiceModal(false)}
+        >
+          <View style={styles.languageSheet}>
+            <Text style={styles.languageTitle}>Select Your Services</Text>
+            {COMMERCIAL_SERVICE_OPTIONS.map((option) => (
+              <Pressable
+                key={option}
+                style={styles.languageRow}
+                onPress={() => {
+                  updateVehicle('commercialServiceType', option);
+                  setShowCommercialServiceModal(false);
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{
+                  selected: vehicleValues.commercialServiceType === option,
+                }}
+              >
+                <Text style={styles.languageName}>{option}</Text>
+                {vehicleValues.commercialServiceType === option ? (
+                  <Text style={styles.languageTick}>✓</Text>
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={showRegistrationStateModal}
