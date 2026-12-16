@@ -48,6 +48,7 @@ const SignUpScreen: React.FC = () => {
   const [submitMessage, setSubmitMessage] = useState<TranslationKey | ''>('');
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [registeredInThisFlow, setRegisteredInThisFlow] = useState(false);
   const [showAccountCreatedModal, setShowAccountCreatedModal] = useState(false);
   const [usernameAvailability, setUsernameAvailability] = useState<boolean | null>(null);
   const [otpTarget, setOtpTarget] = useState<OtpTarget | null>(null);
@@ -308,7 +309,7 @@ const SignUpScreen: React.FC = () => {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
 
-      if (token) {
+      if (registeredInThisFlow && token) {
         await apiRequest('/api/drivers/me', {
           method: 'PATCH',
           token,
@@ -321,6 +322,10 @@ const SignUpScreen: React.FC = () => {
           },
         });
       } else {
+        if (token) {
+          await supabase.auth.signOut();
+        }
+
         const reg = await apiRequest<{ driver: { id: string; email: string } }>(
           '/api/auth/register',
           {
@@ -347,6 +352,7 @@ const SignUpScreen: React.FC = () => {
           throw new Error(signInError.message);
         }
 
+        setRegisteredInThisFlow(true);
         setSubmitMessage('detailsReady');
         setShowAccountCreatedModal(true);
         return;

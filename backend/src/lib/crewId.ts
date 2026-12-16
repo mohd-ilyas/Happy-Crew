@@ -1,19 +1,21 @@
-import crypto from 'node:crypto';
-import { AppError } from './errors.js';
 import { prisma } from './prisma.js';
 
-export async function generateUniqueCrewId(): Promise<string> {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    const digits = crypto.randomInt(10_000_000, 100_000_000);
-    const crewId = `HC${digits}`;
-    const existing = await prisma.driverProfile.findUnique({
-      where: { crewId },
-      select: { id: true },
-    });
-    if (!existing) {
-      return crewId;
-    }
-  }
+let sequenceReady = false;
 
-  throw new AppError(500, 'Could not allocate a unique Crew ID', 'CREW_ID_GENERATION_FAILED');
+async function ensureCrewIdSequence() {
+  if (sequenceReady) return;
+  await prisma.$executeRawUnsafe(
+    'CREATE SEQUENCE IF NOT EXISTS public.crew_id_seq START WITH 1 INCREMENT BY 1',
+  );
+  sequenceReady = true;
+}
+
+export async function generateUniqueCrewId(): Promise<string> {
+  await ensureCrewIdSequence();
+
+  const rows = await prisma.$queryRawUnsafe<Array<{ seq: bigint }>>(
+    "SELECT nextval('public.crew_id_seq')::bigint AS seq",
+  );
+  const nextNumber = Number(rows[0]?.seq ?? 1);
+  return `HC${String(nextNumber).padStart(8, '0')}`;
 }

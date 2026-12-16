@@ -53,3 +53,6 @@ create policy "Drivers can read own documents"
 insert into storage.buckets (id, name, public)
 values ('driver-documents', 'driver-documents', false)
 on conflict (id) do nothing;
+
+-- 4. Sequential Crew ID sequence (HC00000001, HC00000002, ...)
+create sequence if not exists public.crew_id_seq start with 1 increment by 1;
