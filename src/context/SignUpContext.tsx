@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -128,6 +128,12 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     field: RegistrationDocumentField;
     title: string;
   } | null>(null);
+  const [webCameraField, setWebCameraField] = useState<{
+    field: RegistrationDocumentField;
+    title: string;
+  } | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const updateVehicle = (field: VehicleField, value: string) => {
     setVehicleValues((current) => ({ ...current, [field]: value }));
@@ -203,7 +209,100 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const stopWebCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !webCameraField) {
+      stopWebCamera();
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setCameraError('cameraPermissionDenied');
+          setWebCameraField(null);
+          return;
+        }
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setCameraError('');
+      } catch {
+        if (!cancelled) {
+          setCameraError('cameraPermissionDenied');
+          setWebCameraField(null);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      stopWebCamera();
+    };
+  }, [webCameraField]);
+
+  const captureWebPhoto = () => {
+    const video = videoRef.current;
+    const target = webCameraField;
+    if (!video || !target || !video.videoWidth || !video.videoHeight) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const uri = URL.createObjectURL(blob);
+        const asset: ImagePicker.ImagePickerAsset = {
+          uri,
+          width: canvas.width,
+          height: canvas.height,
+          fileName: `${target.field}.jpg`,
+          mimeType: 'image/jpeg',
+          fileSize: blob.size,
+        };
+        setDocuments((current) => ({ ...current, [target.field]: asset }));
+        setCameraError('');
+        stopWebCamera();
+        setWebCameraField(null);
+      },
+      'image/jpeg',
+      0.85,
+    );
+  };
+
   const pickCameraPhoto = async (field: RegistrationDocumentField) => {
+    if (Platform.OS === 'web') {
+      setWebCameraField({ field, title: field });
+      return;
+    }
+
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       setCameraError('cameraPermissionDenied');
@@ -381,6 +480,49 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             </Pressable>
           </View>
         </Pressable>
+      </Modal>
+      <Modal
+        visible={Boolean(webCameraField)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          stopWebCamera();
+          setWebCameraField(null);
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.languageSheet}>
+            <Text style={styles.languageTitle}>{t('takePhoto')}</Text>
+            {Platform.OS === 'web' ? (
+              <View style={{ width: '100%', aspectRatio: 4 / 3, marginBottom: 14, overflow: 'hidden', borderRadius: 8, backgroundColor: '#000' }}>
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              </View>
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+              onPress={captureWebPhoto}
+              accessibilityRole="button"
+            >
+              <Text style={styles.continueButtonText}>CAPTURE</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.languageRow, { justifyContent: 'center', marginTop: 8 }]}
+              onPress={() => {
+                stopWebCamera();
+                setWebCameraField(null);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>{t('back')}</Text>
+            </Pressable>
+          </View>
+        </View>
       </Modal>
     </SignUpContext.Provider>
   );
