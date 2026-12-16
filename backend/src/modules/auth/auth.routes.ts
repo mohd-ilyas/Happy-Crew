@@ -1,0 +1,136 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { AppError } from '../../lib/errors.js';
+import { prisma } from '../../lib/prisma.js';
+import { supabaseAdmin } from '../../lib/supabase.js';
+import { validate } from '../../middleware/validate.js';
+import { parseDdMmYyyy } from '../drivers/driver.schema.js';
+import { registerSchema, usernameQuerySchema } from './auth.schema.js';
+
+export const authRouter = Router();
+
+const authRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many requests, try again later' } },
+});
+
+authRouter.get(
+  '/username-available',
+  authRateLimit,
+  validate({ query: usernameQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const username = String(req.query.username).trim();
+      const existing = await prisma.driverProfile.findFirst({
+        where: { username: { equals: username, mode: 'insensitive' } },
+        select: { id: true },
+      });
+
+      res.json({ available: !existing });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/register',
+  authRateLimit,
+  validate({ body: registerSchema }),
+  async (req, res, next) => {
+    let createdAuthUserId: string | null = null;
+
+    try {
+      const body = req.body;
+      const dob = parseDdMmYyyy(body.dob);
+      if (!dob) {
+        throw new AppError(400, 'Invalid date of birth', 'INVALID_DOB');
+      }
+
+      const ageCutoff = new Date();
+      ageCutoff.setFullYear(ageCutoff.getFullYear() - 18);
+      if (dob > ageCutoff) {
+        throw new AppError(400, 'Driver must be at least 18 years old', 'UNDERAGE');
+      }
+
+      const authEmail = body.email?.trim()
+        ? body.email.trim().toLowerCase()
+        : `${body.mobile}@drivers.happycrew.local`;
+
+      const existing = await prisma.driverProfile.findFirst({
+        where: {
+          OR: [
+            { mobile: body.mobile },
+            { email: authEmail },
+            { username: { equals: body.username, mode: 'insensitive' } },
+          ],
+        },
+        select: { mobile: true, email: true, username: true },
+      });
+
+      if (existing) {
+        if (existing.mobile === body.mobile) {
+          throw new AppError(409, 'Mobile number is already registered', 'MOBILE_TAKEN');
+        }
+        if (existing.username.toLowerCase() === body.username.toLowerCase()) {
+          throw new AppError(409, 'Username is already taken', 'USERNAME_TAKEN');
+        }
+        throw new AppError(409, 'Email is already registered', 'EMAIL_TAKEN');
+      }
+
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+        email: authEmail,
+        password: body.password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: body.fullName,
+          username: body.username,
+          mobile: body.mobile,
+        },
+      });
+
+      if (authError || !authData.user) {
+        throw new AppError(400, authError?.message ?? 'Could not create auth account', 'AUTH_CREATE_FAILED');
+      }
+
+      createdAuthUserId = authData.user.id;
+
+      const driver = await prisma.driverProfile.create({
+        data: {
+          id: authData.user.id,
+          fullName: body.fullName,
+          mobile: body.mobile,
+          email: authEmail,
+          username: body.username,
+          gender: body.gender,
+          dob,
+          languages: body.languages,
+          referralCode: body.referralCode || null,
+          onboardingStatus: 'draft',
+        },
+        select: {
+          id: true,
+          fullName: true,
+          mobile: true,
+          email: true,
+          username: true,
+          gender: true,
+          dob: true,
+          languages: true,
+          onboardingStatus: true,
+          createdAt: true,
+        },
+      });
+
+      res.status(201).json({ driver });
+    } catch (err) {
+      if (createdAuthUserId) {
+        await supabaseAdmin.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      }
+      next(err);
+    }
+  },
+);

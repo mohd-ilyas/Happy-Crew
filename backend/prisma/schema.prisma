@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Gender {
+  male
+  female
+}
+
+enum OnboardingStatus {
+  draft
+  pending_verification
+  approved
+  rejected
+}
+
+enum ServiceOption {
+  two_wheeler
+  three_wheeler
+  four_wheeler
+}
+
+enum ServiceTier {
+  commercial_vehicle
+  private_vehicle
+}
+
+enum VehicleCategory {
+  two_wheeler
+  three_wheeler
+  four_wheeler
+  passenger_goods_auto
+}
+
+enum OwnershipType {
+  own
+  friends_family
+  rent
+}
+
+enum DocumentField {
+  aadhaar_front
+  aadhaar_back
+  pan_front
+  pan_back
+  driving_license_front
+  driving_license_back
+  fitness_certificate
+  police_noc
+  vehicle_rc
+  vehicle_front
+  vehicle_back
+  vehicle_left
+  vehicle_right
+  vehicle_with_rider
+  number_plate_photo
+  profile_photo
+  insurance_document
+  pucc_document
+  permit_document
+  rental_agreement
+}
+
+model DriverProfile {
+  id               String           @id @db.Uuid
+  crewId           String?          @unique @map("crew_id")
+  fullName         String           @map("full_name")
+  mobile           String           @unique
+  email            String           @unique
+  username         String           @unique
+  gender           Gender?
+  dob              DateTime?        @db.Date
+  languages        String[]         @default([])
+  referralCode     String?          @map("referral_code")
+  serviceOption    ServiceOption?   @map("service_option")
+  serviceTier      ServiceTier?     @map("service_tier")
+  onboardingStatus OnboardingStatus @default(draft) @map("onboarding_status")
+  isOnline         Boolean          @default(false) @map("is_online")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  kyc       DriverKyc?
+  bank      DriverBankDetails?
+  vehicle   DriverVehicle?
+  documents DriverDocument[]
+
+  @@map("driver_profiles")
+}
+
+model DriverKyc {
+  id                   String        @id @default(uuid()) @db.Uuid
+  driverId             String        @unique @map("driver_id") @db.Uuid
+  aadhaarNumber        String        @map("aadhaar_number")
+  panNumber            String        @map("pan_number")
+  drivingLicenseNumber String        @map("driving_license_number")
+  verified             Boolean       @default(false)
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_kyc")
+}
+
+model DriverBankDetails {
+  id                String        @id @default(uuid()) @db.Uuid
+  driverId          String        @unique @map("driver_id") @db.Uuid
+  upiId             String?       @map("upi_id")
+  accountHolderName String        @map("account_holder_name")
+  accountNumber     String        @map("account_number")
+  ifscCode          String        @map("ifsc_code")
+  bankName          String        @map("bank_name")
+  branchName        String?       @map("branch_name")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_bank_details")
+}
+
+model DriverVehicle {
+  id                     String          @id @default(uuid()) @db.Uuid
+  driverId               String          @unique @map("driver_id") @db.Uuid
+  category               VehicleCategory
+  ownershipType          OwnershipType   @map("ownership_type")
+  ownerConsent           Boolean         @default(false) @map("owner_consent")
+  rcNumber               String?         @map("rc_number")
+  chassisNumber          String?         @map("chassis_number")
+  makerClass             String?         @map("maker_class")
+  brandName              String?         @map("brand_name")
+  bikeModel              String?         @map("bike_model")
+  autoType               String?         @map("auto_type")
+  carCategory            String?         @map("car_category")
+  commercialServiceType  String?         @map("commercial_service_type")
+  vehicleColor           String?         @map("vehicle_color")
+  fuelType               String?         @map("fuel_type")
+  acAvailable            String?         @map("ac_available")
+  passengerCapacity      String?         @map("passenger_capacity")
+  registrationState      String?         @map("registration_state")
+  dateOfManufacture      DateTime?       @map("date_of_manufacture") @db.Date
+  registrationDate       DateTime?       @map("registration_date") @db.Date
+  insuranceProvider      String?         @map("insurance_provider")
+  insurancePolicyNumber  String?         @map("insurance_policy_number")
+  insuranceExpiryDate    DateTime?       @map("insurance_expiry_date") @db.Date
+  puccNumber             String?         @map("pucc_number")
+  puccExpiryDate         DateTime?       @map("pucc_expiry_date") @db.Date
+  permitName             String?         @map("permit_name")
+  permitNumber           String?         @map("permit_number")
+  permitIssuer           String?         @map("permit_issuer")
+  permitCategory         String?         @map("permit_category")
+  permitExpiryDate       DateTime?       @map("permit_expiry_date") @db.Date
+  ownerName              String?         @map("owner_name")
+  ownerAadhaar           String?         @map("owner_aadhaar")
+  ownerMobile            String?         @map("owner_mobile")
+  ownerRelationship      String?         @map("owner_relationship")
+  ownerRelationshipOther String?         @map("owner_relationship_other")
+  rentalAgencyName       String?         @map("rental_agency_name")
+  rentalManagerName      String?         @map("rental_manager_name")
+  rentalAgencyNumber     String?         @map("rental_agency_number")
+  rentalAgencyAddress    String?         @map("rental_agency_address")
+  agreementExpiryDate    DateTime?       @map("agreement_expiry_date") @db.Date
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_vehicles")
+}
+
+model DriverDocument {
+  id          String        @id @default(uuid()) @db.Uuid
+  driverId    String        @map("driver_id") @db.Uuid
+  field       DocumentField
+  storagePath String        @map("storage_path")
+  fileName    String        @map("file_name")
+  mimeType    String        @map("mime_type")
+  sizeBytes   Int?          @map("size_bytes")
+  verified    Boolean       @default(false)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, field])
+  @@map("driver_documents")
+}
