@@ -17,7 +17,7 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
 type TabKey = 'home' | 'history' | 'profile';
 
 const AUDIO_ANNOUNCEMENT =
-  'Happy Crew. Hey Pranay. Welcome back. Your profile is under verification. We will let you know once your verification is completed.';
+  'Happy Crew. Welcome back. Your profile is under verification. We will let you know once your verification is completed.';
 
 const BellIcon: React.FC<{ color: string }> = ({ color }) => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">

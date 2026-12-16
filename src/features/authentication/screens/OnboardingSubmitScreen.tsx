@@ -56,14 +56,6 @@ const OnboardingSubmitScreen: React.FC = () => {
     if (!driver.bank) missingItems.push('Bank Details (Step 3)');
     if (!driver.serviceOption) missingItems.push('Service Selection (Step 4)');
     if (!driver.vehicle) missingItems.push('Vehicle Details (Step 5)');
-
-    const uploadedFields = new Set(driver.documents.map((d) => d.field));
-    if (!uploadedFields.has('fitness_certificate')) missingItems.push('Fitness Certificate (Optional)');
-    if (!uploadedFields.has('police_noc')) missingItems.push('Police NOC Certificate (Optional)');
-    if (driver.vehicle) {
-      if (!uploadedFields.has('insurance_document')) missingItems.push('Insurance Document (Optional)');
-      if (!uploadedFields.has('pucc_document')) missingItems.push('PUCC Document (Optional)');
-    }
   }
 
   const handleSubmit = async () => {

@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
+import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { apiRequest } from '../../../services/api';
+import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Profile'>;
 type TabKey = 'home' | 'history' | 'profile';
@@ -57,6 +60,63 @@ const BottomIcon: React.FC<{
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
+  const { setIdentity, setBank } = useSignUp();
+  const [driverName, setDriverName] = useState('Driver');
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          if (!token) return;
+          const { driver } = await apiRequest<{
+            driver: {
+              fullName: string;
+              kyc: {
+                aadhaarNumber: string;
+                panNumber: string;
+                drivingLicenseNumber: string;
+              } | null;
+              bank: {
+                upiId: string | null;
+                accountHolderName: string;
+                accountNumber: string;
+                ifscCode: string;
+                bankName: string;
+                branchName: string | null;
+              } | null;
+            };
+          }>('/api/drivers/me', { token });
+          if (!active) return;
+          if (driver.fullName) setDriverName(driver.fullName);
+          if (driver.kyc) {
+            setIdentity({
+              aadhaarNumber: driver.kyc.aadhaarNumber,
+              panNumber: driver.kyc.panNumber,
+              drivingLicenseNumber: driver.kyc.drivingLicenseNumber,
+            });
+          }
+          if (driver.bank) {
+            setBank({
+              upiId: driver.bank.upiId ?? '',
+              bankAccountHolderName: driver.bank.accountHolderName,
+              accountNumber: driver.bank.accountNumber,
+              ifscCode: driver.bank.ifscCode,
+              bankName: driver.bank.bankName,
+              branchName: driver.bank.branchName ?? '',
+            });
+          }
+        } catch {
+          // Keep default if offline
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }, [setBank, setIdentity]),
+  );
 
  const menu = [
     'Wallet',
@@ -88,7 +148,7 @@ const ProfileScreen: React.FC = () => {
             </Svg>
           </View>
           <View>
-            <Text style={styles.profileName}>Pranay Swaroop</Text>
+            <Text style={styles.profileName}>{driverName}</Text>
             <Text style={styles.profileMeta}>
               4.5 <Text>★</Text>  By 495  <Text>👤</Text>
             </Text>
@@ -98,7 +158,12 @@ const ProfileScreen: React.FC = () => {
           <Pressable
             key={item}
             style={styles.menuItem}
-            onPress={item === 'Settings' ? () => navigation.navigate('Account') : undefined}
+            onPress={() => {
+              if (item === 'Settings') navigation.navigate('Account');
+              else if (item === 'Help') navigation.navigate('Help');
+              else if (item === 'Terms & Conditions') navigation.navigate('Terms');
+              else if (item === 'KYC') navigation.navigate('KycDetails');
+            }}
             accessibilityRole="button"
           >
             <Text style={styles.menuText}>{item}</Text>
@@ -106,7 +171,10 @@ const ProfileScreen: React.FC = () => {
         ))}
         <Pressable
           style={styles.menuItem}
-          onPress={() => navigation.navigate('Login')}
+          onPress={async () => {
+            await supabase.auth.signOut().catch(() => {});
+            navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+          }}
           accessibilityRole="button"
         >
           <Text style={styles.menuText}>Logout</Text>

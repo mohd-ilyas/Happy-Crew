@@ -368,7 +368,7 @@ const AccountScreen: React.FC = () => {
             </Svg>
           </View>
           <View style={styles.profileDetails}>
-            <Text style={styles.profileName}>{profile.fullName || 'Pranay Swaroop'}</Text>
+            <Text style={styles.profileName}>{profile.fullName || 'Driver'}</Text>
             <Text style={styles.profileMeta}>4.5 ★   By 405   👤</Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
