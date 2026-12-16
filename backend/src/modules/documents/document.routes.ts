@@ -17,6 +17,22 @@ export const documentRouter = Router();
 
 documentRouter.use(requireAuth);
 
+let bucketReady = false;
+
+async function ensureStorageBucket() {
+  if (bucketReady) return;
+  const { data } = await supabaseAdmin.storage.getBucket(env.SUPABASE_STORAGE_BUCKET);
+  if (!data) {
+    const { error } = await supabaseAdmin.storage.createBucket(env.SUPABASE_STORAGE_BUCKET, {
+      public: false,
+    });
+    if (error && !error.message.toLowerCase().includes('already exists')) {
+      throw new AppError(502, 'Could not initialize storage bucket', 'STORAGE_BUCKET_ERROR');
+    }
+  }
+  bucketReady = true;
+}
+
 documentRouter.post('/upload-url', validate({ body: uploadUrlSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
@@ -28,6 +44,8 @@ documentRouter.post('/upload-url', validate({ body: uploadUrlSchema }), async (r
     const ext = ALLOWED_MIME_TYPES[mimeType as keyof typeof ALLOWED_MIME_TYPES];
     const safeName = path.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
     const storagePath = `${driverId}/${prismaField}.${ext}`;
+
+    await ensureStorageBucket();
 
     const { data, error } = await supabaseAdmin.storage
       .from(env.SUPABASE_STORAGE_BUCKET)
