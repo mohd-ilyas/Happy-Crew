@@ -69,71 +69,84 @@ export const updateProfileSchema = z.object({
   isOnline: z.boolean().optional(),
 });
 
-export const onboardingSchema = z.object({
-  kyc: z.object({
-    aadhaarNumber: z
-      .string()
-      .transform((v) => v.replace(/\s+/g, ''))
-      .pipe(z.string().regex(/^\d{12}$/, 'Aadhaar must be 12 digits')),
-    panNumber: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'Invalid PAN format'),
-    drivingLicenseNumber: z.string().trim().min(6).max(32),
-  }),
-  bank: z.object({
-    upiId: optionalTrimmed,
-    bankAccountHolderName: z.string().trim().min(2).max(100),
-    accountNumber: z.string().trim().regex(/^\d{9,18}$/, 'Account number must be 9 to 18 digits'),
-    ifscCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC code'),
-    bankName: z.string().trim().min(2).max(100),
-    branchName: optionalTrimmed,
-  }),
+export const kycSchema = z.object({
+  aadhaarNumber: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, ''))
+    .pipe(z.string().regex(/^\d{12}$/, 'Aadhaar must be 12 digits')),
+  panNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'Invalid PAN format'),
+  drivingLicenseNumber: z.string().trim().min(6).max(32),
+});
+
+export const bankSchema = z.object({
+  upiId: optionalTrimmed,
+  bankAccountHolderName: z.string().trim().min(2).max(100),
+  accountNumber: z.string().trim().regex(/^\d{9,18}$/, 'Account number must be 9 to 18 digits'),
+  ifscCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC code'),
+  bankName: z.string().trim().min(2).max(100),
+  branchName: optionalTrimmed,
+});
+
+export const serviceSchema = z.object({
   serviceOption: z.enum(['2W', '3W', '4W']),
-  serviceTier: z.enum(['commercialVehicle', 'privateVehicle']),
-  vehicle: z.object({
-    category: z.enum(['twoWheeler', 'threeWheeler', 'fourWheeler', 'passengerGoodsAuto']),
-    ownershipType: z.enum(['own', 'friendsFamily', 'rent']),
-    ownerConsent: z.boolean().default(false),
-    rcNumber: optionalTrimmed,
-    chassisNumber: optionalTrimmed,
-    makerClass: optionalTrimmed,
-    brandName: optionalTrimmed,
-    bikeModel: optionalTrimmed,
-    autoType: optionalTrimmed,
-    carCategory: optionalTrimmed,
-    commercialServiceType: optionalTrimmed,
-    vehicleColor: optionalTrimmed,
-    fuelType: optionalTrimmed,
-    acAvailable: optionalTrimmed,
-    passengerCapacity: optionalTrimmed,
-    registrationState: optionalTrimmed,
-    dateOfManufacture: optionalDateStr,
-    registrationDate: optionalDateStr,
-    insuranceProvider: optionalTrimmed,
-    insurancePolicyNumber: optionalTrimmed,
-    insuranceExpiryDate: optionalDateStr,
-    puccNumber: optionalTrimmed,
-    puccExpiryDate: optionalDateStr,
-    permitName: optionalTrimmed,
-    permitNumber: optionalTrimmed,
-    permitIssuer: optionalTrimmed,
-    permitCategory: optionalTrimmed,
-    permitExpiryDate: optionalDateStr,
-    ownerName: optionalTrimmed,
-    ownerAadhaar: optionalTrimmed,
-    ownerMobile: optionalTrimmed,
-    ownerRelationship: optionalTrimmed,
-    ownerRelationshipOther: optionalTrimmed,
-    rentalAgencyName: optionalTrimmed,
-    rentalManagerName: optionalTrimmed,
-    rentalAgencyNumber: optionalTrimmed,
-    rentalAgencyAddress: optionalTrimmed,
-    agreementExpiryDate: optionalDateStr,
-  }),
+  serviceTier: z.enum(['commercialVehicle', 'privateVehicle']).nullable().optional(),
+});
+
+export const vehicleSchema = z.object({
+  category: z.enum(['twoWheeler', 'threeWheeler', 'fourWheeler', 'passengerGoodsAuto']),
+  ownershipType: z.enum(['own', 'friendsFamily', 'rent']),
+  ownerConsent: z.boolean().default(false),
+  rcNumber: optionalTrimmed,
+  chassisNumber: optionalTrimmed,
+  makerClass: optionalTrimmed,
+  brandName: optionalTrimmed,
+  bikeModel: optionalTrimmed,
+  autoType: optionalTrimmed,
+  carCategory: optionalTrimmed,
+  commercialServiceType: optionalTrimmed,
+  vehicleColor: optionalTrimmed,
+  fuelType: optionalTrimmed,
+  acAvailable: optionalTrimmed,
+  passengerCapacity: optionalTrimmed,
+  registrationState: optionalTrimmed,
+  dateOfManufacture: optionalDateStr,
+  registrationDate: optionalDateStr,
+  insuranceProvider: optionalTrimmed,
+  insurancePolicyNumber: optionalTrimmed,
+  insuranceExpiryDate: optionalDateStr,
+  puccNumber: optionalTrimmed,
+  puccExpiryDate: optionalDateStr,
+  permitName: optionalTrimmed,
+  permitNumber: optionalTrimmed,
+  permitIssuer: optionalTrimmed,
+  permitCategory: optionalTrimmed,
+  permitExpiryDate: optionalDateStr,
+  ownerName: optionalTrimmed,
+  ownerAadhaar: optionalTrimmed,
+  ownerMobile: optionalTrimmed,
+  ownerRelationship: optionalTrimmed,
+  ownerRelationshipOther: optionalTrimmed,
+  rentalAgencyName: optionalTrimmed,
+  rentalManagerName: optionalTrimmed,
+  rentalAgencyNumber: optionalTrimmed,
+  rentalAgencyAddress: optionalTrimmed,
+  agreementExpiryDate: optionalDateStr,
+});
+
+export type VehicleInput = z.infer<typeof vehicleSchema>;
+
+export const onboardingSchema = z.object({
+  kyc: kycSchema,
+  bank: bankSchema,
+  serviceOption: serviceSchema.shape.serviceOption,
+  serviceTier: serviceSchema.shape.serviceTier,
+  vehicle: vehicleSchema,
 });

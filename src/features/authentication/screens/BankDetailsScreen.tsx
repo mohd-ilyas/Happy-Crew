@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
@@ -7,6 +7,7 @@ import { useLang } from '../../../context/LangContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import { BankValues, FormField, signUpStyles } from '../components/signUpShared';
 
@@ -16,13 +17,36 @@ const BankDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
   const styles = useThemedStyles(signUpStyles);
-  const { bank, setBank, renderDocumentPicker } = useSignUp();
+  const { bank, setBank, documents, renderDocumentPicker } = useSignUp();
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const updateBank = (field: keyof BankValues, value: string) => {
     setBank((current) => ({ ...current, [field]: value }));
+    setSubmitError('');
   };
 
   const canContinueFromBankDetails = Object.values(bank).every((value) => value.trim().length > 0);
+
+  const handleContinue = async () => {
+    if (saving || !canContinueFromBankDetails) return;
+    setSubmitError('');
+    setSaving(true);
+    try {
+      const token = await requireSessionToken();
+      await uploadSelectedDocuments(documents, ['profilePhoto'], token);
+      await apiRequest('/api/drivers/bank', {
+        method: 'PUT',
+        token,
+        body: bank,
+      });
+      navigation.navigate('ServiceSelection');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save bank details');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <SignUpShell step={3}>
@@ -70,18 +94,23 @@ const BankDetailsScreen: React.FC = () => {
           onChangeText={(value) => updateBank('branchName', value)}
           placeholder={t('branchName')}
         />
+        {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
-            !canContinueFromBankDetails && styles.continueButtonDisabled,
+            (!canContinueFromBankDetails || saving) && styles.continueButtonDisabled,
             pressed && styles.pressed,
           ]}
-          onPress={() => navigation.navigate('ServiceSelection')}
+          onPress={handleContinue}
+          disabled={!canContinueFromBankDetails || saving}
           accessibilityRole="button"
-          disabled={!canContinueFromBankDetails}
-          accessibilityState={{ disabled: !canContinueFromBankDetails }}
+          accessibilityState={{ disabled: !canContinueFromBankDetails || saving }}
         >
-          <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          )}
         </Pressable>
       </View>
     </SignUpShell>

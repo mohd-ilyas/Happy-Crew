@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
@@ -7,6 +7,7 @@ import { useLang } from '../../../context/LangContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { apiRequest, requireSessionToken } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   ServiceOption,
@@ -51,17 +52,38 @@ const ServiceSelectionScreen: React.FC = () => {
   const [showFourWheelerTier, setShowFourWheelerTier] = useState(
     serviceOption === '4W' && serviceTier !== null,
   );
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const canContinue = showFourWheelerTier
     ? serviceTier !== null
     : serviceOption !== null;
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
+    if (saving || !serviceOption) return;
     if (!showFourWheelerTier && serviceOption === '4W') {
       setShowFourWheelerTier(true);
       return;
     }
-    navigation.navigate('VehicleDetails');
+
+    setSubmitError('');
+    setSaving(true);
+    try {
+      const token = await requireSessionToken();
+      await apiRequest('/api/drivers/service', {
+        method: 'PUT',
+        token,
+        body: {
+          serviceOption,
+          serviceTier: serviceOption === '4W' ? serviceTier : null,
+        },
+      });
+      navigation.navigate('VehicleDetails');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save service selection');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -135,17 +157,23 @@ const ServiceSelectionScreen: React.FC = () => {
           </View>
         )}
 
+        {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
             pressed && styles.pressed,
-            !canContinue && styles.continueButtonDisabled,
+            (!canContinue || saving) && styles.continueButtonDisabled,
           ]}
           onPress={handleContinue}
-          disabled={!canContinue}
+          disabled={!canContinue || saving}
           accessibilityRole="button"
         >
-          <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          )}
         </Pressable>
       </View>
     </SignUpShell>

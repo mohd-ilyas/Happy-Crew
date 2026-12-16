@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -10,6 +10,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   formatDateInput,
@@ -39,6 +40,7 @@ const VehicleDetailsScreen: React.FC = () => {
     ownerConsent,
     setOwnerConsent,
     vehicleValues,
+    documents,
     updateVehicle,
     vehicleStepError,
     setVehicleStepError,
@@ -53,6 +55,8 @@ const VehicleDetailsScreen: React.FC = () => {
   const [showRegistrationStateModal, setShowRegistrationStateModal] = useState(false);
   const [registrationStateSearch, setRegistrationStateSearch] = useState('');
   const [showNumberPlateSourceModal, setShowNumberPlateSourceModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const selectVehicleOption = (value: TranslationKey) => {
     if (!vehiclePickerField) return;
@@ -63,7 +67,10 @@ const VehicleDetailsScreen: React.FC = () => {
     setVehiclePickerField(null);
   };
 
-  const continueFromVehicleDetails = () => {
+  const continueFromVehicleDetails = async () => {
+    if (saving) return;
+    setSubmitError('');
+
     if (!vehicleCategory) {
       setVehicleStepError('selectVehicleCategory');
       return;
@@ -86,7 +93,43 @@ const VehicleDetailsScreen: React.FC = () => {
       return;
     }
     setVehicleStepError('');
-    navigation.navigate('OnboardingSubmit');
+
+    setSaving(true);
+    try {
+      const token = await requireSessionToken();
+      await uploadSelectedDocuments(
+        documents,
+        [
+          'vehicleRc',
+          'vehicleFront',
+          'vehicleBack',
+          'vehicleLeft',
+          'vehicleRight',
+          'vehicleWithRider',
+          'numberPlatePhoto',
+          'insuranceDocument',
+          'puccDocument',
+          'permitDocument',
+          'rentalAgreement',
+        ],
+        token,
+      );
+      await apiRequest('/api/drivers/vehicle', {
+        method: 'PUT',
+        token,
+        body: {
+          category: vehicleCategory,
+          ownershipType,
+          ownerConsent,
+          ...vehicleValues,
+        },
+      });
+      navigation.navigate('OnboardingSubmit');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save vehicle details');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const renderVehicleDropdown = (
@@ -508,12 +551,21 @@ const VehicleDetailsScreen: React.FC = () => {
           <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
         ) : null}
         <Text style={styles.otpNotice}>{t('documentUploadNotice')}</Text>
+        {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable
-          style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.continueButton,
+            (pressed || saving) && styles.pressed,
+          ]}
           onPress={continueFromVehicleDetails}
+          disabled={saving}
           accessibilityRole="button"
         >
-          <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          )}
         </Pressable>
       </View>
 

@@ -1,4 +1,8 @@
-import type { RegistrationDocumentAsset } from '../features/authentication/components/signUpShared';
+import type {
+  RegistrationDocumentAsset,
+  RegistrationDocumentField,
+} from '../features/authentication/components/signUpShared';
+import { supabase } from '../features/authentication/screens/supabase';
 
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
 
@@ -32,9 +36,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return payload as T;
 }
 
+export async function requireSessionToken(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new Error('Session not found. Please save Personal Details first.');
+  }
+  return token;
+}
+
 export function getAssetMetadata(asset: RegistrationDocumentAsset) {
-  const mimeType =
-    ('mimeType' in asset && asset.mimeType) || 'image/jpeg';
+  const mimeType = ('mimeType' in asset && asset.mimeType) || 'image/jpeg';
   const fileName =
     ('name' in asset && asset.name) ||
     ('fileName' in asset && asset.fileName) ||
@@ -62,5 +74,24 @@ export async function uploadToSignedUrl(
 
   if (!uploadResponse.ok) {
     throw new Error(`Document upload failed (${uploadResponse.status})`);
+  }
+}
+
+export async function uploadSelectedDocuments(
+  documents: Partial<Record<RegistrationDocumentField, RegistrationDocumentAsset>>,
+  fields: readonly RegistrationDocumentField[],
+  token: string,
+): Promise<void> {
+  for (const field of fields) {
+    const asset = documents[field];
+    if (!asset) continue;
+
+    const { fileName, mimeType, sizeBytes } = getAssetMetadata(asset);
+    const signed = await apiRequest<{ uploadUrl: string }>('/api/documents/upload-url', {
+      method: 'POST',
+      token,
+      body: { field, fileName, mimeType, sizeBytes },
+    });
+    await uploadToSignedUrl(signed.uploadUrl, asset, mimeType);
   }
 }

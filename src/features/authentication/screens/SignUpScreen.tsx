@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +16,7 @@ import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
+import { supabase } from './supabase';
 import {
   calculateAge,
   calculatePasswordStrength,
@@ -45,6 +46,8 @@ const SignUpScreen: React.FC = () => {
   const [showKnownLanguagesModal, setShowKnownLanguagesModal] = useState(false);
   const [knownLanguageSearch, setKnownLanguageSearch] = useState('');
   const [submitMessage, setSubmitMessage] = useState<TranslationKey | ''>('');
+  const [submitError, setSubmitError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [usernameAvailability, setUsernameAvailability] = useState<boolean | null>(null);
   const [otpTarget, setOtpTarget] = useState<OtpTarget | null>(null);
   const [otpCode, setOtpCode] = useState('');
@@ -254,7 +257,10 @@ const SignUpScreen: React.FC = () => {
     </View>
   );
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (saving) return;
+    setSubmitError('');
+
     const result = signUpSchema.safeParse({
       fullName: form.fullName,
       mobile: form.mobile,
@@ -291,8 +297,63 @@ const SignUpScreen: React.FC = () => {
 
     setErrors(nextErrors);
     const isComplete = Object.keys(nextErrors).length === 0;
-    setSubmitMessage(isComplete ? 'detailsReady' : '');
-    if (isComplete) navigation.navigate('KycDetails');
+    if (!isComplete || !gender) {
+      setSubmitMessage('');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+
+      if (token) {
+        await apiRequest('/api/drivers/me', {
+          method: 'PATCH',
+          token,
+          body: {
+            fullName: form.fullName,
+            email: form.gmail.trim() || undefined,
+            dob: form.dob,
+            gender,
+            languages: selectedKnownLanguages,
+          },
+        });
+      } else {
+        const reg = await apiRequest<{ driver: { id: string; email: string } }>(
+          '/api/auth/register',
+          {
+            method: 'POST',
+            body: {
+              fullName: form.fullName,
+              mobile: form.mobile,
+              email: form.gmail.trim() || undefined,
+              username: form.username,
+              password: form.password,
+              dob: form.dob,
+              gender,
+              languages: selectedKnownLanguages,
+              referralCode: form.referralCode.trim() || undefined,
+            },
+          },
+        );
+
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: reg.driver.email,
+          password: form.password,
+        });
+        if (signInError) {
+          throw new Error(signInError.message);
+        }
+      }
+
+      setSubmitMessage('detailsReady');
+      navigation.navigate('KycDetails');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save personal details');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -597,19 +658,24 @@ const SignUpScreen: React.FC = () => {
         />
 
         {submitMessage ? <Text style={styles.successText}>{t(submitMessage)}</Text> : null}
+        {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
 
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
-            !canContinueFromPersonalDetails && styles.continueButtonDisabled,
+            (!canContinueFromPersonalDetails || saving) && styles.continueButtonDisabled,
             pressed && styles.pressed,
           ]}
           onPress={handleSubmit}
-          disabled={!canContinueFromPersonalDetails}
+          disabled={!canContinueFromPersonalDetails || saving}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canContinueFromPersonalDetails }}
+          accessibilityState={{ disabled: !canContinueFromPersonalDetails || saving }}
         >
-          <Text style={styles.continueButtonText}>{t('saveContinueStep2').toUpperCase()}</Text>
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.continueButtonText}>{t('saveContinueStep2').toUpperCase()}</Text>
+          )}
         </Pressable>
       </View>
 

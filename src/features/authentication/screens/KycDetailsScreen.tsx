@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
@@ -7,6 +7,7 @@ import { useLang } from '../../../context/LangContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   formatAadhaarInput,
@@ -25,18 +26,59 @@ const KycDetailsScreen: React.FC = () => {
   const {
     identity,
     setIdentity,
+    documents,
     cameraError,
     renderCameraPicker,
     renderDocumentPicker,
   } = useSignUp();
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const updateIdentity = (field: keyof IdentityValues, value: string) => {
     setIdentity((current) => ({ ...current, [field]: value }));
+    setSubmitError('');
   };
 
   const aadhaarIsValid = /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, ''));
   const panIsValid = /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber);
   const canContinueFromIdentityDetails = aadhaarIsValid && panIsValid;
+
+  const handleContinue = async () => {
+    if (saving || !canContinueFromIdentityDetails) return;
+    setSubmitError('');
+    setSaving(true);
+    try {
+      const token = await requireSessionToken();
+      await uploadSelectedDocuments(
+        documents,
+        [
+          'aadhaarFront',
+          'aadhaarBack',
+          'panFront',
+          'panBack',
+          'drivingLicenseFront',
+          'drivingLicenseBack',
+          'fitnessCertificate',
+          'policeNoc',
+        ],
+        token,
+      );
+      await apiRequest('/api/drivers/kyc', {
+        method: 'PUT',
+        token,
+        body: {
+          aadhaarNumber: identity.aadhaarNumber,
+          panNumber: identity.panNumber,
+          drivingLicenseNumber: identity.drivingLicenseNumber,
+        },
+      });
+      navigation.navigate('BankDetails');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save KYC details');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <SignUpShell step={2}>
@@ -102,18 +144,23 @@ const KycDetailsScreen: React.FC = () => {
         </View>
         {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
         <Text style={styles.otpNotice}>{t('documentUploadNotice')}</Text>
+        {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
-            !canContinueFromIdentityDetails && styles.continueButtonDisabled,
+            (!canContinueFromIdentityDetails || saving) && styles.continueButtonDisabled,
             pressed && styles.pressed,
           ]}
-          onPress={() => navigation.navigate('BankDetails')}
-          disabled={!canContinueFromIdentityDetails}
+          onPress={handleContinue}
+          disabled={!canContinueFromIdentityDetails || saving}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canContinueFromIdentityDetails }}
+          accessibilityState={{ disabled: !canContinueFromIdentityDetails || saving }}
         >
-          <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+          )}
         </Pressable>
       </View>
     </SignUpShell>
