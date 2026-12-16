@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
+import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest } from '../../../services/api';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
@@ -205,17 +206,18 @@ const AccountDateField: React.FC<{
 
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const { form, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
   const [profile, setProfile] = useState<AccountProfile>({
-    fullName: '',
-    mobileNumber: '',
-    email: '',
-    username: '',
-    gender: '',
-    dateOfBirth: '',
-    languagesKnown: '',
-    referralCode: '',
+    fullName: form.fullName,
+    mobileNumber: form.mobile,
+    email: form.gmail,
+    username: form.username,
+    gender: gender ?? '',
+    dateOfBirth: form.dob,
+    languagesKnown: form.languages,
+    referralCode: form.referralCode,
   });
-  const [crewId, setCrewId] = useState('');
+  const [crewId, setCrewId] = useState(contextCrewId);
   const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
@@ -241,7 +243,9 @@ const AccountScreen: React.FC = () => {
         }>('/api/drivers/me', { token });
 
         if (!active) return;
-        setCrewId(driver.crewId ?? '');
+        const nextCrewId = driver.crewId ?? '';
+        setCrewId(nextCrewId);
+        if (nextCrewId) setContextCrewId(nextCrewId);
         const dobDate = driver.dob ? new Date(driver.dob) : null;
         const formattedDob = dobDate
           ? `${String(dobDate.getUTCDate()).padStart(2, '0')}/${String(dobDate.getUTCMonth() + 1).padStart(2, '0')}/${dobDate.getUTCFullYear()}`
@@ -263,7 +267,7 @@ const AccountScreen: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [setContextCrewId]);
   const [showSaveNotice, setShowSaveNotice] = useState(false);
 
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
@@ -368,7 +372,7 @@ const AccountScreen: React.FC = () => {
             </Svg>
           </View>
           <View style={styles.profileDetails}>
-            <Text style={styles.profileName}>{profile.fullName || 'Driver'}</Text>
+            <Text style={styles.profileName}>{profile.fullName || ' '}</Text>
             <Text style={styles.profileMeta}>4.5 ★   By 405   👤</Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>

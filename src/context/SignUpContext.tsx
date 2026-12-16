@@ -32,6 +32,8 @@ import {
 interface SignUpContextValue {
   form: FormValues;
   setForm: React.Dispatch<React.SetStateAction<FormValues>>;
+  crewId: string;
+  setCrewId: React.Dispatch<React.SetStateAction<string>>;
   errors: FormErrors;
   setErrors: React.Dispatch<React.SetStateAction<FormErrors>>;
   gender: Gender;
@@ -93,6 +95,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const styles = useThemedStyles(signUpStyles);
 
   const [form, setForm] = useState<FormValues>(INITIAL_FORM);
+  const [crewId, setCrewId] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [gender, setGender] = useState<Gender>(null);
   const [identity, setIdentity] = useState<IdentityValues>({
@@ -399,6 +402,8 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       value={{
         form,
         setForm,
+        crewId,
+        setCrewId,
         errors,
         setErrors,
         gender,

@@ -10,6 +10,7 @@ import { useAudioScreen } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
+import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest } from '../../../services/api';
 import { supabase } from './supabase';
 
@@ -78,11 +79,12 @@ const HomeScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
   const { t } = useLang();
+  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [isOnline, setIsOnline] = useState(true);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
-  const [driverName, setDriverName] = useState('Driver');
-  const [crewId, setCrewId] = useState('');
+  const [driverName, setDriverName] = useState(form.fullName || '');
+  const [crewId, setCrewId] = useState(contextCrewId);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
@@ -105,18 +107,24 @@ const HomeScreen: React.FC = () => {
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
-          setDriverName(driver.fullName || 'Driver');
-          setCrewId(driver.crewId ?? '');
+          if (driver.fullName) {
+            setDriverName(driver.fullName);
+            setForm((prev) => ({ ...prev, fullName: driver.fullName }));
+          }
+          if (driver.crewId) {
+            setCrewId(driver.crewId);
+            setContextCrewId(driver.crewId);
+          }
           setOnboardingStatus(driver.onboardingStatus);
           setIsOnline(driver.isOnline);
         } catch {
-          // Keep defaults if offline
+          // Keep context values if offline
         }
       })();
       return () => {
         active = false;
       };
-    }, [])
+    }, [setContextCrewId, setForm])
   );
 
   const handleTabPress = (tab: TabKey) => {
@@ -164,7 +172,7 @@ const HomeScreen: React.FC = () => {
         <View style={styles.welcomeRow}>
           <View style={styles.welcome}>
             <Text style={[styles.greeting, { color: palette.text }]}>
-              Hey {driverName.split(' ')[0]}!
+              {driverName ? `Hey ${driverName.split(' ')[0]}!` : 'Welcome!'}
             </Text>
             <Text style={[styles.greeting, { color: palette.text }]}>Welcome Back</Text>
             {crewId ? (

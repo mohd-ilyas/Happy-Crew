@@ -39,7 +39,7 @@ const SignUpScreen: React.FC = () => {
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const { focusField } = useAudio();
-  const { form, setForm, errors, setErrors, gender, setGender, openDatePicker } = useSignUp();
+  const { form, setForm, setCrewId, errors, setErrors, gender, setGender, openDatePicker } = useSignUp();
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -113,7 +113,6 @@ const SignUpScreen: React.FC = () => {
   useEffect(() => {
     const trimmed = form.username.trim();
     if (trimmed.length < 4) {
-      setUsernameAvailability(null);
       return;
     }
 
@@ -326,7 +325,7 @@ const SignUpScreen: React.FC = () => {
           await supabase.auth.signOut();
         }
 
-        const reg = await apiRequest<{ driver: { id: string; email: string } }>(
+        const reg = await apiRequest<{ driver: { id: string; crewId?: string | null; email: string } }>(
           '/api/auth/register',
           {
             method: 'POST',
@@ -343,6 +342,9 @@ const SignUpScreen: React.FC = () => {
             },
           },
         );
+        if (reg.driver.crewId) {
+          setCrewId(reg.driver.crewId);
+        }
 
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: reg.driver.email,

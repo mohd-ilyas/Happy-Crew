@@ -60,8 +60,9 @@ const BottomIcon: React.FC<{
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
-  const { setIdentity, setBank } = useSignUp();
-  const [driverName, setDriverName] = useState('Driver');
+  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank } = useSignUp();
+  const [driverName, setDriverName] = useState(form.fullName);
+  const [crewId, setCrewId] = useState(contextCrewId);
 
   useFocusEffect(
     useCallback(() => {
@@ -73,6 +74,7 @@ const ProfileScreen: React.FC = () => {
           if (!token) return;
           const { driver } = await apiRequest<{
             driver: {
+              crewId: string | null;
               fullName: string;
               kyc: {
                 aadhaarNumber: string;
@@ -90,7 +92,14 @@ const ProfileScreen: React.FC = () => {
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
-          if (driver.fullName) setDriverName(driver.fullName);
+          if (driver.fullName) {
+            setDriverName(driver.fullName);
+            setForm((prev) => ({ ...prev, fullName: driver.fullName }));
+          }
+          if (driver.crewId) {
+            setCrewId(driver.crewId);
+            setContextCrewId(driver.crewId);
+          }
           if (driver.kyc) {
             setIdentity({
               aadhaarNumber: driver.kyc.aadhaarNumber,
@@ -115,7 +124,7 @@ const ProfileScreen: React.FC = () => {
       return () => {
         active = false;
       };
-    }, [setBank, setIdentity]),
+    }, [setBank, setContextCrewId, setForm, setIdentity]),
   );
 
  const menu = [
@@ -147,11 +156,15 @@ const ProfileScreen: React.FC = () => {
               />
             </Svg>
           </View>
-          <View>
+          <View style={styles.profileDetails}>
             <Text style={styles.profileName}>{driverName}</Text>
             <Text style={styles.profileMeta}>
               4.5 <Text>★</Text>  By 495  <Text>👤</Text>
             </Text>
+          </View>
+          <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
+            <Text style={styles.crewIdLabel}>CREW ID</Text>
+            <Text style={styles.crewIdValue}>{crewId || 'Not available'}</Text>
           </View>
         </Pressable>
         {menu.map((item) => (
@@ -258,6 +271,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 13,
     fontWeight: '700',
+  },
+  profileDetails: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  crewIdInfo: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  crewIdLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000',
+    letterSpacing: 0.5,
+  },
+  crewIdValue: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#444',
+    marginTop: 2,
   },
   menuItem: {
     height: 56,

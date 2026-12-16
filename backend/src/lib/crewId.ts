@@ -13,7 +13,7 @@ async function ensureCrewIdSequence() {
 export async function generateUniqueCrewId(): Promise<string> {
   await ensureCrewIdSequence();
 
-  const rows = await prisma.$queryRawUnsafe<Array<{ seq: bigint }>>(
+  const rows = await prisma.$queryRawUnsafe<{ seq: bigint }[]>(
     "SELECT nextval('public.crew_id_seq')::bigint AS seq",
   );
   const nextNumber = Number(rows[0]?.seq ?? 1);

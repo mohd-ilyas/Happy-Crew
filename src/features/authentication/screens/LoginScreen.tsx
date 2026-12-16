@@ -25,6 +25,7 @@ import { LANGUAGES } from '../../../localization';
 import { useAudio, useAudioScreen } from '../../../context/AudioContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
+import { useSignUp } from '../../../context/SignUpContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { apiRequest } from '../../../services/api';
 import { supabase } from './supabase';
@@ -41,6 +42,7 @@ const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { lang, setLang, t } = useLang();
   const { palette } = useTheme();
+  const { setForm, setCrewId } = useSignUp();
   const styles = useThemedStyles(baseStyles);
   const { focusField } = useAudio();
 
@@ -85,9 +87,26 @@ const LoginScreen: React.FC = () => {
         return;
       }
 
-      await apiRequest('/api/drivers/me', {
+      const { driver } = await apiRequest<{
+        driver: {
+          fullName: string;
+          crewId: string | null;
+          mobile: string;
+          email: string;
+          username: string;
+        };
+      }>('/api/drivers/me', {
         token: data.session.access_token,
       });
+
+      setForm((prev) => ({
+        ...prev,
+        fullName: driver.fullName ?? '',
+        mobile: driver.mobile ?? '',
+        gmail: driver.email ?? '',
+        username: driver.username ?? '',
+      }));
+      setCrewId(driver.crewId ?? '');
 
       navigation.navigate('Home');
     } catch (error: any) {
