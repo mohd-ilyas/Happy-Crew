@@ -47,6 +47,16 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       });
       return;
     }
+
+    if (err.code === 'P2003') {
+      res.status(401).json({
+        error: {
+          code: 'PROFILE_NOT_FOUND',
+          message: 'Driver profile not found for this session. Please register or log in again.',
+        },
+      });
+      return;
+    }
   }
 
   if (err instanceof SyntaxError && 'body' in err) {

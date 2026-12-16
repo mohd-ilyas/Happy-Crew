@@ -26,8 +26,10 @@ const BankDetailsScreen: React.FC = () => {
     setSubmitError('');
   };
 
+  const ifscIsValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifscCode.trim());
   const canContinueFromBankDetails =
     Object.values(bank).every((value) => value.trim().length > 0) &&
+    ifscIsValid &&
     Boolean(documents.profilePhoto);
 
   const handleContinue = async () => {
@@ -86,10 +88,19 @@ const BankDetailsScreen: React.FC = () => {
         <FormField
           label={t('ifscCode')}
           value={bank.ifscCode}
-          onChangeText={(value) => updateBank('ifscCode', value.toUpperCase())}
-          placeholder={t('ifscCode')}
+          onChangeText={(value) => updateBank('ifscCode', value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))}
+          placeholder="e.g. SBIN0001234"
           autoCapitalize="characters"
+          maxLength={11}
+          error={
+            bank.ifscCode.length > 0 && !ifscIsValid
+              ? 'Invalid IFSC format. Example: SBIN0001234'
+              : undefined
+          }
         />
+        <Text style={styles.otpNotice}>
+          IFSC format: e.g. SBIN0001234 (4 letters + 0 + 6 alphanumeric characters)
+        </Text>
         <FormField
           label={t('branchName')}
           value={bank.branchName}

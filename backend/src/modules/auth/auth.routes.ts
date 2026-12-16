@@ -105,7 +105,7 @@ authRouter.post(
         throw new AppError(409, 'Email is already registered', 'EMAIL_TAKEN');
       }
 
-      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+      let { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
         email: authEmail,
         password: body.password,
         email_confirm: true,
@@ -115,6 +115,26 @@ authRouter.post(
           mobile: body.mobile,
         },
       });
+
+      if (authError?.message?.toLowerCase().includes('already been registered')) {
+        const { data: listData } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        const orphan = listData?.users.find((u) => u.email?.toLowerCase() === authEmail);
+        if (orphan) {
+          await supabaseAdmin.auth.admin.deleteUser(orphan.id);
+          const retry = await supabaseAdmin.auth.admin.createUser({
+            email: authEmail,
+            password: body.password,
+            email_confirm: true,
+            user_metadata: {
+              full_name: body.fullName,
+              username: body.username,
+              mobile: body.mobile,
+            },
+          });
+          authData = retry.data;
+          authError = retry.error;
+        }
+      }
 
       if (authError || !authData.user) {
         throw new AppError(400, authError?.message ?? 'Could not create auth account', 'AUTH_CREATE_FAILED');

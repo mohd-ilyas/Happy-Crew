@@ -45,6 +45,18 @@ documentRouter.post('/upload-url', validate({ body: uploadUrlSchema }), async (r
     const safeName = path.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
     const storagePath = `${driverId}/${prismaField}.${ext}`;
 
+    const driverExists = await prisma.driverProfile.findUnique({
+      where: { id: driverId },
+      select: { id: true },
+    });
+    if (!driverExists) {
+      throw new AppError(
+        401,
+        'Driver profile not found for this session. Please complete Step 1 again.',
+        'PROFILE_NOT_FOUND',
+      );
+    }
+
     await ensureStorageBucket();
 
     const { data, error } = await supabaseAdmin.storage

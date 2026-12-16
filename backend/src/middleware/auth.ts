@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../lib/errors.js';
+import { prisma } from '../lib/prisma.js';
 import { supabaseAdmin } from '../lib/supabase.js';
 
 export interface AuthenticatedUser {
@@ -29,6 +30,20 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) {
     return next(new AppError(401, 'Invalid or expired session', 'INVALID_TOKEN'));
+  }
+
+  const profile = await prisma.driverProfile.findUnique({
+    where: { id: data.user.id },
+    select: { id: true },
+  });
+  if (!profile) {
+    return next(
+      new AppError(
+        401,
+        'Driver profile not found in database. Please register again.',
+        'PROFILE_NOT_FOUND',
+      ),
+    );
   }
 
   req.user = {
