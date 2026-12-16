@@ -1,13 +1,19 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const noPlaceholder = (name: string) =>
+  z
+    .string()
+    .min(1, `${name} is required`)
+    .refine((val) => !val.includes('[YOUR-'), `${name} still contains a placeholder value`);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_URL: noPlaceholder('DATABASE_URL'),
   DIRECT_URL: z.string().min(1).optional(),
   SUPABASE_URL: z.string().url('SUPABASE_URL must be a valid URL'),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1, 'SUPABASE_SERVICE_ROLE_KEY is required'),
+  SUPABASE_SERVICE_ROLE_KEY: noPlaceholder('SUPABASE_SERVICE_ROLE_KEY'),
   SUPABASE_STORAGE_BUCKET: z.string().min(1).default('driver-documents'),
   CORS_ORIGINS: z.string().default(''),
 });

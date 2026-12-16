@@ -58,7 +58,7 @@ authRouter.post(
 
       const authEmail = body.email?.trim()
         ? body.email.trim().toLowerCase()
-        : `${body.mobile}@drivers.happycrew.local`;
+        : `${body.mobile}@drivers.happycrew.in`;
 
       const existing = await prisma.driverProfile.findFirst({
         where: {
@@ -113,15 +113,7 @@ authRouter.post(
         },
         select: {
           id: true,
-          fullName: true,
-          mobile: true,
           email: true,
-          username: true,
-          gender: true,
-          dob: true,
-          languages: true,
-          onboardingStatus: true,
-          createdAt: true,
         },
       });
 

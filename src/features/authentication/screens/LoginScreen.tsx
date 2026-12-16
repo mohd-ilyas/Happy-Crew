@@ -91,11 +91,14 @@ const LoginScreen: React.FC = () => {
 
       const { data: profile } = await supabase
         .from('driver_profiles')
-        .select('*')
+        .select('id, onboarding_status')
         .eq('id', data.user.id)
         .single();
 
-      console.log(profile);
+      if (!profile) {
+        Alert.alert('Login Failed', 'Driver profile not found');
+        return;
+      }
       navigation.navigate('Home');
     } catch (error: any) {
       Alert.alert('Login Failed', error?.message ?? 'Something went wrong');

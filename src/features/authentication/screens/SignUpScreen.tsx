@@ -607,34 +607,46 @@ const SignUpScreen: React.FC = () => {
 
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>{`${t('languagesKnown').toUpperCase()} *`}</Text>
-          <Pressable
-            style={[styles.fieldBox, errors.languages && styles.fieldBoxError]}
-            onPress={() => setShowKnownLanguagesModal(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('languagesKnown')}
-          >
+          <View style={[styles.fieldBox, errors.languages && styles.fieldBoxError]}>
             {selectedKnownLanguages.length > 0 ? (
-              <View style={styles.inlineLanguageChips}>
-                {selectedKnownLanguages.map((language) => (
-                  <View key={language} style={styles.inlineLanguageChip}>
-                    <Text style={styles.inlineLanguageChipText}>{language}</Text>
-                    <Pressable
-                      onPress={() => toggleKnownLanguage(language)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${language}`}
-                    >
-                      <Text style={styles.inlineLanguageChipRemove}>×</Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
+              <>
+                <View style={styles.inlineLanguageChips}>
+                  {selectedKnownLanguages.map((language) => (
+                    <View key={language} style={styles.inlineLanguageChip}>
+                      <Text style={styles.inlineLanguageChipText}>{language}</Text>
+                      <Pressable
+                        onPress={() => toggleKnownLanguage(language)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${language}`}
+                      >
+                        <Text style={styles.inlineLanguageChipRemove}>×</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+                <Pressable
+                  style={styles.fieldAction}
+                  onPress={() => setShowKnownLanguagesModal(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('languagesKnown')}
+                >
+                  <Text style={styles.dropdownChevron}>▼</Text>
+                </Pressable>
+              </>
             ) : (
-              <Text numberOfLines={1} style={[styles.fieldInput, styles.pickerPlaceholder]}>
-                {t('knownLanguagesPlaceholder')}
-              </Text>
+              <Pressable
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                onPress={() => setShowKnownLanguagesModal(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('languagesKnown')}
+              >
+                <Text numberOfLines={1} style={[styles.fieldInput, styles.pickerPlaceholder]}>
+                  {t('knownLanguagesPlaceholder')}
+                </Text>
+                <Text style={styles.dropdownChevron}>▼</Text>
+              </Pressable>
             )}
-            <Text style={styles.dropdownChevron}>▼</Text>
-          </Pressable>
+          </View>
           {errors.languages ? <Text style={styles.errorText}>{t(errors.languages)}</Text> : null}
         </View>
 
