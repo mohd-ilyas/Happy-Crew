@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { generateUniqueCrewId } from '../../lib/crewId.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { validate } from '../../middleware/validate.js';
 import { parseDdMmYyyy } from '../drivers/driver.schema.js';
-import { registerSchema, usernameQuerySchema } from './auth.schema.js';
+import { registerSchema, resolveUsernameSchema, usernameQuerySchema } from './auth.schema.js';
 
 export const authRouter = Router();
 
@@ -30,6 +31,29 @@ authRouter.get(
       });
 
       res.json({ available: !existing });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/resolve-username',
+  authRateLimit,
+  validate({ body: resolveUsernameSchema }),
+  async (req, res, next) => {
+    try {
+      const username = String(req.body.username).trim();
+      const driver = await prisma.driverProfile.findFirst({
+        where: { username: { equals: username, mode: 'insensitive' } },
+        select: { email: true },
+      });
+
+      if (!driver) {
+        throw new AppError(404, 'Username not found', 'USER_NOT_FOUND');
+      }
+
+      res.json({ email: driver.email });
     } catch (err) {
       next(err);
     }
@@ -97,10 +121,12 @@ authRouter.post(
       }
 
       createdAuthUserId = authData.user.id;
+      const crewId = await generateUniqueCrewId();
 
       const driver = await prisma.driverProfile.create({
         data: {
           id: authData.user.id,
+          crewId,
           fullName: body.fullName,
           mobile: body.mobile,
           email: authEmail,
@@ -113,6 +139,7 @@ authRouter.post(
         },
         select: {
           id: true,
+          crewId: true,
           email: true,
         },
       });

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { generateUniqueCrewId } from '../../lib/crewId.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -263,10 +264,15 @@ driverRouter.post('/submit', async (req, res, next) => {
       throw new AppError(400, 'Complete vehicle details before submitting', 'VEHICLE_REQUIRED');
     }
 
+    const crewId = profile.crewId ?? (await generateUniqueCrewId());
+
     const updated = await prisma.driverProfile.update({
       where: { id: driverId },
-      data: { onboardingStatus: 'pending_verification' },
-      select: { id: true, onboardingStatus: true, updatedAt: true },
+      data: {
+        crewId,
+        onboardingStatus: 'pending_verification',
+      },
+      select: { id: true, crewId: true, onboardingStatus: true, updatedAt: true },
     });
 
     res.json({ driver: updated });

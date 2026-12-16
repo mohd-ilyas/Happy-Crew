@@ -26,6 +26,7 @@ import { useAudio, useAudioScreen } from '../../../context/AudioContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
+import { apiRequest } from '../../../services/api';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
@@ -69,36 +70,25 @@ const LoginScreen: React.FC = () => {
 
     setLoading(true);
     try {
-      const { data: email, error: rpcError } = await supabase.rpc(
-        'get_email_for_username',
-        { p_username: trimmedUsername }
-      );
-
-      if (rpcError || !email) {
-        Alert.alert('Login Failed', 'Username not found');
-        return;
-      }
+      const { email } = await apiRequest<{ email: string }>('/api/auth/resolve-username', {
+        method: 'POST',
+        body: { username: trimmedUsername },
+      });
 
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (authError || !data.user) {
+      if (authError || !data.user || !data.session?.access_token) {
         Alert.alert('Login Failed', 'Incorrect password');
         return;
       }
 
-      const { data: profile } = await supabase
-        .from('driver_profiles')
-        .select('id, onboarding_status')
-        .eq('id', data.user.id)
-        .single();
+      await apiRequest('/api/drivers/me', {
+        token: data.session.access_token,
+      });
 
-      if (!profile) {
-        Alert.alert('Login Failed', 'Driver profile not found');
-        return;
-      }
       navigation.navigate('Home');
     } catch (error: any) {
       Alert.alert('Login Failed', error?.message ?? 'Something went wrong');

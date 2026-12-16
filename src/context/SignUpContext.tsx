@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -70,6 +70,7 @@ interface SignUpContextValue {
   selectCalendarDay: (day: number, latestSelectableDate: Date) => void;
   pickDocument: (field: RegistrationDocumentField) => Promise<void>;
   pickCameraPhoto: (field: RegistrationDocumentField) => Promise<void>;
+  pickGalleryPhoto: (field: RegistrationDocumentField) => Promise<void>;
   renderDocumentPicker: (
     field: RegistrationDocumentField,
     labelKey: TranslationKey,
@@ -122,6 +123,10 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [calendarDropdown, setCalendarDropdown] = useState<CalendarDropdown>(null);
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear() - 18);
+  const [uploadModalField, setUploadModalField] = useState<{
+    field: RegistrationDocumentField;
+    title: string;
+  } | null>(null);
 
   const updateVehicle = (field: VehicleField, value: string) => {
     setVehicleValues((current) => ({ ...current, [field]: value }));
@@ -187,6 +192,23 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const pickGalleryPhoto = async (field: RegistrationDocumentField) => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setCameraError('cameraPermissionDenied');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setDocuments((current) => ({ ...current, [field]: result.assets[0] }));
+      setCameraError('');
+    }
+  };
+
   const renderDocumentPicker = (
     field: RegistrationDocumentField,
     labelKey: TranslationKey,
@@ -201,7 +223,9 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           styles.uploadButton,
           !showDocumentLabel && styles.cameraDocumentUploadButton,
         ]}
-        onPress={onPressHandler ?? (() => pickDocument(field))}
+        onPress={
+          onPressHandler ?? (() => setUploadModalField({ field, title: t(labelKey) }))
+        }
         accessibilityRole="button"
         accessibilityLabel={t(labelKey)}
       >
@@ -229,7 +253,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       <Pressable
         key={field}
         style={[styles.cameraUploadButton, disabled && styles.cameraUploadButtonDisabled]}
-        onPress={() => pickCameraPhoto(field)}
+        onPress={() => setUploadModalField({ field, title: t(accessibilityLabelKey) })}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={t(accessibilityLabelKey)}
@@ -286,11 +310,49 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         selectCalendarDay,
         pickDocument,
         pickCameraPhoto,
+        pickGalleryPhoto,
         renderDocumentPicker,
         renderCameraPicker,
       }}
     >
       {children}
+      <Modal
+        visible={Boolean(uploadModalField)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setUploadModalField(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setUploadModalField(null)}
+        >
+          <View style={styles.languageSheet}>
+            <Text style={styles.languageTitle}>{uploadModalField?.title}</Text>
+            <Pressable
+              style={styles.languageRow}
+              onPress={() => {
+                const target = uploadModalField;
+                setUploadModalField(null);
+                if (target) void pickCameraPhoto(target.field);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>{t('takePhoto')}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.languageRow}
+              onPress={() => {
+                const target = uploadModalField;
+                setUploadModalField(null);
+                if (target) void pickGalleryPhoto(target.field);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>Gallery</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </SignUpContext.Provider>
   );
 };

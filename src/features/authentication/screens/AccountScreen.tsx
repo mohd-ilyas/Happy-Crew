@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
+import { apiRequest } from '../../../services/api';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
 
@@ -214,7 +215,55 @@ const AccountScreen: React.FC = () => {
     languagesKnown: '',
     referralCode: '',
   });
+  const [crewId, setCrewId] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) return;
+
+        const { driver } = await apiRequest<{
+          driver: {
+            crewId: string | null;
+            fullName: string;
+            mobile: string;
+            email: string;
+            username: string;
+            gender: 'male' | 'female' | null;
+            dob: string | null;
+            languages: string[];
+            referralCode: string | null;
+          };
+        }>('/api/drivers/me', { token });
+
+        if (!active) return;
+        setCrewId(driver.crewId ?? '');
+        const dobDate = driver.dob ? new Date(driver.dob) : null;
+        const formattedDob = dobDate
+          ? `${String(dobDate.getUTCDate()).padStart(2, '0')}/${String(dobDate.getUTCMonth() + 1).padStart(2, '0')}/${dobDate.getUTCFullYear()}`
+          : '';
+        setProfile({
+          fullName: driver.fullName ?? '',
+          mobileNumber: driver.mobile ?? '',
+          email: driver.email ?? '',
+          username: driver.username ?? '',
+          gender: driver.gender ?? '',
+          dateOfBirth: formattedDob,
+          languagesKnown: (driver.languages ?? []).join(', '),
+          referralCode: driver.referralCode ?? '',
+        });
+      } catch {
+        // Keep defaults if offline or unauthenticated
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [showSaveNotice, setShowSaveNotice] = useState(false);
 
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
@@ -322,9 +371,9 @@ const AccountScreen: React.FC = () => {
             <Text style={styles.profileName}>{profile.fullName || 'Pranay Swaroop'}</Text>
             <Text style={styles.profileMeta}>4.5 ★   By 405   👤</Text>
           </View>
-          <View style={styles.crewIdInfo} accessibilityLabel="crew ID: Not available">
+          <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
             <Text style={styles.crewIdLabel}>CREW ID</Text>
-            <Text style={styles.crewIdValue}>Not available</Text>
+            <Text style={styles.crewIdValue}>{crewId || 'Not available'}</Text>
           </View>
         </View>
 

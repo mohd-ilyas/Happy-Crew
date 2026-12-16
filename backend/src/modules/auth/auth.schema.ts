@@ -8,6 +8,10 @@ export const usernameQuerySchema = z.object({
   username: z.string().trim().min(4).max(32),
 });
 
+export const resolveUsernameSchema = z.object({
+  username: z.string().trim().min(1).max(64),
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(3).max(100),
   mobile: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
