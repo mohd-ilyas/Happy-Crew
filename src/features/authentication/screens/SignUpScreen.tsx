@@ -14,6 +14,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { useSignUp } from '../../../context/SignUpContext';
+import { apiRequest } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   calculateAge,
@@ -103,6 +104,35 @@ const SignUpScreen: React.FC = () => {
     }, 1000);
     return () => clearTimeout(timer);
   }, [otpTarget, otpCountdown]);
+
+  useEffect(() => {
+    const trimmed = form.username.trim();
+    if (trimmed.length < 4) {
+      setUsernameAvailability(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiRequest<{ available: boolean }>(
+          `/api/auth/username-available?username=${encodeURIComponent(trimmed)}`,
+        );
+        if (!cancelled) {
+          setUsernameAvailability(res.available);
+        }
+      } catch {
+        if (!cancelled) {
+          setUsernameAvailability(null);
+        }
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [form.username]);
 
   const updateField = (field: keyof FormValues, value: string) => {
     setForm((currentForm) => ({ ...currentForm, [field]: value }));
