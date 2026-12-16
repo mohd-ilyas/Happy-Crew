@@ -10,6 +10,8 @@ import { useAudioScreen } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
+import { apiRequest } from '../../../services/api';
+import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
 type TabKey = 'home' | 'history' | 'profile';
@@ -79,12 +81,41 @@ const HomeScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [isOnline, setIsOnline] = useState(true);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [driverName, setDriverName] = useState('Driver');
+  const [crewId, setCrewId] = useState('');
+  const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
 
   useFocusEffect(
     useCallback(() => {
       setActiveTab('home');
+      let active = true;
+      (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          if (!token) return;
+          const { driver } = await apiRequest<{
+            driver: {
+              fullName: string;
+              crewId: string | null;
+              onboardingStatus: string;
+              isOnline: boolean;
+            };
+          }>('/api/drivers/me', { token });
+          if (!active) return;
+          setDriverName(driver.fullName || 'Driver');
+          setCrewId(driver.crewId ?? '');
+          setOnboardingStatus(driver.onboardingStatus);
+          setIsOnline(driver.isOnline);
+        } catch {
+          // Keep defaults if offline
+        }
+      })();
+      return () => {
+        active = false;
+      };
     }, [])
   );
 
@@ -132,8 +163,15 @@ const HomeScreen: React.FC = () => {
 
         <View style={styles.welcomeRow}>
           <View style={styles.welcome}>
-            <Text style={[styles.greeting, { color: palette.text }]}>Hey Pranay!!!</Text>
+            <Text style={[styles.greeting, { color: palette.text }]}>
+              Hey {driverName.split(' ')[0]}!
+            </Text>
             <Text style={[styles.greeting, { color: palette.text }]}>Welcome Back</Text>
+            {crewId ? (
+              <Text style={[styles.verificationSubtext, { color: palette.text, marginTop: 4 }]}>
+                Crew ID: {crewId}
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.toggleRow}>
@@ -196,10 +234,14 @@ const HomeScreen: React.FC = () => {
             ) : (
               <>
                 <Text style={[styles.verificationTitle, { color: palette.text }]}>
-                  Your Profile is under verification
+                  {onboardingStatus === 'approved'
+                    ? 'Your Profile is Verified'
+                    : 'Your Profile is under verification'}
                 </Text>
                 <Text style={[styles.verificationSubtext, { color: palette.text }]}>
-                  We will let you know once your verification is completed
+                  {onboardingStatus === 'approved'
+                    ? 'You are ready to accept rides'
+                    : 'We will let you know once your verification is completed'}
                 </Text>
               </>
             )}

@@ -41,7 +41,8 @@ const KycDetailsScreen: React.FC = () => {
 
   const aadhaarIsValid = /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, ''));
   const panIsValid = /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber);
-  const canContinueFromIdentityDetails = aadhaarIsValid && panIsValid;
+  const dlIsValid = identity.drivingLicenseNumber.trim().length >= 6;
+  const canContinueFromIdentityDetails = aadhaarIsValid && panIsValid && dlIsValid;
 
   const handleContinue = async () => {
     if (saving || !canContinueFromIdentityDetails) return;
@@ -143,7 +144,6 @@ const KycDetailsScreen: React.FC = () => {
           <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
         </View>
         {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
-        <Text style={styles.otpNotice}>{t('documentUploadNotice')}</Text>
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable
           style={({ pressed }) => [

@@ -26,7 +26,9 @@ const BankDetailsScreen: React.FC = () => {
     setSubmitError('');
   };
 
-  const canContinueFromBankDetails = Object.values(bank).every((value) => value.trim().length > 0);
+  const canContinueFromBankDetails =
+    Object.values(bank).every((value) => value.trim().length > 0) &&
+    Boolean(documents.profilePhoto);
 
   const handleContinue = async () => {
     if (saving || !canContinueFromBankDetails) return;

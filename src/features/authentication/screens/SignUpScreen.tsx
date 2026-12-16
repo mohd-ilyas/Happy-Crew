@@ -48,6 +48,7 @@ const SignUpScreen: React.FC = () => {
   const [submitMessage, setSubmitMessage] = useState<TranslationKey | ''>('');
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showAccountCreatedModal, setShowAccountCreatedModal] = useState(false);
   const [usernameAvailability, setUsernameAvailability] = useState<boolean | null>(null);
   const [otpTarget, setOtpTarget] = useState<OtpTarget | null>(null);
   const [otpCode, setOtpCode] = useState('');
@@ -345,6 +346,10 @@ const SignUpScreen: React.FC = () => {
         if (signInError) {
           throw new Error(signInError.message);
         }
+
+        setSubmitMessage('detailsReady');
+        setShowAccountCreatedModal(true);
+        return;
       }
 
       setSubmitMessage('detailsReady');
@@ -520,7 +525,6 @@ const SignUpScreen: React.FC = () => {
             <Text style={styles.passwordStrengthValue}>{t(strengthTranslationKey)}</Text>
           </View>
         ) : null}
-        <Text style={styles.accountLoginNote}>{t('accountLoginLater')}</Text>
 
         <FormField
           label={t('confirmPassword')}
@@ -764,6 +768,34 @@ const SignUpScreen: React.FC = () => {
             </Pressable>
           </View>
         </Pressable>
+      </Modal>
+      <Modal
+        visible={showAccountCreatedModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowAccountCreatedModal(false);
+          navigation.navigate('KycDetails');
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.languageSheet}>
+            <Text style={styles.languageTitle}>Congratulations!</Text>
+            <Text style={[styles.infoText, { marginBottom: 18 }]}>
+              Your account has been successfully created. You can log in with your credentials later.
+            </Text>
+            <Pressable
+              style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+              onPress={() => {
+                setShowAccountCreatedModal(false);
+                navigation.navigate('KycDetails');
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+        </View>
       </Modal>
     </SignUpShell>
   );

@@ -245,24 +245,19 @@ driverRouter.post('/submit', async (req, res, next) => {
         kyc: { select: { id: true } },
         bank: { select: { id: true } },
         vehicle: { select: { id: true } },
+        documents: { select: { field: true } },
       },
     });
 
     if (!profile) {
       throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
     }
-    if (!profile.kyc) {
-      throw new AppError(400, 'Complete KYC details before submitting', 'KYC_REQUIRED');
-    }
-    if (!profile.bank) {
-      throw new AppError(400, 'Complete bank details before submitting', 'BANK_REQUIRED');
-    }
-    if (!profile.serviceOption) {
-      throw new AppError(400, 'Select a service option before submitting', 'SERVICE_REQUIRED');
-    }
-    if (!profile.vehicle) {
-      throw new AppError(400, 'Complete vehicle details before submitting', 'VEHICLE_REQUIRED');
-    }
+
+    const missingItems: string[] = [];
+    if (!profile.kyc) missingItems.push('KYC Details');
+    if (!profile.bank) missingItems.push('Bank Details');
+    if (!profile.serviceOption) missingItems.push('Service Selection');
+    if (!profile.vehicle) missingItems.push('Vehicle Details');
 
     const crewId = profile.crewId ?? (await generateUniqueCrewId());
 
@@ -275,7 +270,7 @@ driverRouter.post('/submit', async (req, res, next) => {
       select: { id: true, crewId: true, onboardingStatus: true, updatedAt: true },
     });
 
-    res.json({ driver: updated });
+    res.json({ driver: updated, missingItems });
   } catch (err) {
     next(err);
   }

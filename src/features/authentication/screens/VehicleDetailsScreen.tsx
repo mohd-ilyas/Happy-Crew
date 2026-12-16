@@ -445,32 +445,44 @@ const VehicleDetailsScreen: React.FC = () => {
         ) : null}
         {ownershipType === 'rent' ? (
           <>
+            <View style={styles.optionalUploadLabel}>
+              <Text style={styles.vehicleSectionTitle}>{t('rentalAgencyName').toUpperCase()}</Text>
+              <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+            </View>
             <FormField
-              label={t('rentalAgencyName')}
+              label={`${t('rentalAgencyName')} [${t('notMandatory')}]`}
               value={vehicleValues.rentalAgencyName ?? ''}
               onChangeText={(value) => updateVehicle('rentalAgencyName', value)}
               placeholder={t('rentalAgencyName')}
             />
             <FormField
-              label={t('rentalManagerName')}
+              label={`${t('rentalManagerName')} [${t('notMandatory')}]`}
               value={vehicleValues.rentalManagerName ?? ''}
               onChangeText={(value) => updateVehicle('rentalManagerName', value)}
               placeholder={t('rentalManagerName')}
             />
             <FormField
-              label={t('rentalAgencyNumber')}
+              label={`${t('rentalAgencyNumber')} [${t('notMandatory')}]`}
               value={vehicleValues.rentalAgencyNumber ?? ''}
               onChangeText={(value) => updateVehicle('rentalAgencyNumber', value)}
               placeholder={t('rentalAgencyNumber')}
               keyboardType="phone-pad"
             />
             <FormField
-              label={t('rentalAgencyAddress')}
+              label={`${t('rentalAgencyAddress')} [${t('notMandatory')}]`}
               value={vehicleValues.rentalAgencyAddress ?? ''}
               onChangeText={(value) => updateVehicle('rentalAgencyAddress', value)}
               placeholder={t('rentalAgencyAddress')}
             />
-            {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload')}
+            <View style={styles.optionalUploadLabel}>
+              <Text style={styles.fieldLabel}>{t('rentalAgreementUpload').toUpperCase()}</Text>
+              <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+            </View>
+            {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload', false)}
+            <View style={styles.optionalUploadLabel}>
+              <Text style={styles.fieldLabel}>{t('agreementExpiryDate').toUpperCase()}</Text>
+              <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+            </View>
             {renderVehicleDateField('agreementExpiryDate', 'agreementExpiryDate')}
           </>
         ) : null}
@@ -501,8 +513,15 @@ const VehicleDetailsScreen: React.FC = () => {
           />
         ))}
         {renderVehicleDateField('insuranceExpiryDate', 'insuranceExpiryDate')}
-        {renderDocumentPicker('insuranceDocument', 'insuranceDocumentUpload')}
-        <Text style={styles.vehicleSectionTitle}>{t('puccDetails').toUpperCase()}</Text>
+        <View style={styles.optionalUploadLabel}>
+          <Text style={styles.fieldLabel}>{t('insuranceDocumentUpload').toUpperCase()}</Text>
+          <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+        </View>
+        {renderDocumentPicker('insuranceDocument', 'insuranceDocumentUpload', false)}
+        <View style={styles.optionalUploadLabel}>
+          <Text style={styles.vehicleSectionTitle}>{t('puccDetails').toUpperCase()}</Text>
+          <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+        </View>
         {([
           ['puccNumber', 'puccNumber'],
           ['puccExpiryDate', 'puccExpiryDate'],
@@ -550,7 +569,6 @@ const VehicleDetailsScreen: React.FC = () => {
         {vehicleStepError && vehicleStepError !== 'ownerConsentRequired' ? (
           <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
         ) : null}
-        <Text style={styles.otpNotice}>{t('documentUploadNotice')}</Text>
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable
           style={({ pressed }) => [

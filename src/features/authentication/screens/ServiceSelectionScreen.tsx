@@ -46,6 +46,7 @@ const ServiceSelectionScreen: React.FC = () => {
     serviceTier,
     setServiceTier,
     setVehicleCategory,
+    resetVehicleDetails,
     setVehicleStepError,
   } = useSignUp();
 
@@ -140,11 +141,12 @@ const ServiceSelectionScreen: React.FC = () => {
                   serviceOption === option && styles.driverServiceCardSelected,
                 ]}
                 onPress={() => {
-                  setServiceOption(option);
-                  setVehicleCategory(category);
-                  if (option !== '4W') {
+                  if (serviceOption !== option) {
+                    resetVehicleDetails();
                     setServiceTier(null);
                   }
+                  setServiceOption(option);
+                  setVehicleCategory(category);
                   setVehicleStepError('');
                 }}
                 accessibilityRole="radio"

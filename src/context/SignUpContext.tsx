@@ -55,6 +55,7 @@ interface SignUpContextValue {
   setOwnerConsent: React.Dispatch<React.SetStateAction<boolean>>;
   vehicleValues: Partial<Record<VehicleField, string>>;
   updateVehicle: (field: VehicleField, value: string) => void;
+  resetVehicleDetails: () => void;
   vehicleStepError: TranslationKey | '';
   setVehicleStepError: React.Dispatch<React.SetStateAction<TranslationKey | ''>>;
   showDatePicker: boolean;
@@ -131,6 +132,33 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updateVehicle = (field: VehicleField, value: string) => {
     setVehicleValues((current) => ({ ...current, [field]: value }));
     setVehicleStepError('');
+  };
+
+  const resetVehicleDetails = () => {
+    setOwnershipType(null);
+    setOwnerConsent(false);
+    setVehicleValues({});
+    setVehicleStepError('');
+    setDocuments((current) => {
+      const next = { ...current };
+      const vehicleDocs: RegistrationDocumentField[] = [
+        'vehicleRc',
+        'vehicleFront',
+        'vehicleBack',
+        'vehicleLeft',
+        'vehicleRight',
+        'vehicleWithRider',
+        'numberPlatePhoto',
+        'insuranceDocument',
+        'puccDocument',
+        'permitDocument',
+        'rentalAgreement',
+      ];
+      for (const key of vehicleDocs) {
+        delete next[key];
+      }
+      return next;
+    });
   };
 
   const openDatePicker = (target: Exclude<CalendarTarget, null>) => {
@@ -295,6 +323,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setOwnerConsent,
         vehicleValues,
         updateVehicle,
+        resetVehicleDetails,
         vehicleStepError,
         setVehicleStepError,
         showDatePicker,
