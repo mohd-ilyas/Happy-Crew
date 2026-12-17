@@ -19,9 +19,8 @@ export const registerSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(4)
-    .max(32)
-    .regex(/^[a-zA-Z0-9_.-]+$/, 'Username may only contain letters, numbers, _, ., -'),
+    .min(4, 'Username must be at least 4 characters')
+    .max(32, 'Username must be at most 32 characters'),
   password: z.string().min(6).max(72),
   dob: dateDdMmYyyy,
   gender: z.enum(['male', 'female']),

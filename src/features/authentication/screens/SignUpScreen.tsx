@@ -376,7 +376,9 @@ const SignUpScreen: React.FC = () => {
       setSubmitMessage('detailsReady');
       navigation.navigate('KycDetails');
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to save personal details');
+      const msg = err instanceof Error ? err.message : 'Unable to save personal details';
+      setSubmitError(msg);
+      showAlert('Registration Error', msg);
     } finally {
       setSaving(false);
     }
