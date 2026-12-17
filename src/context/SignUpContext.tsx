@@ -143,10 +143,6 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [calendarDropdown, setCalendarDropdown] = useState<CalendarDropdown>(null);
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear() - 18);
-  const [uploadModalField, setUploadModalField] = useState<{
-    field: RegistrationDocumentField;
-    title: string;
-  } | null>(null);
   const [webCameraField, setWebCameraField] = useState<{
     field: RegistrationDocumentField;
     title: string;
@@ -400,7 +396,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             { flex: 1 },
           ]}
           onPress={
-            onPressHandler ?? (() => setUploadModalField({ field, title: t(labelKey) }))
+            onPressHandler ?? (() => void pickCameraPhoto(field))
           }
           accessibilityRole="button"
           accessibilityLabel={t(labelKey)}
@@ -451,7 +447,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             { flex: 1 },
             disabled && styles.cameraUploadButtonDisabled,
           ]}
-          onPress={() => setUploadModalField({ field, title: t(accessibilityLabelKey) })}
+          onPress={() => void pickCameraPhoto(field)}
           disabled={disabled}
           accessibilityRole="button"
           accessibilityLabel={t(accessibilityLabelKey)}
@@ -537,43 +533,6 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }}
     >
       {children}
-      <Modal
-        visible={Boolean(uploadModalField)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setUploadModalField(null)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setUploadModalField(null)}
-        >
-          <View style={styles.languageSheet}>
-            <Text style={styles.languageTitle}>{uploadModalField?.title}</Text>
-            <Pressable
-              style={styles.languageRow}
-              onPress={() => {
-                const target = uploadModalField;
-                setUploadModalField(null);
-                if (target) void pickCameraPhoto(target.field);
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.languageName}>{t('takePhoto')}</Text>
-            </Pressable>
-            <Pressable
-              style={styles.languageRow}
-              onPress={() => {
-                const target = uploadModalField;
-                setUploadModalField(null);
-                if (target) void pickGalleryPhoto(target.field);
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.languageName}>Gallery</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
       <Modal
         visible={Boolean(webCameraField)}
         transparent

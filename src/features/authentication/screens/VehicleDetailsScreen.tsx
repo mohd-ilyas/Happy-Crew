@@ -501,7 +501,6 @@ const VehicleDetailsScreen: React.FC = () => {
           'numberPlatePhoto',
           'vehicleNumberPlatePhoto',
           true,
-          () => setShowNumberPlateSourceModal(true),
         )}
         {renderDocumentPicker('vehicleFront', 'vehicleFrontPhoto')}
         {renderDocumentPicker('vehicleBack', 'vehicleBackPhoto')}

@@ -125,7 +125,7 @@ const OnboardingSubmitScreen: React.FC = () => {
           {submitting ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.continueButtonText}>FINISH</Text>
+            <Text style={styles.continueButtonText}>FINISH REGISTRATION</Text>
           )}
         </Pressable>
         {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
