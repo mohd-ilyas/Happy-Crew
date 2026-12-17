@@ -8,7 +8,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest, requireSessionToken } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   ServiceOption,
@@ -84,9 +84,17 @@ const ServiceSelectionScreen: React.FC = () => {
     : serviceOption !== null;
 
   const handleContinue = async () => {
-    if (saving || !serviceOption) return;
+    if (saving) return;
+    if (!serviceOption) {
+      showAlert('Missing Details', 'Please select a vehicle service (2 Wheeler, 3 Wheeler, or 4 Wheeler).');
+      return;
+    }
     if (!showFourWheelerTier && serviceOption === '4W') {
       setShowFourWheelerTier(true);
+      return;
+    }
+    if (showFourWheelerTier && !serviceTier) {
+      showAlert('Missing Details', 'Please select Commercial Vehicle or Private Vehicle.');
       return;
     }
 
@@ -193,7 +201,7 @@ const ServiceSelectionScreen: React.FC = () => {
             (!canContinue || saving) && styles.continueButtonDisabled,
           ]}
           onPress={handleContinue}
-          disabled={!canContinue || saving}
+          disabled={saving}
           accessibilityRole="button"
         >
           {saving ? (

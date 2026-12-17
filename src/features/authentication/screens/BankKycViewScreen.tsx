@@ -232,7 +232,7 @@ const BankKycViewScreen: React.FC = () => {
                 { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
               ]}
             >
-              Your Bank Account KYC details have been submitted successfully and saved.
+              Your bank details have been submitted and sent for approval.
             </Text>
             <Pressable
               style={({ pressed }) => [

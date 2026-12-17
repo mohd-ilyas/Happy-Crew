@@ -314,14 +314,12 @@ const AccountScreen: React.FC = () => {
             method: 'PATCH',
             token,
             body: {
-              fullName: profile.fullName.trim() || undefined,
               email: profile.email.trim() || undefined,
               languages: languages.length > 0 ? languages : undefined,
             },
           });
           setForm((prev) => ({
             ...prev,
-            fullName: profile.fullName.trim(),
             gmail: profile.email.trim(),
             languages: profile.languagesKnown,
           }));
@@ -449,7 +447,7 @@ const AccountScreen: React.FC = () => {
         <AccountField
           label="Full name as per Aadhaar"
           value={profile.fullName}
-          editable={isEditing}
+          editable={false}
           placeholder="Enter full name"
           onChangeText={(value) => updateProfile('fullName', value)}
         />
