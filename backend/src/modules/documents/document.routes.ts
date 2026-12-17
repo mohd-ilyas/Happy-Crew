@@ -102,7 +102,12 @@ documentRouter.get(
   async (req, res, next) => {
     try {
       const driverId = req.user!.id;
-      const prismaField = DOCUMENT_FIELD_MAP[String(req.params.field)];
+      const rawField = String(req.params.field);
+      const prismaField =
+        DOCUMENT_FIELD_MAP[rawField] ??
+        (Object.values(DOCUMENT_FIELD_MAP).includes(rawField as never)
+          ? (rawField as (typeof DOCUMENT_FIELD_MAP)[string])
+          : undefined);
       if (!prismaField) {
         throw new AppError(400, 'Invalid document field', 'INVALID_FIELD');
       }

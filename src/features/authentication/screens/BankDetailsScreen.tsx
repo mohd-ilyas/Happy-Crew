@@ -55,10 +55,10 @@ const BankDetailsScreen: React.FC = () => {
   return (
     <SignUpShell step={3}>
       <View style={styles.form}>
-        <Text style={styles.fieldLabel}>{t('profilePhotoLiveImage').toUpperCase()}</Text>
+        <Text style={styles.fieldLabel}>{`${t('profilePhotoLiveImage').toUpperCase()} *`}</Text>
         {renderDocumentPicker('profilePhoto', 'profilePhotoLiveImage', false)}
         <FormField
-          label={`${t('upiId')} (${t('forPayout')})`}
+          label={`${t('upiId')} (${t('forPayout')}) *`}
           value={bank.upiId}
           onChangeText={(value) => updateBank('upiId', value)}
           placeholder={t('upiId')}
@@ -66,27 +66,27 @@ const BankDetailsScreen: React.FC = () => {
         />
         <Text style={styles.fieldLabel}>{t('bankAccountDetails').toUpperCase()}</Text>
         <FormField
-          label={t('bankName')}
+          label={`${t('bankName')} *`}
           value={bank.bankName}
           onChangeText={(value) => updateBank('bankName', value)}
           placeholder={t('bankName')}
         />
         <FormField
-          label={t('bankAccountHolderName')}
+          label={`${t('bankAccountHolderName')} *`}
           value={bank.bankAccountHolderName}
           onChangeText={(value) => updateBank('bankAccountHolderName', value)}
           placeholder={t('bankAccountHolderName')}
           autoCapitalize="words"
         />
         <FormField
-          label={t('accountNumber')}
+          label={`${t('accountNumber')} *`}
           value={bank.accountNumber}
           onChangeText={(value) => updateBank('accountNumber', value.replace(/\D/g, ''))}
           placeholder={t('accountNumber')}
           keyboardType="number-pad"
         />
         <FormField
-          label={t('ifscCode')}
+          label={`${t('ifscCode')} *`}
           value={bank.ifscCode}
           onChangeText={(value) => updateBank('ifscCode', value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))}
           placeholder="e.g. SBIN0001234"
@@ -102,7 +102,7 @@ const BankDetailsScreen: React.FC = () => {
           IFSC format: e.g. SBIN0001234 (4 letters + 0 + 6 alphanumeric characters)
         </Text>
         <FormField
-          label={t('branchName')}
+          label={`${t('branchName')} *`}
           value={bank.branchName}
           onChangeText={(value) => updateBank('branchName', value)}
           placeholder={t('branchName')}

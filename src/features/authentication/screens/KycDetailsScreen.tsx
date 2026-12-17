@@ -86,7 +86,7 @@ const KycDetailsScreen: React.FC = () => {
       <View style={styles.form}>
         <Text style={styles.screenTitle}>{t('identityDetails')}</Text>
         <FormField
-          label={t('aadhaarNumber')}
+          label={`${t('aadhaarNumber')} *`}
           value={identity.aadhaarNumber}
           onChangeText={(value) => updateIdentity('aadhaarNumber', formatAadhaarInput(value))}
           placeholder={t('aadhaarNumberPlaceholder')}
@@ -98,13 +98,13 @@ const KycDetailsScreen: React.FC = () => {
               : undefined
           }
         />
-        <Text style={styles.fieldLabel}>{t('aadhaarUpload').toUpperCase()}</Text>
+        <Text style={styles.fieldLabel}>{`${t('aadhaarUpload').toUpperCase()} *`}</Text>
         <View style={styles.cameraUploadRow}>
           {renderCameraPicker('aadhaarFront', 'front', 'aadhaarFrontUpload')}
           {renderCameraPicker('aadhaarBack', 'backSide', 'aadhaarBackUpload')}
         </View>
         <FormField
-          label={t('panNumber')}
+          label={`${t('panNumber')} *`}
           value={identity.panNumber}
           onChangeText={(value) => updateIdentity('panNumber', formatPanInput(value))}
           placeholder={t('panNumberPlaceholder')}
@@ -116,20 +116,20 @@ const KycDetailsScreen: React.FC = () => {
               : undefined
           }
         />
-        <Text style={styles.fieldLabel}>{t('panUpload').toUpperCase()}</Text>
+        <Text style={styles.fieldLabel}>{`${t('panUpload').toUpperCase()} *`}</Text>
         <View style={styles.cameraUploadRow}>
           {renderCameraPicker('panFront', 'front', 'panFrontUpload')}
           {renderCameraPicker('panBack', 'backSide', 'panBackUpload')}
         </View>
         {cameraError ? <Text style={styles.errorText}>{t(cameraError)}</Text> : null}
         <FormField
-          label={t('drivingLicenseNumber')}
+          label={`${t('drivingLicenseNumber')} *`}
           value={identity.drivingLicenseNumber}
           onChangeText={(value) => updateIdentity('drivingLicenseNumber', value.toUpperCase())}
           placeholder={t('drivingLicenseNumber')}
           autoCapitalize="characters"
         />
-        <Text style={styles.fieldLabel}>{t('drivingLicenseUpload').toUpperCase()}</Text>
+        <Text style={styles.fieldLabel}>{`${t('drivingLicenseUpload').toUpperCase()} *`}</Text>
         <View style={styles.cameraUploadRow}>
           {renderCameraPicker('drivingLicenseFront', 'front', 'drivingLicenseFrontUpload')}
           {renderCameraPicker('drivingLicenseBack', 'backSide', 'drivingLicenseBackUpload')}

@@ -375,7 +375,7 @@ const SignUpScreen: React.FC = () => {
         <Text style={styles.screenTitle}>{t('personalDetails')}</Text>
 
         <FormField
-          label={t('fullName')}
+          label={`${t('fullName')} *`}
           value={form.fullName}
           onChangeText={(value) => updateField('fullName', value)}
           placeholder={t('enterFullName')}
@@ -385,7 +385,7 @@ const SignUpScreen: React.FC = () => {
         />
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>{t('mobileNumber').toUpperCase()}</Text>
+          <Text style={styles.fieldLabel}>{`${t('mobileNumber').toUpperCase()} *`}</Text>
           <View style={[styles.mobileRow, errors.mobile && styles.fieldBoxError]}>
             <View style={styles.countryBox}>
               <Text style={styles.countryText}>+91</Text>
@@ -473,7 +473,7 @@ const SignUpScreen: React.FC = () => {
         ) : null}
 
         <FormField
-          label={t('username')}
+          label={`${t('username')} *`}
           value={form.username}
           onChangeText={(value) => updateField('username', value)}
           placeholder={t('enterUsername')}
@@ -500,7 +500,7 @@ const SignUpScreen: React.FC = () => {
         ) : null}
 
         <FormField
-          label={t('password')}
+          label={`${t('password')} *`}
           nativeID="signup-password-input"
           value={form.password}
           onChangeText={(value) => updateField('password', value)}
@@ -535,7 +535,7 @@ const SignUpScreen: React.FC = () => {
         ) : null}
 
         <FormField
-          label={t('confirmPassword')}
+          label={`${t('confirmPassword')} *`}
           nativeID="signup-confirm-password-input"
           value={form.confirmPassword}
           onChangeText={(value) => updateField('confirmPassword', value)}
@@ -554,7 +554,7 @@ const SignUpScreen: React.FC = () => {
 
         <View style={styles.twoColumnRow}>
           <View style={[styles.fieldGroup, styles.column]}>
-            <Text style={styles.fieldLabel}>{t('dateOfBirth').toUpperCase()}</Text>
+            <Text style={styles.fieldLabel}>{`${t('dateOfBirth').toUpperCase()} *`}</Text>
             <View style={[styles.fieldBox, errors.dob && styles.fieldBoxError]}>
               <TextInput
                 style={styles.fieldInput}
@@ -594,7 +594,7 @@ const SignUpScreen: React.FC = () => {
           />
         </View>
 
-        <Text style={styles.fieldLabel}>{t('yourGender').toUpperCase()}</Text>
+        <Text style={styles.fieldLabel}>{`${t('yourGender').toUpperCase()} *`}</Text>
         <View style={styles.genderRow}>
           <Pressable
             style={[styles.genderOption, gender === 'male' && styles.genderOptionActive]}
@@ -787,13 +787,35 @@ const SignUpScreen: React.FC = () => {
         }}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.languageSheet}>
-            <Text style={styles.languageTitle}>Congratulations!</Text>
-            <Text style={[styles.infoText, { marginBottom: 18 }]}>
-              Your account has been successfully created. You can log in with your credentials later.
+          <View
+            style={[
+              styles.languageSheet,
+              {
+                paddingHorizontal: 24,
+                paddingVertical: 24,
+                borderRadius: 14,
+                width: '88%',
+                maxWidth: 380,
+              },
+            ]}
+          >
+            <Text style={[styles.languageTitle, { textAlign: 'center', marginBottom: 10 }]}>
+              Congratulations!
+            </Text>
+            <Text
+              style={[
+                styles.infoText,
+                { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
+              ]}
+            >
+              Your account has been successfully created.{'\n'}You can log in with your credentials later.
             </Text>
             <Pressable
-              style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.continueButton,
+                { borderRadius: 8, marginTop: 0 },
+                pressed && styles.pressed,
+              ]}
               onPress={() => {
                 setShowAccountCreatedModal(false);
                 navigation.navigate('KycDetails');

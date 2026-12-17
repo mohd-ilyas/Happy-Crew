@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Image, Modal, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -74,6 +74,7 @@ interface SignUpContextValue {
   pickDocument: (field: RegistrationDocumentField) => Promise<void>;
   pickCameraPhoto: (field: RegistrationDocumentField) => Promise<void>;
   pickGalleryPhoto: (field: RegistrationDocumentField) => Promise<void>;
+  openDocumentPreview: (uri: string, title: string) => void;
   renderDocumentPicker: (
     field: RegistrationDocumentField,
     labelKey: TranslationKey,
@@ -133,6 +134,10 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   } | null>(null);
   const [webCameraField, setWebCameraField] = useState<{
     field: RegistrationDocumentField;
+    title: string;
+  } | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<{
+    uri: string;
     title: string;
   } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -347,28 +352,47 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     const asset = documents[field];
     return (
-      <Pressable
-        key={field}
-        style={[
-          styles.uploadButton,
-          !showDocumentLabel && styles.cameraDocumentUploadButton,
-        ]}
-        onPress={
-          onPressHandler ?? (() => setUploadModalField({ field, title: t(labelKey) }))
-        }
-        accessibilityRole="button"
-        accessibilityLabel={t(labelKey)}
-      >
-        {asset || showDocumentLabel ? (
-          <Text style={styles.uploadButtonText}>
-            {asset ? getDocumentName(asset) : t(labelKey)}
-          </Text>
+      <View key={field} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Pressable
+          style={[
+            styles.uploadButton,
+            !showDocumentLabel && styles.cameraDocumentUploadButton,
+            { flex: 1 },
+          ]}
+          onPress={
+            onPressHandler ?? (() => setUploadModalField({ field, title: t(labelKey) }))
+          }
+          accessibilityRole="button"
+          accessibilityLabel={t(labelKey)}
+        >
+          {asset || showDocumentLabel ? (
+            <Text style={styles.uploadButtonText}>
+              {asset ? getDocumentName(asset) : t(labelKey)}
+            </Text>
+          ) : null}
+          <View style={styles.documentUploadPrompt}>
+            <CameraIcon color={BLACK} />
+            <Text style={styles.uploadAction}>{t('upload')}</Text>
+          </View>
+        </Pressable>
+        {asset?.uri ? (
+          <Pressable
+            style={{
+              borderWidth: 2,
+              borderColor: BLACK,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={() => setPreviewDocument({ uri: asset.uri, title: t(labelKey) })}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${t(labelKey)}`}
+          >
+            <Text style={styles.uploadAction}>VIEW</Text>
+          </Pressable>
         ) : null}
-        <View style={styles.documentUploadPrompt}>
-          <CameraIcon color={BLACK} />
-          <Text style={styles.uploadAction}>{t('upload')}</Text>
-        </View>
-      </Pressable>
+      </View>
     );
   };
 
@@ -380,20 +404,37 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     const asset = documents[field];
     return (
-      <Pressable
-        key={field}
-        style={[styles.cameraUploadButton, disabled && styles.cameraUploadButtonDisabled]}
-        onPress={() => setUploadModalField({ field, title: t(accessibilityLabelKey) })}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={t(accessibilityLabelKey)}
-        accessibilityState={{ disabled }}
-      >
-        <CameraIcon color={disabled ? MUTED : BLACK} />
-        <Text style={styles.cameraUploadButtonText}>
-          {asset ? getDocumentName(asset) : t(buttonLabelKey)}
-        </Text>
-      </Pressable>
+      <View key={field} style={{ flex: 1 }}>
+        <Pressable
+          style={[styles.cameraUploadButton, disabled && styles.cameraUploadButtonDisabled]}
+          onPress={() => setUploadModalField({ field, title: t(accessibilityLabelKey) })}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={t(accessibilityLabelKey)}
+          accessibilityState={{ disabled }}
+        >
+          <CameraIcon color={disabled ? MUTED : BLACK} />
+          <Text style={styles.cameraUploadButtonText}>
+            {asset ? getDocumentName(asset) : t(buttonLabelKey)}
+          </Text>
+        </Pressable>
+        {asset?.uri ? (
+          <Pressable
+            style={{
+              marginTop: 6,
+              borderWidth: 1.5,
+              borderColor: BLACK,
+              paddingVertical: 6,
+              alignItems: 'center',
+            }}
+            onPress={() => setPreviewDocument({ uri: asset.uri, title: t(accessibilityLabelKey) })}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${t(accessibilityLabelKey)}`}
+          >
+            <Text style={styles.uploadAction}>VIEW</Text>
+          </Pressable>
+        ) : null}
+      </View>
     );
   };
 
@@ -444,6 +485,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         pickDocument,
         pickCameraPhoto,
         pickGalleryPhoto,
+        openDocumentPreview: (uri, title) => setPreviewDocument({ uri, title }),
         renderDocumentPicker,
         renderCameraPicker,
       }}
@@ -528,6 +570,35 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             </Pressable>
           </View>
         </View>
+      </Modal>
+      <Modal
+        visible={Boolean(previewDocument)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewDocument(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setPreviewDocument(null)}
+        >
+          <View style={[styles.languageSheet, { padding: 20 }]}>
+            <Text style={styles.languageTitle}>{previewDocument?.title}</Text>
+            {previewDocument?.uri ? (
+              <Image
+                source={{ uri: previewDocument.uri }}
+                style={{ width: '100%', height: 320, borderRadius: 8, marginBottom: 16, backgroundColor: '#F2F2F2' }}
+                resizeMode="contain"
+              />
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+              onPress={() => setPreviewDocument(null)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.continueButtonText}>{t('close').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+        </Pressable>
       </Modal>
     </SignUpContext.Provider>
   );

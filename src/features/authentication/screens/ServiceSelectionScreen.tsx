@@ -4,6 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
 import { useLang } from '../../../context/LangContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -44,12 +45,13 @@ const SERVICE_CARD_IMAGES: Record<ServiceOption | ServiceTier, ImageSourcePropTy
   privateVehicle: require('../../../../public/Car Taxi.png'),
 };
 
-const ServiceCardIcon: React.FC<{ kind: ServiceOption | ServiceTier; color?: string }> = ({
+const ServiceCardIcon: React.FC<{ kind: ServiceOption | ServiceTier; tintColor: string }> = ({
   kind,
+  tintColor,
 }) => (
   <Image
     source={SERVICE_CARD_IMAGES[kind]}
-    style={{ width: 64, height: 64, marginBottom: 8 }}
+    style={{ width: 64, height: 64, marginBottom: 8, tintColor }}
     resizeMode="contain"
   />
 );
@@ -57,6 +59,7 @@ const ServiceCardIcon: React.FC<{ kind: ServiceOption | ServiceTier; color?: str
 const ServiceSelectionScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
+  const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
     serviceOption,
@@ -145,7 +148,7 @@ const ServiceSelectionScreen: React.FC = () => {
                 accessibilityState={{ selected: serviceTier === tier }}
                 accessibilityLabel={label}
               >
-                <ServiceCardIcon kind={tier} color="#000000" />
+                <ServiceCardIcon kind={tier} tintColor={palette.text} />
                 <Text style={styles.driverServiceCardText}>{label}</Text>
               </Pressable>
             ))}
@@ -172,7 +175,7 @@ const ServiceSelectionScreen: React.FC = () => {
                 accessibilityState={{ selected: serviceOption === option }}
                 accessibilityLabel={label}
               >
-                <ServiceCardIcon kind={option} color="#000000" />
+                <ServiceCardIcon kind={option} tintColor={palette.text} />
                 <Text style={styles.driverServiceCardText}>{label}</Text>
               </Pressable>
             ))}

@@ -39,5 +39,5 @@ export const uploadUrlSchema = z.object({
 });
 
 export const documentFieldParamSchema = z.object({
-  field: z.enum(Object.keys(DOCUMENT_FIELD_MAP) as [string, ...string[]]),
+  field: z.string().trim().min(1),
 });

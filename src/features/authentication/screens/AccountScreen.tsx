@@ -206,7 +206,7 @@ const AccountDateField: React.FC<{
 
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { form, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
+  const { form, setForm, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
   const [profile, setProfile] = useState<AccountProfile>({
     fullName: form.fullName,
     mobileNumber: form.mobile,
@@ -219,6 +219,8 @@ const AccountScreen: React.FC = () => {
   });
   const [crewId, setCrewId] = useState(contextCrewId);
   const [isEditing, setIsEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [saveNoticeText, setSaveNoticeText] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -283,10 +285,43 @@ const AccountScreen: React.FC = () => {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
-  const handleEditSavePress = () => {
+  const handleEditSavePress = async () => {
+    if (savingProfile) return;
     if (isEditing) {
-      setIsEditing(false);
-      setShowSaveNotice(true);
+      setSavingProfile(true);
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (token) {
+          const languages = profile.languagesKnown
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean);
+          await apiRequest('/api/drivers/me', {
+            method: 'PATCH',
+            token,
+            body: {
+              fullName: profile.fullName.trim() || undefined,
+              email: profile.email.trim() || undefined,
+              languages: languages.length > 0 ? languages : undefined,
+            },
+          });
+          setForm((prev) => ({
+            ...prev,
+            fullName: profile.fullName.trim(),
+            gmail: profile.email.trim(),
+            languages: profile.languagesKnown,
+          }));
+        }
+        setIsEditing(false);
+        setSaveNoticeText('Profile changes saved successfully.');
+        setShowSaveNotice(true);
+      } catch (err) {
+        setSaveNoticeText(err instanceof Error ? err.message : 'Unable to save profile changes.');
+        setShowSaveNotice(true);
+      } finally {
+        setSavingProfile(false);
+      }
       return;
     }
 
@@ -383,7 +418,7 @@ const AccountScreen: React.FC = () => {
 
         {showSaveNotice ? (
           <Text style={styles.saveNotice}>
-            No backend is connected. Changes are only kept while this page remains open.
+            {saveNoticeText}
           </Text>
         ) : null}
 
@@ -437,7 +472,7 @@ const AccountScreen: React.FC = () => {
           <AccountDateField
             label="DOB"
             value={profile.dateOfBirth}
-            editable={isEditing}
+            editable={false}
             onChangeText={(value) => updateProfile('dateOfBirth', value)}
           />
           <View style={styles.fieldSmall}>
@@ -461,11 +496,9 @@ const AccountScreen: React.FC = () => {
                   style={[
                     styles.genderBox,
                     selected && styles.genderBoxSelected,
-                    !isEditing && styles.genderBoxReadOnly,
+                    styles.genderBoxReadOnly,
                   ]}
-                  onPress={() => {
-                    if (isEditing) updateProfile('gender', option);
-                  }}
+                  disabled
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
                 >

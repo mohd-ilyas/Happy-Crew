@@ -60,9 +60,10 @@ const BottomIcon: React.FC<{
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
-  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank } = useSignUp();
+  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank, setServiceOption, setServiceTier, setVehicleCategory } = useSignUp();
   const [driverName, setDriverName] = useState(form.fullName);
   const [crewId, setCrewId] = useState(contextCrewId);
+  const [incompleteSteps, setIncompleteSteps] = useState<{ label: string; route: 'KycDetails' | 'BankDetails' | 'ServiceSelection' | 'VehicleDetails' }[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -76,6 +77,8 @@ const ProfileScreen: React.FC = () => {
             driver: {
               crewId: string | null;
               fullName: string;
+              serviceOption: string | null;
+              serviceTier: string | null;
               kyc: {
                 aadhaarNumber: string;
                 panNumber: string;
@@ -89,6 +92,7 @@ const ProfileScreen: React.FC = () => {
                 bankName: string;
                 branchName: string | null;
               } | null;
+              vehicle: { id: string } | null;
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
@@ -99,6 +103,26 @@ const ProfileScreen: React.FC = () => {
           if (driver.crewId) {
             setCrewId(driver.crewId);
             setContextCrewId(driver.crewId);
+          }
+          const missing: { label: string; route: 'KycDetails' | 'BankDetails' | 'ServiceSelection' | 'VehicleDetails' }[] = [];
+          if (!driver.kyc) missing.push({ label: 'Complete Personal KYC (Step 2)', route: 'KycDetails' });
+          if (!driver.bank) missing.push({ label: 'Complete Bank Account KYC (Step 3)', route: 'BankDetails' });
+          if (!driver.serviceOption) missing.push({ label: 'Complete Service Selection (Step 4)', route: 'ServiceSelection' });
+          if (!driver.vehicle) missing.push({ label: 'Complete Vehicle Details (Step 5)', route: 'VehicleDetails' });
+          setIncompleteSteps(missing);
+          if (driver.serviceOption) {
+            const map: Record<string, { option: '2W' | '3W' | '4W'; category: 'twoWheeler' | 'threeWheeler' | 'fourWheeler' }> = {
+              two_wheeler: { option: '2W', category: 'twoWheeler' },
+              three_wheeler: { option: '3W', category: 'threeWheeler' },
+              four_wheeler: { option: '4W', category: 'fourWheeler' },
+            };
+            const matched = map[driver.serviceOption];
+            if (matched) {
+              setServiceOption(matched.option);
+              setVehicleCategory(matched.category);
+            }
+            if (driver.serviceTier === 'commercial_vehicle') setServiceTier('commercialVehicle');
+            else if (driver.serviceTier === 'private_vehicle') setServiceTier('privateVehicle');
           }
           if (driver.kyc) {
             setIdentity({
@@ -124,7 +148,7 @@ const ProfileScreen: React.FC = () => {
       return () => {
         active = false;
       };
-    }, [setBank, setContextCrewId, setForm, setIdentity]),
+    }, [setBank, setContextCrewId, setForm, setIdentity, setServiceOption, setServiceTier, setVehicleCategory]),
   );
 
  const menu = [
@@ -143,54 +167,73 @@ const ProfileScreen: React.FC = () => {
     <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         <Pressable
-          style={styles.profileCard}
+          style={[styles.profileCard, { borderColor: palette.border, backgroundColor: palette.surface }]}
           onPress={() => navigation.navigate('Account')}
           accessibilityRole="button"
         >
-          <View style={styles.profileIcon}>
+          <View style={[styles.profileIcon, { borderColor: palette.border }]}>
             <Svg width={44} height={44} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
-                stroke="#000"
+                stroke={palette.text}
                 strokeWidth={1.5}
               />
             </Svg>
           </View>
           <View style={styles.profileDetails}>
-            <Text style={styles.profileName}>{driverName}</Text>
-            <Text style={styles.profileMeta}>
+            <Text style={[styles.profileName, { color: palette.text }]}>{driverName || ' '}</Text>
+            <Text style={[styles.profileMeta, { color: palette.text }]}>
               4.5 <Text>★</Text>  By 495  <Text>👤</Text>
             </Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
-            <Text style={styles.crewIdLabel}>CREW ID</Text>
-            <Text style={styles.crewIdValue}>{crewId || 'Not available'}</Text>
+            <Text style={[styles.crewIdLabel, { color: palette.text }]}>CREW ID</Text>
+            <Text style={[styles.crewIdValue, { color: palette.mutedText }]}>{crewId || 'Not available'}</Text>
           </View>
         </Pressable>
+        {incompleteSteps.length > 0 ? (
+          <View style={[styles.incompleteBox, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+            <Text style={[styles.incompleteTitle, { color: palette.text }]}>
+              Incomplete Onboarding Steps
+            </Text>
+            {incompleteSteps.map((stepItem) => (
+              <Pressable
+                key={stepItem.route}
+                style={[styles.incompleteRow, { borderColor: palette.border }]}
+                onPress={() => navigation.navigate(stepItem.route)}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.incompleteLink, { color: palette.text }]}>
+                  • {stepItem.label} →
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {menu.map((item) => (
           <Pressable
             key={item}
-            style={styles.menuItem}
+            style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
             onPress={() => {
               if (item === 'Settings') navigation.navigate('Account');
               else if (item === 'Help') navigation.navigate('Help');
               else if (item === 'Terms & Conditions') navigation.navigate('Terms');
-              else if (item === 'KYC') navigation.navigate('KycDetails');
+              else if (item === 'KYC') navigation.navigate('KycHub');
             }}
             accessibilityRole="button"
           >
-            <Text style={styles.menuText}>{item}</Text>
+            <Text style={[styles.menuText, { color: palette.text }]}>{item}</Text>
           </Pressable>
         ))}
         <Pressable
-          style={styles.menuItem}
+          style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
           onPress={async () => {
             await supabase.auth.signOut().catch(() => {});
             navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
           }}
           accessibilityRole="button"
         >
-          <Text style={styles.menuText}>Logout</Text>
+          <Text style={[styles.menuText, { color: palette.text }]}>Logout</Text>
         </Pressable>
       </ScrollView>
 
@@ -292,6 +335,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#444',
     marginTop: 2,
+  },
+  incompleteBox: {
+    borderWidth: 2,
+    padding: 14,
+    marginBottom: 16,
+  },
+  incompleteTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+  incompleteRow: {
+    paddingVertical: 6,
+  },
+  incompleteLink: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   menuItem: {
     height: 56,
