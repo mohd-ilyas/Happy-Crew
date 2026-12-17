@@ -44,12 +44,14 @@ const BankKycViewScreen: React.FC = () => {
                 ifscCode: string;
                 bankName: string;
                 branchName: string | null;
+                locked?: boolean;
               } | null;
             };
           }>('/api/drivers/me', { token });
 
           if (!active) return;
           if (driver.bank) {
+            setSubmitted(Boolean(driver.bank.locked));
             setBank({
               upiId: driver.bank.upiId ?? '',
               bankAccountHolderName: driver.bank.accountHolderName,
@@ -103,7 +105,7 @@ const BankKycViewScreen: React.FC = () => {
       await apiRequest('/api/drivers/bank', {
         method: 'PUT',
         token,
-        body: bank,
+        body: { ...bank, lockAfterSubmit: true },
       });
       setSubmitted(true);
       setShowSuccessModal(true);

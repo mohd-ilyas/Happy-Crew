@@ -169,14 +169,27 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
 driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
-    const { upiId, bankAccountHolderName, accountNumber, ifscCode, bankName, branchName } = req.body;
+    const {
+      upiId,
+      bankAccountHolderName,
+      accountNumber,
+      ifscCode,
+      bankName,
+      branchName,
+      lockAfterSubmit,
+    } = req.body;
+
+    const existing = await prisma.driverBankDetails.findUnique({
+      where: { driverId },
+      select: { accountNumber: true, locked: true },
+    });
+
+    if (existing?.locked) {
+      throw new AppError(403, 'Bank Account KYC has already been submitted and locked.', 'BANK_LOCKED');
+    }
 
     let resolvedAccountNumber = accountNumber;
     if (accountNumber.startsWith('*')) {
-      const existing = await prisma.driverBankDetails.findUnique({
-        where: { driverId },
-        select: { accountNumber: true },
-      });
       if (!existing) {
         throw new AppError(400, 'Account number must be 4 to 24 digits', 'INVALID_ACCOUNT_NUMBER');
       }
@@ -193,6 +206,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
         ifscCode,
         bankName,
         branchName: branchName || null,
+        locked: Boolean(lockAfterSubmit),
       },
       update: {
         upiId: upiId || null,
@@ -201,8 +215,9 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
         ifscCode,
         bankName,
         branchName: branchName || null,
+        ...(lockAfterSubmit ? { locked: true } : {}),
       },
-      select: { id: true, bankName: true, ifscCode: true, updatedAt: true },
+      select: { id: true, bankName: true, ifscCode: true, locked: true, updatedAt: true },
     });
 
     res.json({ bank });

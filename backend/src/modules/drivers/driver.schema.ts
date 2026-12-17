@@ -96,6 +96,7 @@ export const bankSchema = z.object({
     .regex(/^[A-Z0-9]{4,20}$/, 'IFSC code must be 4 to 20 alphanumeric characters'),
   bankName: z.string().trim().min(2).max(100),
   branchName: optionalTrimmed,
+  lockAfterSubmit: z.boolean().optional(),
 });
 
 export const serviceSchema = z.object({
