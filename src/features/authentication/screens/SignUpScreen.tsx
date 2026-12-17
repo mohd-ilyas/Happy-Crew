@@ -14,7 +14,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest } from '../../../services/api';
+import { apiRequest, showAlert } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import { supabase } from './supabase';
 import {
@@ -300,6 +300,19 @@ const SignUpScreen: React.FC = () => {
     const isComplete = Object.keys(nextErrors).length === 0;
     if (!isComplete || !gender) {
       setSubmitMessage('');
+      const missingLabels: Record<string, string> = {
+        fullName: 'Full Name (min 3 letters)',
+        mobile: '10-digit Mobile Number',
+        username: 'Username (min 4 characters)',
+        password: 'Password (min 6 characters)',
+        confirmPassword: 'Confirm Password',
+        dob: 'Date of Birth (18+)',
+        gender: 'Gender',
+        languages: 'Languages Known',
+        gmail: 'Valid Gmail',
+      };
+      const missed = Object.keys(nextErrors).map((k) => missingLabels[k] ?? k);
+      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
       return;
     }
 
@@ -377,7 +390,7 @@ const SignUpScreen: React.FC = () => {
         <FormField
           label={`${t('fullName')} *`}
           value={form.fullName}
-          onChangeText={(value) => updateField('fullName', value)}
+          onChangeText={(value) => updateField('fullName', value.replace(/[0-9]/g, ''))}
           placeholder={t('enterFullName')}
           onFocus={() => focusField(t('fullName'))}
           autoCapitalize="words"
@@ -691,7 +704,7 @@ const SignUpScreen: React.FC = () => {
             pressed && styles.pressed,
           ]}
           onPress={handleSubmit}
-          disabled={!canContinueFromPersonalDetails || saving}
+          disabled={saving}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canContinueFromPersonalDetails || saving }}
         >

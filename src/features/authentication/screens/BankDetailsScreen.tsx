@@ -7,7 +7,7 @@ import { useLang } from '../../../context/LangContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import { BankValues, FormField, signUpStyles } from '../components/signUpShared';
 
@@ -33,7 +33,19 @@ const BankDetailsScreen: React.FC = () => {
     Boolean(documents.profilePhoto);
 
   const handleContinue = async () => {
-    if (saving || !canContinueFromBankDetails) return;
+    if (saving) return;
+    if (!canContinueFromBankDetails) {
+      const missed: string[] = [];
+      if (!documents.profilePhoto) missed.push('Profile Photo');
+      if (!bank.upiId.trim()) missed.push('UPI ID');
+      if (!bank.bankAccountHolderName.trim()) missed.push('Bank Account Holder Name');
+      if (!bank.accountNumber.trim()) missed.push('Account Number');
+      if (!ifscIsValid) missed.push('Valid IFSC Code (e.g. SBIN0001234)');
+      if (!bank.bankName.trim()) missed.push('Bank Name');
+      if (!bank.branchName.trim()) missed.push('Branch Name');
+      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      return;
+    }
     setSubmitError('');
     setSaving(true);
     try {
@@ -74,7 +86,7 @@ const BankDetailsScreen: React.FC = () => {
         <FormField
           label={`${t('bankAccountHolderName')} *`}
           value={bank.bankAccountHolderName}
-          onChangeText={(value) => updateBank('bankAccountHolderName', value)}
+          onChangeText={(value) => updateBank('bankAccountHolderName', value.replace(/[0-9]/g, ''))}
           placeholder={t('bankAccountHolderName')}
           autoCapitalize="words"
         />
@@ -104,7 +116,7 @@ const BankDetailsScreen: React.FC = () => {
         <FormField
           label={`${t('branchName')} *`}
           value={bank.branchName}
-          onChangeText={(value) => updateBank('branchName', value)}
+          onChangeText={(value) => updateBank('branchName', value.replace(/[0-9]/g, ''))}
           placeholder={t('branchName')}
         />
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
@@ -115,9 +127,9 @@ const BankDetailsScreen: React.FC = () => {
             pressed && styles.pressed,
           ]}
           onPress={handleContinue}
-          disabled={!canContinueFromBankDetails || saving}
+          disabled={saving}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canContinueFromBankDetails || saving }}
+          accessibilityState={{ disabled: saving }}
         >
           {saving ? (
             <ActivityIndicator color="#FFFFFF" />

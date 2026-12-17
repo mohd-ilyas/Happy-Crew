@@ -1,8 +1,17 @@
+import { Alert, Platform } from 'react-native';
 import type {
   RegistrationDocumentAsset,
   RegistrationDocumentField,
 } from '../features/authentication/components/signUpShared';
 import { supabase } from '../features/authentication/screens/supabase';
+
+export function showAlert(title: string, message: string): void {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
 

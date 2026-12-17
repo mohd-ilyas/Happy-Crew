@@ -7,7 +7,7 @@ import { useLang } from '../../../context/LangContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   formatAadhaarInput,
@@ -45,7 +45,15 @@ const KycDetailsScreen: React.FC = () => {
   const canContinueFromIdentityDetails = aadhaarIsValid && panIsValid && dlIsValid;
 
   const handleContinue = async () => {
-    if (saving || !canContinueFromIdentityDetails) return;
+    if (saving) return;
+    if (!canContinueFromIdentityDetails) {
+      const missed: string[] = [];
+      if (!aadhaarIsValid) missed.push('12-digit Aadhaar Number');
+      if (!panIsValid) missed.push('Valid PAN Number (e.g. ABCDE1234F)');
+      if (!dlIsValid) missed.push('Driving License Number (min 6 characters)');
+      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      return;
+    }
     setSubmitError('');
     setSaving(true);
     try {
@@ -152,9 +160,9 @@ const KycDetailsScreen: React.FC = () => {
             pressed && styles.pressed,
           ]}
           onPress={handleContinue}
-          disabled={!canContinueFromIdentityDetails || saving}
+          disabled={saving}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canContinueFromIdentityDetails || saving }}
+          accessibilityState={{ disabled: saving }}
         >
           {saving ? (
             <ActivityIndicator color="#FFFFFF" />

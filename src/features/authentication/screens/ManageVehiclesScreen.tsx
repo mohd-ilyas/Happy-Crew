@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -10,9 +10,58 @@ import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
-import { OwnershipType, VehicleCategory } from '../components/signUpShared';
+import { OwnershipType, VehicleCategory, VehicleField } from '../components/signUpShared';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'ManageVehicles'>;
+
+type SavedVehicleItem = {
+  id: string;
+  category: string;
+  ownershipType: string;
+  ownerConsent: boolean;
+  rcNumber?: string | null;
+  chassisNumber?: string | null;
+  makerClass?: string | null;
+  brandName?: string | null;
+  bikeModel?: string | null;
+  autoType?: string | null;
+  carCategory?: string | null;
+  commercialServiceType?: string | null;
+  vehicleColor?: string | null;
+  fuelType?: string | null;
+  acAvailable?: string | null;
+  passengerCapacity?: string | null;
+  registrationState?: string | null;
+  dateOfManufacture?: string | null;
+  registrationDate?: string | null;
+  insuranceProvider?: string | null;
+  insurancePolicyNumber?: string | null;
+  insuranceExpiryDate?: string | null;
+  puccNumber?: string | null;
+  puccExpiryDate?: string | null;
+  permitName?: string | null;
+  permitNumber?: string | null;
+  permitIssuer?: string | null;
+  permitCategory?: string | null;
+  permitExpiryDate?: string | null;
+  ownerName?: string | null;
+  ownerAadhaar?: string | null;
+  ownerMobile?: string | null;
+  ownerRelationship?: string | null;
+  ownerRelationshipOther?: string | null;
+  rentalAgencyName?: string | null;
+  rentalManagerName?: string | null;
+  rentalAgencyNumber?: string | null;
+  rentalAgencyAddress?: string | null;
+  agreementExpiryDate?: string | null;
+};
+
+function formatIsoToDdMmYyyy(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+}
 
 const CATEGORY_LABELS: Record<string, string> = {
   two_wheeler: '2 Wheeler',
@@ -60,15 +109,7 @@ const ManageVehiclesScreen: React.FC = () => {
   } = useSignUp();
 
   const [loading, setLoading] = useState(true);
-  const [savedVehicle, setSavedVehicle] = useState<{
-    category: string;
-    ownershipType: string;
-    ownerConsent: boolean;
-    rcNumber?: string | null;
-    brandName?: string | null;
-    bikeModel?: string | null;
-    carCategory?: string | null;
-  } | null>(null);
+  const [savedVehicles, setSavedVehicles] = useState<SavedVehicleItem[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -80,12 +121,14 @@ const ManageVehiclesScreen: React.FC = () => {
             driver: {
               serviceOption: string | null;
               serviceTier: string | null;
-              vehicle: typeof savedVehicle;
+              vehicles?: SavedVehicleItem[];
+              vehicle?: SavedVehicleItem | null;
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
 
-          if (!driver.vehicle && driver.serviceOption) {
+          const list = driver.vehicles ?? (driver.vehicle ? [driver.vehicle] : []);
+          if (list.length === 0 && driver.serviceOption) {
             const mapped = SERVICE_TO_FRONT[driver.serviceOption];
             if (mapped) {
               setServiceOption(mapped.option);
@@ -94,11 +137,11 @@ const ManageVehiclesScreen: React.FC = () => {
             if (driver.serviceTier && TIER_TO_FRONT[driver.serviceTier]) {
               setServiceTier(TIER_TO_FRONT[driver.serviceTier]);
             }
-            navigation.replace('VehicleDetails');
+            navigation.replace('VehicleDetails', { fromManage: true });
             return;
           }
 
-          setSavedVehicle(driver.vehicle ?? null);
+          setSavedVehicles(list);
         } catch {
           // Keep current state
         } finally {
@@ -111,25 +154,71 @@ const ManageVehiclesScreen: React.FC = () => {
     }, [navigation, setServiceOption, setServiceTier, setVehicleCategory]),
   );
 
-  const openSavedVehicle = () => {
-    if (!savedVehicle) return;
-    const cat = CATEGORY_TO_FRONT[savedVehicle.category] ?? 'twoWheeler';
-    const own = OWNERSHIP_TO_FRONT[savedVehicle.ownershipType] ?? 'own';
+  const openSavedVehicle = (item: SavedVehicleItem) => {
+    resetVehicleDetails();
+    const cat = CATEGORY_TO_FRONT[item.category] ?? 'twoWheeler';
+    const own = OWNERSHIP_TO_FRONT[item.ownershipType] ?? 'own';
     setVehicleCategory(cat);
     setOwnershipType(own);
-    setOwnerConsent(Boolean(savedVehicle.ownerConsent));
-    if (savedVehicle.rcNumber) updateVehicle('rcNumber', savedVehicle.rcNumber);
-    if (savedVehicle.brandName) updateVehicle('brandName', savedVehicle.brandName);
-    if (savedVehicle.bikeModel) updateVehicle('bikeModel', savedVehicle.bikeModel);
-    if (savedVehicle.carCategory) updateVehicle('carCategory', savedVehicle.carCategory);
-    navigation.navigate('VehicleDetails');
+    setOwnerConsent(Boolean(item.ownerConsent));
+
+    const dateFields: (keyof SavedVehicleItem & VehicleField)[] = [
+      'dateOfManufacture',
+      'registrationDate',
+      'insuranceExpiryDate',
+      'puccExpiryDate',
+      'permitExpiryDate',
+      'agreementExpiryDate',
+    ];
+    const stringFields: (keyof SavedVehicleItem & VehicleField)[] = [
+      'rcNumber',
+      'chassisNumber',
+      'makerClass',
+      'brandName',
+      'bikeModel',
+      'autoType',
+      'carCategory',
+      'commercialServiceType',
+      'vehicleColor',
+      'fuelType',
+      'acAvailable',
+      'passengerCapacity',
+      'registrationState',
+      'insuranceProvider',
+      'insurancePolicyNumber',
+      'puccNumber',
+      'permitName',
+      'permitNumber',
+      'permitIssuer',
+      'permitCategory',
+      'ownerName',
+      'ownerAadhaar',
+      'ownerMobile',
+      'ownerRelationship',
+      'ownerRelationshipOther',
+      'rentalAgencyName',
+      'rentalManagerName',
+      'rentalAgencyNumber',
+      'rentalAgencyAddress',
+    ];
+
+    for (const f of stringFields) {
+      const val = item[f];
+      if (typeof val === 'string' && val) updateVehicle(f, val);
+    }
+    for (const f of dateFields) {
+      const formatted = formatIsoToDdMmYyyy(item[f] as string | null | undefined);
+      if (formatted) updateVehicle(f, formatted);
+    }
+
+    navigation.navigate('VehicleDetails', { fromManage: true });
   };
 
   const handleAddVehicle = () => {
     resetVehicleDetails();
     setServiceOption(null);
     setServiceTier(null);
-    navigation.navigate('ServiceSelection');
+    navigation.navigate('ServiceSelection', { fromManage: true });
   };
 
   return (
@@ -140,29 +229,32 @@ const ManageVehiclesScreen: React.FC = () => {
         <View style={styles.spacer} />
       </View>
 
-      <View style={styles.body}>
+      <ScrollView style={styles.body} contentContainerStyle={{ gap: 12 }}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
-        ) : savedVehicle ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.vehicleCard,
-              { borderColor: palette.border, backgroundColor: palette.surface },
-              pressed && styles.pressed,
-            ]}
-            onPress={openSavedVehicle}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.vehicleCardText, { color: palette.text }]}>
-              Vehicle 1 [{CATEGORY_LABELS[savedVehicle.category] ?? savedVehicle.category}]
-            </Text>
-          </Pressable>
+        ) : savedVehicles.length > 0 ? (
+          savedVehicles.map((item, idx) => (
+            <Pressable
+              key={item.id}
+              style={({ pressed }) => [
+                styles.vehicleCard,
+                { borderColor: palette.border, backgroundColor: palette.surface },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => openSavedVehicle(item)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.vehicleCardText, { color: palette.text }]}>
+                Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
+              </Text>
+            </Pressable>
+          ))
         ) : (
           <Text style={[styles.emptyText, { color: palette.mutedText }]}>
             No vehicle added yet. Tap Add Vehicle below to register your vehicle.
           </Text>
         )}
-      </View>
+      </ScrollView>
 
       <Pressable
         style={({ pressed }) => [
@@ -223,6 +315,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 16,
     alignItems: 'center',
+    marginTop: 12,
   },
   addButtonText: {
     fontSize: 15,

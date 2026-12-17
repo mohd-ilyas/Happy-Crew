@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -60,10 +60,12 @@ const BottomIcon: React.FC<{
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
-  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank, setServiceOption, setServiceTier, setVehicleCategory } = useSignUp();
+  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank, setServiceOption, setServiceTier, setVehicleCategory, resetAllSignUp } = useSignUp();
   const [driverName, setDriverName] = useState(form.fullName);
   const [crewId, setCrewId] = useState(contextCrewId);
-  const [incompleteSteps, setIncompleteSteps] = useState<{ label: string; route: 'KycDetails' | 'BankDetails' | 'ServiceSelection' | 'VehicleDetails' }[]>([]);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
+  const [noVehicleAdded, setNoVehicleAdded] = useState(false);
+  const [incompleteSteps, setIncompleteSteps] = useState<{ label: string; route: 'KycDetails' | 'BankDetails' }[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,6 +95,8 @@ const ProfileScreen: React.FC = () => {
                 branchName: string | null;
               } | null;
               vehicle: { id: string } | null;
+              vehicles?: { id: string }[];
+              documents?: { field: string }[];
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
@@ -104,12 +108,23 @@ const ProfileScreen: React.FC = () => {
             setCrewId(driver.crewId);
             setContextCrewId(driver.crewId);
           }
-          const missing: { label: string; route: 'KycDetails' | 'BankDetails' | 'ServiceSelection' | 'VehicleDetails' }[] = [];
-          if (!driver.kyc) missing.push({ label: 'Complete Personal KYC (Step 2)', route: 'KycDetails' });
-          if (!driver.bank) missing.push({ label: 'Complete Bank Account KYC (Step 3)', route: 'BankDetails' });
-          if (!driver.serviceOption) missing.push({ label: 'Complete Service Selection (Step 4)', route: 'ServiceSelection' });
-          if (!driver.vehicle) missing.push({ label: 'Complete Vehicle Details (Step 5)', route: 'VehicleDetails' });
+          const missing: { label: string; route: 'KycDetails' | 'BankDetails' }[] = [];
+          if (!driver.kyc) missing.push({ label: 'Complete Personal KYC', route: 'KycDetails' });
+          if (!driver.bank) missing.push({ label: 'Complete Bank Account KYC', route: 'BankDetails' });
           setIncompleteSteps(missing);
+          const hasVehicle = (driver.vehicles && driver.vehicles.length > 0) || Boolean(driver.vehicle);
+          setNoVehicleAdded(!hasVehicle);
+
+          const hasProfilePhoto = driver.documents?.some((d) => d.field === 'profile_photo');
+          if (hasProfilePhoto) {
+            apiRequest<{ viewUrl: string }>('/api/documents/profile_photo/view-url', { token })
+              .then((res) => {
+                if (active) setProfilePhotoUrl(res.viewUrl);
+              })
+              .catch(() => {});
+          } else {
+            setProfilePhotoUrl('');
+          }
           if (driver.serviceOption) {
             const map: Record<string, { option: '2W' | '3W' | '4W'; category: 'twoWheeler' | 'threeWheeler' | 'fourWheeler' }> = {
               two_wheeler: { option: '2W', category: 'twoWheeler' },
@@ -171,19 +186,27 @@ const ProfileScreen: React.FC = () => {
           onPress={() => navigation.navigate('Account')}
           accessibilityRole="button"
         >
-          <View style={[styles.profileIcon, { borderColor: palette.border }]}>
-            <Svg width={44} height={44} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
-                stroke={palette.text}
-                strokeWidth={1.5}
+          <View style={[styles.profileIcon, { borderColor: palette.border, overflow: 'hidden' }]}>
+            {profilePhotoUrl ? (
+              <Image
+                source={{ uri: profilePhotoUrl }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
               />
-            </Svg>
+            ) : (
+              <Svg width={44} height={44} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
+                  stroke={palette.text}
+                  strokeWidth={1.5}
+                />
+              </Svg>
+            )}
           </View>
           <View style={styles.profileDetails}>
             <Text style={[styles.profileName, { color: palette.text }]}>{driverName || ' '}</Text>
-            <Text style={[styles.profileMeta, { color: palette.text }]}>
-              4.5 <Text>★</Text>  By 495  <Text>👤</Text>
+            <Text style={[styles.profileMeta, { color: palette.mutedText }]}>
+              No ratings yet
             </Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
@@ -191,11 +214,8 @@ const ProfileScreen: React.FC = () => {
             <Text style={[styles.crewIdValue, { color: palette.mutedText }]}>{crewId || 'Not available'}</Text>
           </View>
         </Pressable>
-        {incompleteSteps.length > 0 ? (
+        {incompleteSteps.length > 0 || noVehicleAdded ? (
           <View style={[styles.incompleteBox, { borderColor: palette.border, backgroundColor: palette.surface }]}>
-            <Text style={[styles.incompleteTitle, { color: palette.text }]}>
-              Incomplete Onboarding Steps
-            </Text>
             {incompleteSteps.map((stepItem) => (
               <Pressable
                 key={stepItem.route}
@@ -208,6 +228,17 @@ const ProfileScreen: React.FC = () => {
                 </Text>
               </Pressable>
             ))}
+            {noVehicleAdded ? (
+              <Pressable
+                style={[styles.incompleteRow, { borderColor: palette.border }]}
+                onPress={() => navigation.navigate('KycHub')}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.incompleteLink, { color: palette.text }]}>
+                  No vehicle added yet. Tap KYC and in Manage Vehicles add your vehicle.
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
         {menu.map((item) => (
@@ -229,6 +260,7 @@ const ProfileScreen: React.FC = () => {
           style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
           onPress={async () => {
             await supabase.auth.signOut().catch(() => {});
+            resetAllSignUp();
             navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
           }}
           accessibilityRole="button"

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -15,8 +16,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
+import { ThemeButton } from '../../../components/icons/HeaderIcons';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest } from '../../../services/api';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
@@ -206,6 +209,7 @@ const AccountDateField: React.FC<{
 
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const { palette } = useTheme();
   const { form, setForm, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
   const [profile, setProfile] = useState<AccountProfile>({
     fullName: form.fullName,
@@ -218,6 +222,7 @@ const AccountScreen: React.FC = () => {
     referralCode: form.referralCode,
   });
   const [crewId, setCrewId] = useState(contextCrewId);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveNoticeText, setSaveNoticeText] = useState('');
@@ -241,6 +246,7 @@ const AccountScreen: React.FC = () => {
             dob: string | null;
             languages: string[];
             referralCode: string | null;
+            documents?: { field: string }[];
           };
         }>('/api/drivers/me', { token });
 
@@ -248,6 +254,13 @@ const AccountScreen: React.FC = () => {
         const nextCrewId = driver.crewId ?? '';
         setCrewId(nextCrewId);
         if (nextCrewId) setContextCrewId(nextCrewId);
+        if (driver.documents?.some((d) => d.field === 'profile_photo')) {
+          apiRequest<{ viewUrl: string }>('/api/documents/profile_photo/view-url', { token })
+            .then((res) => {
+              if (active) setProfilePhotoUrl(res.viewUrl);
+            })
+            .catch(() => {});
+        }
         const dobDate = driver.dob ? new Date(driver.dob) : null;
         const formattedDob = dobDate
           ? `${String(dobDate.getUTCDate()).padStart(2, '0')}/${String(dobDate.getUTCMonth() + 1).padStart(2, '0')}/${dobDate.getUTCFullYear()}`
@@ -377,14 +390,17 @@ const AccountScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable
-          style={styles.back}
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Text style={styles.backText}>←</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Pressable
+            style={styles.back}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <Text style={styles.backText}>←</Text>
+          </Pressable>
+          <ThemeButton />
+        </View>
         <Pressable
           style={styles.saveButton}
           onPress={handleEditSavePress}
@@ -397,18 +413,26 @@ const AccountScreen: React.FC = () => {
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         <View style={styles.profileCard}>
-          <View style={styles.profileIcon}>
-            <Svg width={38} height={38} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
-                stroke="#000"
-                strokeWidth={1.5}
+          <View style={[styles.profileIcon, { overflow: 'hidden' }]}>
+            {profilePhotoUrl ? (
+              <Image
+                source={{ uri: profilePhotoUrl }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
               />
-            </Svg>
+            ) : (
+              <Svg width={38} height={38} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
+                  stroke={palette.text}
+                  strokeWidth={1.5}
+                />
+              </Svg>
+            )}
           </View>
           <View style={styles.profileDetails}>
             <Text style={styles.profileName}>{profile.fullName || ' '}</Text>
-            <Text style={styles.profileMeta}>4.5 ★   By 405   👤</Text>
+            <Text style={styles.profileMeta}>No ratings yet</Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
             <Text style={styles.crewIdLabel}>CREW ID</Text>
@@ -432,7 +456,7 @@ const AccountScreen: React.FC = () => {
         <AccountField
           label="Mobile number"
           value={profile.mobileNumber}
-          editable={isEditing}
+          editable={false}
           placeholder="Enter mobile number"
           onChangeText={(value) =>
             updateProfile('mobileNumber', value.replace(/\D/g, '').slice(0, 10))

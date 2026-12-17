@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -9,7 +9,7 @@ import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
-import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { BankValues, FormField, signUpStyles } from '../components/signUpShared';
 
@@ -21,13 +21,13 @@ const BankKycViewScreen: React.FC = () => {
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const localStyles = useThemedStyles(extraStyles);
-  const { bank, setBank, documents, renderDocumentPicker, openDocumentPreview } = useSignUp();
+  const { bank, setBank } = useSignUp();
 
   const [loading, setLoading] = useState(true);
-  const [hasSavedBank, setHasSavedBank] = useState(false);
-  const [hasProfilePhoto, setHasProfilePhoto] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -45,14 +45,11 @@ const BankKycViewScreen: React.FC = () => {
                 bankName: string;
                 branchName: string | null;
               } | null;
-              documents: { field: string }[];
             };
           }>('/api/drivers/me', { token });
 
           if (!active) return;
-          setHasProfilePhoto(driver.documents.some((d) => d.field === 'profile_photo'));
           if (driver.bank) {
-            setHasSavedBank(true);
             setBank({
               upiId: driver.bank.upiId ?? '',
               bankAccountHolderName: driver.bank.accountHolderName,
@@ -61,8 +58,6 @@ const BankKycViewScreen: React.FC = () => {
               bankName: driver.bank.bankName,
               branchName: driver.bank.branchName ?? '',
             });
-          } else {
-            setHasSavedBank(false);
           }
         } catch {
           // Keep current state
@@ -81,38 +76,37 @@ const BankKycViewScreen: React.FC = () => {
     setErrorMessage('');
   };
 
-  const handleViewProfilePhoto = async () => {
-    try {
-      const token = await requireSessionToken();
-      const res = await apiRequest<{ viewUrl: string }>('/api/documents/profile_photo/view-url', {
-        token,
-      });
-      openDocumentPreview(res.viewUrl, 'Profile Photo');
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Profile photo not available');
-    }
-  };
-
   const ifscIsValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifscCode.trim());
   const canSave =
-    !hasSavedBank &&
+    !submitted &&
     Object.values(bank).every((v) => v.trim().length > 0) &&
-    ifscIsValid &&
-    Boolean(documents.profilePhoto);
+    ifscIsValid;
 
   const handleSave = async () => {
-    if (saving || !canSave) return;
+    if (saving || submitted) return;
+    if (!canSave) {
+      const missed: string[] = [];
+      if (!bank.upiId.trim()) missed.push('UPI ID');
+      if (!bank.bankAccountHolderName.trim()) missed.push('Bank Holder Name');
+      if (!bank.accountNumber.trim()) missed.push('Account Number');
+      if (!ifscIsValid) missed.push('Valid IFSC Code (e.g. SBIN0001234)');
+      if (!bank.bankName.trim()) missed.push('Bank Name');
+      if (!bank.branchName.trim()) missed.push('Branch Name');
+      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      return;
+    }
+
     setErrorMessage('');
     setSaving(true);
     try {
       const token = await requireSessionToken();
-      await uploadSelectedDocuments(documents, ['profilePhoto'], token);
       await apiRequest('/api/drivers/bank', {
         method: 'PUT',
         token,
         body: bank,
       });
-      navigation.goBack();
+      setSubmitted(true);
+      setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save bank details');
     } finally {
@@ -133,31 +127,10 @@ const BankKycViewScreen: React.FC = () => {
           <ActivityIndicator style={{ marginTop: 32 }} />
         ) : (
           <View style={styles.form}>
-            {hasSavedBank ? (
-              <View style={{ marginBottom: 14 }}>
-                <Text style={styles.fieldLabel}>{t('profilePhotoLiveImage').toUpperCase()}</Text>
-                <Pressable
-                  style={[styles.uploadButton, !hasProfilePhoto && styles.cameraUploadButtonDisabled]}
-                  disabled={!hasProfilePhoto}
-                  onPress={() => void handleViewProfilePhoto()}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.uploadButtonText}>
-                    {hasProfilePhoto ? 'VIEW PROFILE PHOTO' : 'Not uploaded'}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : (
-              <>
-                <Text style={styles.fieldLabel}>{`${t('profilePhotoLiveImage').toUpperCase()} *`}</Text>
-                {renderDocumentPicker('profilePhoto', 'profilePhotoLiveImage', false)}
-              </>
-            )}
-
             <FormField
               label={`${t('upiId')} (${t('forPayout')}) *`}
               value={bank.upiId}
-              editable={!hasSavedBank}
+              editable={!submitted}
               onChangeText={(v) => updateBank('upiId', v)}
               placeholder={t('upiId')}
               autoCapitalize="none"
@@ -166,15 +139,15 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('bankAccountHolderName')} *`}
               value={bank.bankAccountHolderName}
-              editable={!hasSavedBank}
-              onChangeText={(v) => updateBank('bankAccountHolderName', v)}
+              editable={!submitted}
+              onChangeText={(v) => updateBank('bankAccountHolderName', v.replace(/[0-9]/g, ''))}
               placeholder={t('bankAccountHolderName')}
               autoCapitalize="words"
             />
             <FormField
               label={`${t('accountNumber')} *`}
               value={bank.accountNumber}
-              editable={!hasSavedBank}
+              editable={!submitted}
               onChangeText={(v) => updateBank('accountNumber', v.replace(/\D/g, ''))}
               placeholder={t('accountNumber')}
               keyboardType="number-pad"
@@ -182,7 +155,7 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('ifscCode')} *`}
               value={bank.ifscCode}
-              editable={!hasSavedBank}
+              editable={!submitted}
               onChangeText={(v) =>
                 updateBank('ifscCode', v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))
               }
@@ -193,29 +166,29 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('bankName')} *`}
               value={bank.bankName}
-              editable={!hasSavedBank}
-              onChangeText={(v) => updateBank('bankName', v)}
+              editable={!submitted}
+              onChangeText={(v) => updateBank('bankName', v.replace(/[0-9]/g, ''))}
               placeholder={t('bankName')}
             />
             <FormField
               label={`${t('branchName')} *`}
               value={bank.branchName}
-              editable={!hasSavedBank}
-              onChangeText={(v) => updateBank('branchName', v)}
+              editable={!submitted}
+              onChangeText={(v) => updateBank('branchName', v.replace(/[0-9]/g, ''))}
               placeholder={t('branchName')}
             />
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {!hasSavedBank ? (
+            {!submitted ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.continueButton,
-                  (!canSave || saving) && styles.continueButtonDisabled,
+                  saving && styles.continueButtonDisabled,
                   pressed && styles.pressed,
                 ]}
                 onPress={handleSave}
-                disabled={!canSave || saving}
+                disabled={saving}
                 accessibilityRole="button"
               >
                 {saving ? (
@@ -228,6 +201,51 @@ const BankKycViewScreen: React.FC = () => {
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={showSuccessModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSuccessModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.languageSheet,
+              {
+                paddingHorizontal: 24,
+                paddingVertical: 24,
+                borderRadius: 14,
+                width: '88%',
+                maxWidth: 380,
+              },
+            ]}
+          >
+            <Text style={[styles.languageTitle, { textAlign: 'center', marginBottom: 10 }]}>
+              Submitted!
+            </Text>
+            <Text
+              style={[
+                styles.infoText,
+                { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
+              ]}
+            >
+              Your Bank Account KYC details have been submitted successfully and saved.
+            </Text>
+            <Pressable
+              style={({ pressed }) => [
+                styles.continueButton,
+                { borderRadius: 8, marginTop: 0 },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => setShowSuccessModal(false)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 };

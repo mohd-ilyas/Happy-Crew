@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Image, Modal, Platform, Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -58,6 +59,7 @@ interface SignUpContextValue {
   vehicleValues: Partial<Record<VehicleField, string>>;
   updateVehicle: (field: VehicleField, value: string) => void;
   resetVehicleDetails: () => void;
+  resetAllSignUp: () => void;
   vehicleStepError: TranslationKey | '';
   setVehicleStepError: React.Dispatch<React.SetStateAction<TranslationKey | ''>>;
   showDatePicker: boolean;
@@ -90,6 +92,19 @@ interface SignUpContextValue {
 }
 
 const SignUpContext = createContext<SignUpContextValue | undefined>(undefined);
+
+const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx={12} cy={12} r={2.8} stroke={color} strokeWidth={1.8} />
+  </Svg>
+);
 
 export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { t } = useLang();
@@ -173,6 +188,31 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       return next;
     });
+  };
+
+  const resetAllSignUp = () => {
+    setForm(INITIAL_FORM);
+    setCrewId('');
+    setErrors({});
+    setGender(null);
+    setIdentity({ aadhaarNumber: '', panNumber: '', drivingLicenseNumber: '' });
+    setCameraError('');
+    setDocuments({});
+    setBank({
+      upiId: '',
+      bankAccountHolderName: '',
+      accountNumber: '',
+      ifscCode: '',
+      bankName: '',
+      branchName: '',
+    });
+    setServiceOption(null);
+    setServiceTier(null);
+    setVehicleCategory(null);
+    setOwnershipType(null);
+    setOwnerConsent(false);
+    setVehicleValues({});
+    setVehicleStepError('');
   };
 
   const openDatePicker = (target: Exclude<CalendarTarget, null>) => {
@@ -380,7 +420,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             style={{
               borderWidth: 2,
               borderColor: BLACK,
-              paddingHorizontal: 12,
+              paddingHorizontal: 10,
               paddingVertical: 10,
               justifyContent: 'center',
               alignItems: 'center',
@@ -389,7 +429,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             accessibilityRole="button"
             accessibilityLabel={`View ${t(labelKey)}`}
           >
-            <Text style={styles.uploadAction}>VIEW</Text>
+            <EyeIcon color={BLACK} />
           </Pressable>
         ) : null}
       </View>
@@ -404,9 +444,13 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     const asset = documents[field];
     return (
-      <View key={field} style={{ flex: 1 }}>
+      <View key={field} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Pressable
-          style={[styles.cameraUploadButton, disabled && styles.cameraUploadButtonDisabled]}
+          style={[
+            styles.cameraUploadButton,
+            { flex: 1 },
+            disabled && styles.cameraUploadButtonDisabled,
+          ]}
           onPress={() => setUploadModalField({ field, title: t(accessibilityLabelKey) })}
           disabled={disabled}
           accessibilityRole="button"
@@ -414,24 +458,25 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           accessibilityState={{ disabled }}
         >
           <CameraIcon color={disabled ? MUTED : BLACK} />
-          <Text style={styles.cameraUploadButtonText}>
+          <Text style={styles.cameraUploadButtonText} numberOfLines={1}>
             {asset ? getDocumentName(asset) : t(buttonLabelKey)}
           </Text>
         </Pressable>
         {asset?.uri ? (
           <Pressable
             style={{
-              marginTop: 6,
-              borderWidth: 1.5,
+              borderWidth: 2,
               borderColor: BLACK,
-              paddingVertical: 6,
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              justifyContent: 'center',
               alignItems: 'center',
             }}
             onPress={() => setPreviewDocument({ uri: asset.uri, title: t(accessibilityLabelKey) })}
             accessibilityRole="button"
             accessibilityLabel={`View ${t(accessibilityLabelKey)}`}
           >
-            <Text style={styles.uploadAction}>VIEW</Text>
+            <EyeIcon color={BLACK} />
           </Pressable>
         ) : null}
       </View>
@@ -469,6 +514,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         vehicleValues,
         updateVehicle,
         resetVehicleDetails,
+        resetAllSignUp,
         vehicleStepError,
         setVehicleStepError,
         showDatePicker,

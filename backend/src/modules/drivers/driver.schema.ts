@@ -85,7 +85,10 @@ export const kycSchema = z.object({
 export const bankSchema = z.object({
   upiId: optionalTrimmed,
   bankAccountHolderName: z.string().trim().min(2).max(100),
-  accountNumber: z.string().trim().regex(/^\d{4,24}$/, 'Account number must be 4 to 24 digits'),
+  accountNumber: z
+    .string()
+    .trim()
+    .regex(/^(\d{4,24}|\*+\d{4})$/, 'Account number must be 4 to 24 digits'),
   ifscCode: z
     .string()
     .trim()

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, ImageSourcePropType, Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -58,6 +58,8 @@ const ServiceCardIcon: React.FC<{ kind: ServiceOption | ServiceTier; tintColor: 
 
 const ServiceSelectionScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const route = useRoute<RouteProp<AuthStackParamList, 'ServiceSelection'>>();
+  const fromManage = Boolean(route.params?.fromManage);
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -100,7 +102,7 @@ const ServiceSelectionScreen: React.FC = () => {
           serviceTier: serviceOption === '4W' ? serviceTier : null,
         },
       });
-      navigation.navigate('VehicleDetails');
+      navigation.navigate('VehicleDetails', fromManage ? { fromManage: true } : undefined);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unable to save service selection');
     } finally {
@@ -109,7 +111,7 @@ const ServiceSelectionScreen: React.FC = () => {
   };
 
   return (
-    <SignUpShell step={4} showSkip>
+    <SignUpShell step={4} showSkip manageMode={fromManage}>
       <View style={styles.form}>
         <View style={styles.serviceSelectionHeader}>
           {showFourWheelerTier ? (

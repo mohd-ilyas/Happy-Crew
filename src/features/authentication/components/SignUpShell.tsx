@@ -25,6 +25,7 @@ import { signUpStyles } from './signUpShared';
 interface SignUpShellProps {
   step: 1 | 2 | 3 | 4 | 5 | 6;
   showSkip?: boolean;
+  manageMode?: boolean;
   children: React.ReactNode;
 }
 
@@ -40,6 +41,7 @@ const STEP_LABELS: readonly TranslationKey[] = [
 export const SignUpShell: React.FC<SignUpShellProps> = ({
   step,
   showSkip = false,
+  manageMode = false,
   children,
 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
@@ -153,22 +155,26 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                   onPress={handleBack}
                   accessibilityLabel={t('goBackAccessibility')}
                 />
-                <Pressable
-                  style={styles.languageButton}
-                  onPress={() => setShowLanguageModal(true)}
-                  accessibilityLabel={t('selectLanguageAccessibility')}
-                >
-                  <Text style={styles.languageText}>{languageLabel}</Text>
-                </Pressable>
-                <View style={styles.themeFrame}>
-                  <ThemeButton />
-                </View>
+                {!manageMode ? (
+                  <>
+                    <Pressable
+                      style={styles.languageButton}
+                      onPress={() => setShowLanguageModal(true)}
+                      accessibilityLabel={t('selectLanguageAccessibility')}
+                    >
+                      <Text style={styles.languageText}>{languageLabel}</Text>
+                    </Pressable>
+                    <View style={styles.themeFrame}>
+                      <ThemeButton />
+                    </View>
+                  </>
+                ) : null}
               </View>
 
               <View style={styles.headerSpacer} />
 
               <View style={styles.headerActions}>
-                {showSkip ? (
+                {showSkip && !manageMode ? (
                   <Pressable
                     style={styles.skipButton}
                     onPress={() => navigation.navigate('OnboardingSubmit')}
@@ -178,28 +184,32 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                     <Text style={styles.skipButtonText}>{t('skip')}</Text>
                   </Pressable>
                 ) : null}
-                <View style={styles.audioFrame}>
-                  <AudioButton />
-                </View>
+                {!manageMode ? (
+                  <View style={styles.audioFrame}>
+                    <AudioButton />
+                  </View>
+                ) : null}
               </View>
             </View>
 
-            <View style={styles.progressSection} accessibilityRole="summary">
-              <Text style={styles.progressLabel}>
-                {t(STEP_LABELS[step - 1]).toUpperCase()}
-              </Text>
-              <View style={styles.progressTrack}>
-                {Array.from({ length: 6 }, (_, index) => (
-                  <View
-                    key={index}
-                    style={[
-                      styles.progressSegment,
-                      step > index + 1 && styles.progressSegmentComplete,
-                    ]}
-                  />
-                ))}
+            {!manageMode ? (
+              <View style={styles.progressSection} accessibilityRole="summary">
+                <Text style={styles.progressLabel}>
+                  {t(STEP_LABELS[step - 1]).toUpperCase()}
+                </Text>
+                <View style={styles.progressTrack}>
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.progressSegment,
+                        step > index + 1 && styles.progressSegmentComplete,
+                      ]}
+                    />
+                  ))}
+                </View>
               </View>
-            </View>
+            ) : null}
 
             {children}
           </Animated.ScrollView>

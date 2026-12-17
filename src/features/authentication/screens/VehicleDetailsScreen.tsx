@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 
 import { TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
@@ -10,7 +10,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import {
   formatDateInput,
@@ -28,6 +28,8 @@ const COMMERCIAL_SERVICE_OPTIONS = ['Intercity', 'Intracity', 'Both'] as const;
 
 const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const route = useRoute<RouteProp<AuthStackParamList, 'VehicleDetails'>>();
+  const fromManage = Boolean(route.params?.fromManage);
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -73,6 +75,7 @@ const VehicleDetailsScreen: React.FC = () => {
 
     if (!vehicleCategory) {
       setVehicleStepError('selectVehicleCategory');
+      showAlert('Missing Details', 'Please select a vehicle category.');
       return;
     }
     if (
@@ -82,14 +85,17 @@ const VehicleDetailsScreen: React.FC = () => {
       (vehicleCategory === 'fourWheeler' && !vehicleValues.carCategory)
     ) {
       setVehicleStepError('selectVehicleType');
+      showAlert('Missing Details', 'Please select a vehicle type.');
       return;
     }
     if (!ownershipType) {
       setVehicleStepError('selectOwnershipType');
+      showAlert('Missing Details', 'Please select vehicle ownership type.');
       return;
     }
     if (ownershipType === 'friendsFamily' && !ownerConsent) {
       setVehicleStepError('ownerConsentRequired');
+      showAlert('Missing Details', 'Owner consent is required.');
       return;
     }
     setVehicleStepError('');
@@ -124,7 +130,11 @@ const VehicleDetailsScreen: React.FC = () => {
           ...vehicleValues,
         },
       });
-      navigation.navigate('OnboardingSubmit');
+      if (fromManage) {
+        navigation.navigate('ManageVehicles');
+      } else {
+        navigation.navigate('OnboardingSubmit');
+      }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unable to save vehicle details');
     } finally {
@@ -192,7 +202,7 @@ const VehicleDetailsScreen: React.FC = () => {
   );
 
   return (
-    <SignUpShell step={5} showSkip>
+    <SignUpShell step={5} showSkip manageMode={fromManage}>
       <View style={styles.form}>
         <Text style={styles.screenTitle}>{t('vehicleDetails')}</Text>
         {!vehicleCategory ? (

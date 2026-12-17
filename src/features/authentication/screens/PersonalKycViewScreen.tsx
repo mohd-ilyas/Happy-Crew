@@ -2,14 +2,15 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { BackButton } from '../../../components/icons/HeaderIcons';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
-import { useSignUp } from '../../../context/SignUpContext';
 import { useLang } from '../../../context/LangContext';
+import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
-import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import {
   formatAadhaarInput,
@@ -21,37 +22,18 @@ import {
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'PersonalKycView'>;
 
-const KYC_DOC_ROWS: {
-  label: string;
-  items: { field: RegistrationDocumentField; apiField: string; label: string }[];
-}[] = [
-  {
-    label: 'Aadhaar Card Upload',
-    items: [
-      { field: 'aadhaarFront', apiField: 'aadhaar_front', label: 'Front' },
-      { field: 'aadhaarBack', apiField: 'aadhaar_back', label: 'Back' },
-    ],
-  },
-  {
-    label: 'PAN Card Upload',
-    items: [
-      { field: 'panFront', apiField: 'pan_front', label: 'Front' },
-      { field: 'panBack', apiField: 'pan_back', label: 'Back' },
-    ],
-  },
-  {
-    label: 'DL Upload',
-    items: [
-      { field: 'drivingLicenseFront', apiField: 'driving_license_front', label: 'Front' },
-      { field: 'drivingLicenseBack', apiField: 'driving_license_back', label: 'Back' },
-    ],
-  },
-];
-
-const OPTIONAL_DOCS: { field: RegistrationDocumentField; apiField: string; label: string }[] = [
-  { field: 'fitnessCertificate', apiField: 'fitness_certificate', label: 'Fitness Certificate Upload' },
-  { field: 'policeNoc', apiField: 'police_noc', label: 'Police NOC Certificate Upload' },
-];
+const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx={12} cy={12} r={2.8} stroke={color} strokeWidth={1.8} />
+  </Svg>
+);
 
 const PersonalKycViewScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
@@ -70,7 +52,7 @@ const PersonalKycViewScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [hasSavedKyc, setHasSavedKyc] = useState(false);
-  const [uploadedFields, setUploadedFields] = useState<Set<string>>(new Set());
+  const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -87,12 +69,17 @@ const PersonalKycViewScreen: React.FC = () => {
                 panNumber: string;
                 drivingLicenseNumber: string;
               } | null;
-              documents: { field: string }[];
+              documents: { field: string; fileName: string }[];
             };
           }>('/api/drivers/me', { token });
 
           if (!active) return;
-          setUploadedFields(new Set(driver.documents.map((d) => d.field)));
+          const docMap: Record<string, string> = {};
+          for (const d of driver.documents) {
+            docMap[d.field] = d.fileName;
+          }
+          setUploadedDocs(docMap);
+
           if (driver.kyc) {
             setHasSavedKyc(true);
             setIdentity({
@@ -116,6 +103,10 @@ const PersonalKycViewScreen: React.FC = () => {
   );
 
   const handleViewRemoteDoc = async (apiField: string, title: string) => {
+    if (!uploadedDocs[apiField]) {
+      showAlert('Not Uploaded', `${title} has not been uploaded yet.`);
+      return;
+    }
     try {
       const token = await requireSessionToken();
       const res = await apiRequest<{ viewUrl: string }>(
@@ -134,7 +125,16 @@ const PersonalKycViewScreen: React.FC = () => {
   const canSave = !hasSavedKyc && aadhaarIsValid && panIsValid && dlIsValid;
 
   const handleSave = async () => {
-    if (saving || !canSave) return;
+    if (saving) return;
+    if (!canSave) {
+      const missed: string[] = [];
+      if (!aadhaarIsValid) missed.push('12-digit Aadhaar Number');
+      if (!panIsValid) missed.push('Valid PAN Number');
+      if (!dlIsValid) missed.push('Driving License Number');
+      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      return;
+    }
+
     setErrorMessage('');
     setSaving(true);
     try {
@@ -150,7 +150,7 @@ const PersonalKycViewScreen: React.FC = () => {
           'drivingLicenseBack',
           'fitnessCertificate',
           'policeNoc',
-        ],
+        ] as RegistrationDocumentField[],
         token,
       );
       await apiRequest('/api/drivers/kyc', {
@@ -165,6 +165,73 @@ const PersonalKycViewScreen: React.FC = () => {
       setSaving(false);
     }
   };
+
+  const handleSaveOptionalDocs = async () => {
+    if (saving) return;
+    if (!documents.fitnessCertificate && !documents.policeNoc) {
+      showAlert('Select Document', 'Please upload Fitness Certificate or Police NOC to save.');
+      return;
+    }
+    setErrorMessage('');
+    setSaving(true);
+    try {
+      const token = await requireSessionToken();
+      await uploadSelectedDocuments(
+        documents,
+        ['fitnessCertificate', 'policeNoc'],
+        token,
+      );
+      showAlert('Success', 'Certificates saved successfully.');
+      navigation.goBack();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to save certificates');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renderReadOnlyDualRow = (
+    title: string,
+    leftApiField: string,
+    rightApiField: string,
+  ) => (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={styles.fieldLabel}>{title.toUpperCase()}</Text>
+      <View style={styles.cameraUploadRow}>
+        {[
+          { apiField: leftApiField, label: 'Front' },
+          { apiField: rightApiField, label: 'Back' },
+        ].map((side) => {
+          const uploadedName = uploadedDocs[side.apiField];
+          return (
+            <View
+              key={side.apiField}
+              style={[localStyles.readOnlyDocBox, { borderColor: palette.border, backgroundColor: palette.surface }]}
+            >
+              <Text
+                style={[
+                  localStyles.readOnlyDocText,
+                  { color: uploadedName ? palette.text : palette.mutedText },
+                ]}
+                numberOfLines={1}
+              >
+                {uploadedName || side.label}
+              </Text>
+              <Pressable
+                style={[localStyles.eyeButton, { borderLeftColor: palette.border }]}
+                onPress={() => void handleViewRemoteDoc(side.apiField, `${title} (${side.label})`)}
+                accessibilityRole="button"
+                accessibilityLabel={`View ${title} ${side.label}`}
+              >
+                <EyeIcon color={palette.text} />
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+
 
   return (
     <ScreenContainer style={styles.screen}>
@@ -186,39 +253,12 @@ const PersonalKycViewScreen: React.FC = () => {
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, aadhaarNumber: formatAadhaarInput(v) }))
               }
-              placeholder={t('aadhaarNumber')}
+              placeholder="Not provided"
               keyboardType="number-pad"
             />
 
             {hasSavedKyc ? (
-              <>
-                {KYC_DOC_ROWS.map((group) => (
-                  <View key={group.label} style={{ marginBottom: 14 }}>
-                    <Text style={styles.fieldLabel}>{group.label.toUpperCase()}</Text>
-                    <View style={styles.cameraUploadRow}>
-                      {group.items.map((doc) => {
-                        const uploaded = uploadedFields.has(doc.apiField);
-                        return (
-                          <Pressable
-                            key={doc.apiField}
-                            style={[
-                              styles.cameraUploadButton,
-                              !uploaded && styles.cameraUploadButtonDisabled,
-                            ]}
-                            disabled={!uploaded}
-                            onPress={() => void handleViewRemoteDoc(doc.apiField, `${group.label} - ${doc.label}`)}
-                            accessibilityRole="button"
-                          >
-                            <Text style={styles.cameraUploadButtonText}>
-                              {uploaded ? `VIEW ${doc.label.toUpperCase()}` : `${doc.label} (Not uploaded)`}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ))}
-              </>
+              renderReadOnlyDualRow('Aadhaar Card Upload', 'aadhaar_front', 'aadhaar_back')
             ) : (
               <>
                 <Text style={styles.fieldLabel}>{`${t('aadhaarUpload').toUpperCase()} *`}</Text>
@@ -234,11 +274,13 @@ const PersonalKycViewScreen: React.FC = () => {
               value={identity.panNumber}
               editable={!hasSavedKyc}
               onChangeText={(v) => setIdentity((c) => ({ ...c, panNumber: formatPanInput(v) }))}
-              placeholder={t('panNumber')}
+              placeholder="Not provided"
               autoCapitalize="characters"
             />
 
-            {!hasSavedKyc ? (
+            {hasSavedKyc ? (
+              renderReadOnlyDualRow('PAN Card Upload', 'pan_front', 'pan_back')
+            ) : (
               <>
                 <Text style={styles.fieldLabel}>{`${t('panUpload').toUpperCase()} *`}</Text>
                 <View style={styles.cameraUploadRow}>
@@ -246,7 +288,7 @@ const PersonalKycViewScreen: React.FC = () => {
                   {renderCameraPicker('panBack', 'backSide', 'panBackUpload')}
                 </View>
               </>
-            ) : null}
+            )}
 
             <FormField
               label={`${t('drivingLicenseNumber')} *`}
@@ -255,11 +297,47 @@ const PersonalKycViewScreen: React.FC = () => {
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, drivingLicenseNumber: v.toUpperCase() }))
               }
-              placeholder={t('drivingLicenseNumber')}
+              placeholder="Not provided"
               autoCapitalize="characters"
             />
 
-            {!hasSavedKyc ? (
+            {hasSavedKyc ? (
+              <>
+                {renderReadOnlyDualRow('DL Upload', 'driving_license_front', 'driving_license_back')}
+                <View style={styles.optionalUploadLabel}>
+                  <Text style={styles.fieldLabel}>{t('fitnessCertificateUpload').toUpperCase()}</Text>
+                  <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+                </View>
+                {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false)}
+                {uploadedDocs.fitness_certificate && !documents.fitnessCertificate ? (
+                  <Pressable
+                    style={{ marginBottom: 10 }}
+                    onPress={() => void handleViewRemoteDoc('fitness_certificate', 'Fitness Certificate')}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.infoText, { textDecorationLine: 'underline' }]}>
+                      View saved: {uploadedDocs.fitness_certificate}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <View style={styles.optionalUploadLabel}>
+                  <Text style={styles.fieldLabel}>{t('policeNocUpload').toUpperCase()}</Text>
+                  <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+                </View>
+                {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
+                {uploadedDocs.police_noc && !documents.policeNoc ? (
+                  <Pressable
+                    style={{ marginBottom: 10 }}
+                    onPress={() => void handleViewRemoteDoc('police_noc', 'Police NOC Certificate')}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.infoText, { textDecorationLine: 'underline' }]}>
+                      View saved: {uploadedDocs.police_noc}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </>
+            ) : (
               <>
                 <Text style={styles.fieldLabel}>{`${t('drivingLicenseUpload').toUpperCase()} *`}</Text>
                 <View style={styles.cameraUploadRow}>
@@ -277,50 +355,28 @@ const PersonalKycViewScreen: React.FC = () => {
                 </View>
                 {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
               </>
-            ) : (
-              OPTIONAL_DOCS.map((doc) => {
-                const uploaded = uploadedFields.has(doc.apiField);
-                return (
-                  <View key={doc.apiField} style={{ marginBottom: 12 }}>
-                    <Text style={styles.fieldLabel}>{doc.label.toUpperCase()}</Text>
-                    <Pressable
-                      style={[
-                        styles.uploadButton,
-                        !uploaded && styles.cameraUploadButtonDisabled,
-                      ]}
-                      disabled={!uploaded}
-                      onPress={() => void handleViewRemoteDoc(doc.apiField, doc.label)}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.uploadButtonText}>
-                        {uploaded ? 'VIEW DOCUMENT' : 'Not uploaded'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                );
-              })
             )}
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {!hasSavedKyc ? (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.continueButton,
-                  (!canSave || saving) && styles.continueButtonDisabled,
-                  pressed && styles.pressed,
-                ]}
-                onPress={handleSave}
-                disabled={!canSave || saving}
-                accessibilityRole="button"
-              >
-                {saving ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.continueButtonText}>SAVE KYC</Text>
-                )}
-              </Pressable>
-            ) : null}
+            <Pressable
+              style={({ pressed }) => [
+                styles.continueButton,
+                saving && styles.continueButtonDisabled,
+                pressed && styles.pressed,
+              ]}
+              onPress={hasSavedKyc ? handleSaveOptionalDocs : handleSave}
+              disabled={saving}
+              accessibilityRole="button"
+            >
+              {saving ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.continueButtonText}>
+                  {hasSavedKyc ? 'SAVE CERTIFICATES' : 'SAVE KYC'}
+                </Text>
+              )}
+            </Pressable>
           </View>
         )}
       </ScrollView>
@@ -348,6 +404,26 @@ const extraStyles = StyleSheet.create({
   },
   spacer: {
     width: 36,
+  },
+  readOnlyDocBox: {
+    flex: 1,
+    minHeight: 42,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  readOnlyDocText: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
+    paddingHorizontal: 8,
+  },
+  eyeButton: {
+    width: 42,
+    height: 40,
+    borderLeftWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

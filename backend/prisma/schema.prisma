@@ -87,7 +87,7 @@ model DriverProfile {
 
   kyc       DriverKyc?
   bank      DriverBankDetails?
-  vehicle   DriverVehicle?
+  vehicles  DriverVehicle[]
   documents DriverDocument[]
 
   @@map("driver_profiles")
@@ -127,7 +127,7 @@ model DriverBankDetails {
 
 model DriverVehicle {
   id                     String          @id @default(uuid()) @db.Uuid
-  driverId               String          @unique @map("driver_id") @db.Uuid
+  driverId               String          @map("driver_id") @db.Uuid
   category               VehicleCategory
   ownershipType          OwnershipType   @map("ownership_type")
   ownerConsent           Boolean         @default(false) @map("owner_consent")

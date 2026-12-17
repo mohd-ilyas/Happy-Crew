@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -27,7 +26,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
-import { apiRequest } from '../../../services/api';
+import { apiRequest, showAlert } from '../../../services/api';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
@@ -42,7 +41,7 @@ const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { lang, setLang, t } = useLang();
   const { palette } = useTheme();
-  const { setForm, setCrewId } = useSignUp();
+  const { setForm, setCrewId, setGender, setIdentity, setBank, resetAllSignUp } = useSignUp();
   const styles = useThemedStyles(baseStyles);
   const { focusField } = useAudio();
 
@@ -61,7 +60,7 @@ const LoginScreen: React.FC = () => {
   const handleLoginPress = async () => {
     const trimmedUsername = username.trim();
     if (!trimmedUsername || !password) {
-      Alert.alert('Error', 'Please enter both username and password');
+      showAlert('Error', 'Please enter both username and password');
       return;
     }
 
@@ -83,7 +82,7 @@ const LoginScreen: React.FC = () => {
       });
 
       if (authError || !data.user || !data.session?.access_token) {
-        Alert.alert('Login Failed', 'Incorrect password');
+        showAlert('Login Failed', 'Incorrect username or password');
         return;
       }
 
@@ -94,10 +93,32 @@ const LoginScreen: React.FC = () => {
           mobile: string;
           email: string;
           username: string;
+          dob: string | null;
+          gender: 'male' | 'female' | null;
+          languages: string[];
+          referralCode: string | null;
+          kyc: {
+            aadhaarNumber: string;
+            panNumber: string;
+            drivingLicenseNumber: string;
+          } | null;
+          bank: {
+            upiId: string | null;
+            accountHolderName: string;
+            accountNumber: string;
+            ifscCode: string;
+            bankName: string;
+            branchName: string | null;
+          } | null;
         };
       }>('/api/drivers/me', {
         token: data.session.access_token,
       });
+
+      const dobDate = driver.dob ? new Date(driver.dob) : null;
+      const formattedDob = dobDate
+        ? `${String(dobDate.getUTCDate()).padStart(2, '0')}/${String(dobDate.getUTCMonth() + 1).padStart(2, '0')}/${dobDate.getUTCFullYear()}`
+        : '';
 
       setForm((prev) => ({
         ...prev,
@@ -105,12 +126,33 @@ const LoginScreen: React.FC = () => {
         mobile: driver.mobile ?? '',
         gmail: driver.email ?? '',
         username: driver.username ?? '',
+        dob: formattedDob,
+        languages: (driver.languages ?? []).join(', '),
+        referralCode: driver.referralCode ?? '',
       }));
+      setGender(driver.gender ?? null);
       setCrewId(driver.crewId ?? '');
+      if (driver.kyc) {
+        setIdentity({
+          aadhaarNumber: driver.kyc.aadhaarNumber,
+          panNumber: driver.kyc.panNumber,
+          drivingLicenseNumber: driver.kyc.drivingLicenseNumber,
+        });
+      }
+      if (driver.bank) {
+        setBank({
+          upiId: driver.bank.upiId ?? '',
+          bankAccountHolderName: driver.bank.accountHolderName,
+          accountNumber: driver.bank.accountNumber,
+          ifscCode: driver.bank.ifscCode,
+          bankName: driver.bank.bankName,
+          branchName: driver.bank.branchName ?? '',
+        });
+      }
 
       navigation.navigate('Home');
     } catch (error: any) {
-      Alert.alert('Login Failed', error?.message ?? 'Something went wrong');
+      showAlert('Login Failed', error?.message ?? 'Incorrect username or password');
     } finally {
       setLoading(false);
     }
@@ -256,7 +298,10 @@ const LoginScreen: React.FC = () => {
               <Text style={styles.newHere}>{t('newHere')}</Text>
               <Pressable
                 style={({ pressed }) => [styles.signUpButton, pressed && styles.invertedPressed]}
-                onPress={() => navigation.navigate('SignUp')}
+                onPress={() => {
+                  resetAllSignUp();
+                  navigation.navigate('SignUp');
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={t('signUp')}
               >

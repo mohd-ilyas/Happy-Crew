@@ -802,6 +802,7 @@ export const signUpStyles = StyleSheet.create({
     backgroundColor: WHITE,
     flexDirection: 'row',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   fieldBoxError: {
     borderColor: ERROR,

@@ -4,8 +4,8 @@ export type AuthStackParamList = {
   SignUp: undefined;
   KycDetails: undefined;
   BankDetails: undefined;
-  ServiceSelection: undefined;
-  VehicleDetails: undefined;
+  ServiceSelection: { fromManage?: boolean } | undefined;
+  VehicleDetails: { fromManage?: boolean } | undefined;
   OnboardingSubmit: undefined;
   ForgotPassword: undefined;
   Terms: undefined;

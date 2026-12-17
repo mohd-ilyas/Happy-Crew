@@ -82,7 +82,7 @@ driverRouter.get('/me', async (req, res, next) => {
       include: {
         kyc: true,
         bank: true,
-        vehicle: true,
+        vehicles: { orderBy: { createdAt: 'asc' } },
         documents: {
           select: {
             id: true,
@@ -103,6 +103,7 @@ driverRouter.get('/me', async (req, res, next) => {
     res.json({
       driver: {
         ...profile,
+        vehicle: profile.vehicles[0] ?? null,
         kyc: profile.kyc
           ? {
               ...profile.kyc,
@@ -170,13 +171,25 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
     const driverId = req.user!.id;
     const { upiId, bankAccountHolderName, accountNumber, ifscCode, bankName, branchName } = req.body;
 
+    let resolvedAccountNumber = accountNumber;
+    if (accountNumber.startsWith('*')) {
+      const existing = await prisma.driverBankDetails.findUnique({
+        where: { driverId },
+        select: { accountNumber: true },
+      });
+      if (!existing) {
+        throw new AppError(400, 'Account number must be 4 to 24 digits', 'INVALID_ACCOUNT_NUMBER');
+      }
+      resolvedAccountNumber = existing.accountNumber;
+    }
+
     const bank = await prisma.driverBankDetails.upsert({
       where: { driverId },
       create: {
         driverId,
         upiId: upiId || null,
         accountHolderName: bankAccountHolderName,
-        accountNumber,
+        accountNumber: resolvedAccountNumber,
         ifscCode,
         bankName,
         branchName: branchName || null,
@@ -184,7 +197,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       update: {
         upiId: upiId || null,
         accountHolderName: bankAccountHolderName,
-        accountNumber,
+        accountNumber: resolvedAccountNumber,
         ifscCode,
         bankName,
         branchName: branchName || null,
@@ -223,12 +236,21 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
     const driverId = req.user!.id;
     const vehicleData = buildVehicleData(req.body);
 
-    const vehicle = await prisma.driverVehicle.upsert({
-      where: { driverId },
-      create: { driverId, ...vehicleData },
-      update: vehicleData,
-      select: { id: true, category: true, ownershipType: true, updatedAt: true },
+    const existing = await prisma.driverVehicle.findFirst({
+      where: { driverId, category: vehicleData.category },
+      select: { id: true },
     });
+
+    const vehicle = existing
+      ? await prisma.driverVehicle.update({
+          where: { id: existing.id },
+          data: vehicleData,
+          select: { id: true, category: true, ownershipType: true, updatedAt: true },
+        })
+      : await prisma.driverVehicle.create({
+          data: { driverId, ...vehicleData },
+          select: { id: true, category: true, ownershipType: true, updatedAt: true },
+        });
 
     res.json({ vehicle });
   } catch (err) {
@@ -244,7 +266,7 @@ driverRouter.post('/submit', async (req, res, next) => {
       include: {
         kyc: { select: { id: true } },
         bank: { select: { id: true } },
-        vehicle: { select: { id: true } },
+        vehicles: { select: { id: true }, take: 1 },
         documents: { select: { field: true } },
       },
     });
@@ -257,7 +279,7 @@ driverRouter.post('/submit', async (req, res, next) => {
     if (!profile.kyc) missingItems.push('KYC Details');
     if (!profile.bank) missingItems.push('Bank Details');
     if (!profile.serviceOption) missingItems.push('Service Selection');
-    if (!profile.vehicle) missingItems.push('Vehicle Details');
+    if (profile.vehicles.length === 0) missingItems.push('Vehicle Details');
 
     const crewId = profile.crewId ?? (await generateUniqueCrewId());
 
@@ -327,11 +349,21 @@ driverRouter.post('/onboarding', validate({ body: onboardingSchema }), async (re
         },
       });
 
-      await tx.driverVehicle.upsert({
-        where: { driverId },
-        create: { driverId, ...vehicleData },
-        update: vehicleData,
+      const existingVehicle = await tx.driverVehicle.findFirst({
+        where: { driverId, category: vehicleData.category },
+        select: { id: true },
       });
+
+      if (existingVehicle) {
+        await tx.driverVehicle.update({
+          where: { id: existingVehicle.id },
+          data: vehicleData,
+        });
+      } else {
+        await tx.driverVehicle.create({
+          data: { driverId, ...vehicleData },
+        });
+      }
 
       return profile;
     });
