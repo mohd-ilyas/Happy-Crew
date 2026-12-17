@@ -219,7 +219,7 @@ const AccountScreen: React.FC = () => {
     gender: gender ?? '',
     dateOfBirth: form.dob,
     languagesKnown: form.languages,
-    referralCode: form.referralCode,
+    referralCode: contextCrewId || form.referralCode,
   });
   const [crewId, setCrewId] = useState(contextCrewId);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
@@ -273,7 +273,7 @@ const AccountScreen: React.FC = () => {
           gender: driver.gender ?? '',
           dateOfBirth: formattedDob,
           languagesKnown: (driver.languages ?? []).join(', '),
-          referralCode: driver.referralCode ?? '',
+          referralCode: nextCrewId || driver.referralCode || '',
         });
       } catch {
         // Keep defaults if offline or unauthenticated
@@ -542,10 +542,9 @@ const AccountScreen: React.FC = () => {
         />
         <AccountField
           label="Your Referral Code"
-          value={profile.referralCode}
-          editable={isEditing}
-          placeholder="Enter referral code"
-          onChangeText={(value) => updateProfile('referralCode', value)}
+          value={crewId || profile.referralCode}
+          editable={false}
+          placeholder="Not available"
         />
 
         <Text style={styles.footer}>© All Rights Reserved with EvoRES Technology LLP</Text>
