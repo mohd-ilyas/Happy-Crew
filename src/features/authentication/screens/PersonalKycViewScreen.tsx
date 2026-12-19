@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -11,6 +11,7 @@ import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
+import { supabase } from './supabase';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import {
   formatAadhaarInput,
@@ -51,29 +52,71 @@ const PersonalKycViewScreen: React.FC = () => {
   } = useSignUp();
 
   const [loading, setLoading] = useState(true);
+  const [driverId, setDriverId] = useState<string | null>(null);
   const [hasSavedKyc, setHasSavedKyc] = useState(false);
+  const [kycVerified, setKycVerified] = useState(false);
+  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [isResubmitting, setIsResubmitting] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!driverId) return;
+    const channel = supabase
+      .channel(`personal-kyc-status-${driverId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'driver_profiles',
+          filter: `id=eq.${driverId}`,
+        },
+        (payload) => {
+          const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
+          if (nextStatus) {
+            setOnboardingStatus(nextStatus);
+            if (nextStatus === 'approved') {
+              setIsResubmitting(false);
+            }
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [driverId]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       (async () => {
         try {
-          const token = await requireSessionToken();
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          const userId = sessionData.session?.user?.id ?? null;
+          if (userId && active) setDriverId(userId);
+          if (!token) return;
+
           const { driver } = await apiRequest<{
             driver: {
+              onboardingStatus: string;
               kyc: {
                 aadhaarNumber: string;
                 panNumber: string;
                 drivingLicenseNumber: string;
+                verified?: boolean;
               } | null;
               documents: { field: string; fileName: string }[];
             };
           }>('/api/drivers/me', { token });
 
           if (!active) return;
+          setOnboardingStatus(driver.onboardingStatus);
           const docMap: Record<string, string> = {};
           for (const d of driver.documents) {
             docMap[d.field] = d.fileName;
@@ -82,6 +125,7 @@ const PersonalKycViewScreen: React.FC = () => {
 
           if (driver.kyc) {
             setHasSavedKyc(true);
+            setKycVerified(Boolean(driver.kyc.verified));
             setIdentity({
               aadhaarNumber: driver.kyc.aadhaarNumber,
               panNumber: driver.kyc.panNumber,
@@ -89,6 +133,7 @@ const PersonalKycViewScreen: React.FC = () => {
             });
           } else {
             setHasSavedKyc(false);
+            setKycVerified(false);
           }
         } catch {
           // Keep current state
@@ -119,13 +164,21 @@ const PersonalKycViewScreen: React.FC = () => {
     }
   };
 
-  const aadhaarIsValid = /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, ''));
-  const panIsValid = /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber);
+  const isApproved = onboardingStatus === 'approved' || kycVerified;
+  const isRejected = onboardingStatus === 'rejected' && !isApproved;
+  const isEditable = !hasSavedKyc || (isRejected && isResubmitting);
+
+  const aadhaarIsValid =
+    /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, '')) ||
+    (isResubmitting && /^\*+\d{4}$/.test(identity.aadhaarNumber.trim()));
+  const panIsValid =
+    /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber) ||
+    (isResubmitting && /^\*+[A-Z0-9]{4}$/.test(identity.panNumber.trim()));
   const dlIsValid = identity.drivingLicenseNumber.trim().length >= 6;
-  const canSave = !hasSavedKyc && aadhaarIsValid && panIsValid && dlIsValid;
+  const canSave = isEditable && aadhaarIsValid && panIsValid && dlIsValid;
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving || !isEditable) return;
     if (!canSave) {
       const missed: string[] = [];
       if (!aadhaarIsValid) missed.push('12-digit Aadhaar Number');
@@ -158,33 +211,12 @@ const PersonalKycViewScreen: React.FC = () => {
         token,
         body: identity,
       });
-      navigation.goBack();
+      setHasSavedKyc(true);
+      setIsResubmitting(false);
+      setOnboardingStatus('pending_verification');
+      setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save KYC details');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveOptionalDocs = async () => {
-    if (saving) return;
-    if (!documents.fitnessCertificate && !documents.policeNoc) {
-      showAlert('Select Document', 'Please upload Fitness Certificate or Police NOC to save.');
-      return;
-    }
-    setErrorMessage('');
-    setSaving(true);
-    try {
-      const token = await requireSessionToken();
-      await uploadSelectedDocuments(
-        documents,
-        ['fitnessCertificate', 'policeNoc'],
-        token,
-      );
-      showAlert('Success', 'Certificates saved successfully.');
-      navigation.goBack();
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to save certificates');
     } finally {
       setSaving(false);
     }
@@ -246,10 +278,24 @@ const PersonalKycViewScreen: React.FC = () => {
           <ActivityIndicator style={{ marginTop: 32 }} />
         ) : (
           <View style={styles.form}>
+            {isRejected && !isResubmitting ? (
+              <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
+                <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
+                  Personal KYC Rejected — Tap Resubmit below to update and re-upload your details.
+                </Text>
+              </View>
+            ) : isApproved ? (
+              <View style={styles.infoBlock}>
+                <Text style={[styles.infoText, { fontWeight: '700' }]}>
+                  Personal KYC Approved — Details are locked and verified.
+                </Text>
+              </View>
+            ) : null}
+
             <FormField
               label={`${t('aadhaarNumber')} *`}
               value={identity.aadhaarNumber}
-              editable={!hasSavedKyc}
+              editable={isEditable}
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, aadhaarNumber: formatAadhaarInput(v) }))
               }
@@ -257,7 +303,7 @@ const PersonalKycViewScreen: React.FC = () => {
               keyboardType="number-pad"
             />
 
-            {hasSavedKyc ? (
+            {!isEditable ? (
               renderReadOnlyDualRow('Aadhaar Card Upload', 'aadhaar_front', 'aadhaar_back')
             ) : (
               <>
@@ -272,13 +318,13 @@ const PersonalKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('panNumber')} *`}
               value={identity.panNumber}
-              editable={!hasSavedKyc}
+              editable={isEditable}
               onChangeText={(v) => setIdentity((c) => ({ ...c, panNumber: formatPanInput(v) }))}
               placeholder="Not provided"
               autoCapitalize="characters"
             />
 
-            {hasSavedKyc ? (
+            {!isEditable ? (
               renderReadOnlyDualRow('PAN Card Upload', 'pan_front', 'pan_back')
             ) : (
               <>
@@ -293,7 +339,7 @@ const PersonalKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('drivingLicenseNumber')} *`}
               value={identity.drivingLicenseNumber}
-              editable={!hasSavedKyc}
+              editable={isEditable}
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, drivingLicenseNumber: v.toUpperCase() }))
               }
@@ -301,38 +347,28 @@ const PersonalKycViewScreen: React.FC = () => {
               autoCapitalize="characters"
             />
 
-            {hasSavedKyc ? (
+            {!isEditable ? (
               <>
                 {renderReadOnlyDualRow('DL Upload', 'driving_license_front', 'driving_license_back')}
-                <View style={styles.optionalUploadLabel}>
-                  <Text style={styles.fieldLabel}>{t('fitnessCertificateUpload').toUpperCase()}</Text>
-                  <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-                </View>
-                {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false)}
-                {uploadedDocs.fitness_certificate && !documents.fitnessCertificate ? (
+                {uploadedDocs.fitness_certificate ? (
                   <Pressable
                     style={{ marginBottom: 10 }}
                     onPress={() => void handleViewRemoteDoc('fitness_certificate', 'Fitness Certificate')}
                     accessibilityRole="button"
                   >
                     <Text style={[styles.infoText, { textDecorationLine: 'underline' }]}>
-                      View saved: {uploadedDocs.fitness_certificate}
+                      View Fitness Certificate: {uploadedDocs.fitness_certificate}
                     </Text>
                   </Pressable>
                 ) : null}
-                <View style={styles.optionalUploadLabel}>
-                  <Text style={styles.fieldLabel}>{t('policeNocUpload').toUpperCase()}</Text>
-                  <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-                </View>
-                {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
-                {uploadedDocs.police_noc && !documents.policeNoc ? (
+                {uploadedDocs.police_noc ? (
                   <Pressable
                     style={{ marginBottom: 10 }}
                     onPress={() => void handleViewRemoteDoc('police_noc', 'Police NOC Certificate')}
                     accessibilityRole="button"
                   >
                     <Text style={[styles.infoText, { textDecorationLine: 'underline' }]}>
-                      View saved: {uploadedDocs.police_noc}
+                      View Police NOC: {uploadedDocs.police_noc}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -359,27 +395,85 @@ const PersonalKycViewScreen: React.FC = () => {
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            <Pressable
-              style={({ pressed }) => [
-                styles.continueButton,
-                saving && styles.continueButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-              onPress={hasSavedKyc ? handleSaveOptionalDocs : handleSave}
-              disabled={saving}
-              accessibilityRole="button"
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.continueButtonText}>
-                  {hasSavedKyc ? 'SAVE CERTIFICATES' : 'SAVE KYC'}
-                </Text>
-              )}
-            </Pressable>
+            {isRejected && !isResubmitting ? (
+              <Pressable
+                style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+                onPress={() => {
+                  setErrorMessage('');
+                  setIsResubmitting(true);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.continueButtonText}>RESUBMIT</Text>
+              </Pressable>
+            ) : isEditable ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.continueButton,
+                  saving && styles.continueButtonDisabled,
+                  pressed && styles.pressed,
+                ]}
+                onPress={handleSave}
+                disabled={saving}
+                accessibilityRole="button"
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.continueButtonText}>
+                    {isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE KYC'}
+                  </Text>
+                )}
+              </Pressable>
+            ) : null}
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={showSuccessModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSuccessModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.languageSheet,
+              {
+                paddingHorizontal: 24,
+                paddingVertical: 24,
+                borderRadius: 14,
+                width: '88%',
+                maxWidth: 380,
+              },
+            ]}
+          >
+            <Text style={[styles.languageTitle, { textAlign: 'center', marginBottom: 10 }]}>
+              Submitted!
+            </Text>
+            <Text
+              style={[
+                styles.infoText,
+                { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
+              ]}
+            >
+              Your personal KYC details have been submitted for approval.
+            </Text>
+            <Pressable
+              style={({ pressed }) => [
+                styles.continueButton,
+                { borderRadius: 8, marginTop: 0 },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => setShowSuccessModal(false)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 };

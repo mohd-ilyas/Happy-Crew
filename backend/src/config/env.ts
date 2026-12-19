@@ -16,6 +16,7 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: noPlaceholder('SUPABASE_SERVICE_ROLE_KEY'),
   SUPABASE_STORAGE_BUCKET: z.string().min(1).default('driver-documents'),
   CORS_ORIGINS: z.string().default(''),
+  ADMIN_API_KEY: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

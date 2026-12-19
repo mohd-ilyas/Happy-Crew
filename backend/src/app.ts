@@ -4,7 +4,9 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { customerRouter } from './modules/customers/customer.routes.js';
 import { documentRouter } from './modules/documents/document.routes.js';
 import { driverRouter } from './modules/drivers/driver.routes.js';
 
@@ -32,6 +34,8 @@ app.get('/health', async (_req, res, next) => {
 app.use('/api/auth', authRouter);
 app.use('/api/drivers', driverRouter);
 app.use('/api/documents', documentRouter);
+app.use('/api/admin', adminRouter);
+app.use('/api/customers', customerRouter);
 
 app.use((_req, res) => {
   res.status(404).json({

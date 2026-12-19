@@ -56,3 +56,28 @@ on conflict (id) do nothing;
 
 -- 4. Sequential Crew ID sequence (HC00000001, HC00000002, ...)
 create sequence if not exists public.crew_id_seq start with 1 increment by 1;
+
+-- 5. Enable Supabase Realtime for live sync between Driver App and Customer/Admin website
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array[
+    'driver_profiles',
+    'driver_kyc',
+    'driver_bank_details',
+    'driver_vehicles',
+    'driver_documents'
+  ]
+  loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = tbl
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    end if;
+  end loop;
+end $$;

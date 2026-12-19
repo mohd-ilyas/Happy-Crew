@@ -153,11 +153,58 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
 driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    const [profile, existing] = await Promise.all([
+      prisma.driverProfile.findUnique({
+        where: { id: driverId },
+        select: { onboardingStatus: true },
+      }),
+      prisma.driverKyc.findUnique({
+        where: { driverId },
+        select: { aadhaarNumber: true, panNumber: true, verified: true },
+      }),
+    ]);
+
+    if (profile?.onboardingStatus === 'approved' || existing?.verified) {
+      throw new AppError(403, 'Personal KYC has already been approved and cannot be edited.', 'KYC_LOCKED');
+    }
+
+    const { aadhaarNumber, panNumber, drivingLicenseNumber } = req.body;
+    let resolvedAadhaar = aadhaarNumber;
+    if (aadhaarNumber.startsWith('*')) {
+      if (!existing) {
+        throw new AppError(400, 'Aadhaar must be 12 digits', 'INVALID_AADHAAR');
+      }
+      resolvedAadhaar = existing.aadhaarNumber;
+    }
+
+    let resolvedPan = panNumber;
+    if (panNumber.startsWith('*')) {
+      if (!existing) {
+        throw new AppError(400, 'Invalid PAN format', 'INVALID_PAN');
+      }
+      resolvedPan = existing.panNumber;
+    }
+
     const kyc = await prisma.driverKyc.upsert({
       where: { driverId },
-      create: { driverId, ...req.body },
-      update: { ...req.body, verified: false },
+      create: {
+        driverId,
+        aadhaarNumber: resolvedAadhaar,
+        panNumber: resolvedPan,
+        drivingLicenseNumber,
+      },
+      update: {
+        aadhaarNumber: resolvedAadhaar,
+        panNumber: resolvedPan,
+        drivingLicenseNumber,
+        verified: false,
+      },
       select: { id: true, drivingLicenseNumber: true, verified: true, updatedAt: true },
+    });
+
+    await prisma.driverProfile.updateMany({
+      where: { id: driverId, onboardingStatus: 'rejected' },
+      data: { onboardingStatus: 'pending_verification' },
     });
 
     res.json({ kyc });
@@ -179,12 +226,22 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       lockAfterSubmit,
     } = req.body;
 
-    const existing = await prisma.driverBankDetails.findUnique({
-      where: { driverId },
-      select: { accountNumber: true, locked: true },
-    });
+    const [profile, existing] = await Promise.all([
+      prisma.driverProfile.findUnique({
+        where: { id: driverId },
+        select: { onboardingStatus: true },
+      }),
+      prisma.driverBankDetails.findUnique({
+        where: { driverId },
+        select: { accountNumber: true, locked: true },
+      }),
+    ]);
 
-    if (existing?.locked) {
+    if (profile?.onboardingStatus === 'approved') {
+      throw new AppError(403, 'Bank Account KYC has already been approved and cannot be edited.', 'BANK_LOCKED');
+    }
+
+    if (existing?.locked && profile?.onboardingStatus !== 'rejected') {
       throw new AppError(403, 'Bank Account KYC has already been submitted and locked.', 'BANK_LOCKED');
     }
 
@@ -218,6 +275,11 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
         ...(lockAfterSubmit ? { locked: true } : {}),
       },
       select: { id: true, bankName: true, ifscCode: true, locked: true, updatedAt: true },
+    });
+
+    await prisma.driverProfile.updateMany({
+      where: { id: driverId, onboardingStatus: { in: ['draft', 'rejected'] } },
+      data: { onboardingStatus: 'pending_verification' },
     });
 
     res.json({ bank });

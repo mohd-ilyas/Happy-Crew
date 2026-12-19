@@ -73,12 +73,12 @@ export const kycSchema = z.object({
   aadhaarNumber: z
     .string()
     .transform((v) => v.replace(/\s+/g, ''))
-    .pipe(z.string().regex(/^\d{12}$/, 'Aadhaar must be 12 digits')),
+    .pipe(z.string().regex(/^(\d{12}|\*+\d{4})$/, 'Aadhaar must be 12 digits')),
   panNumber: z
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'Invalid PAN format'),
+    .regex(/^([A-Z]{5}\d{4}[A-Z]|\*+[A-Z0-9]{4})$/, 'Invalid PAN format'),
   drivingLicenseNumber: z.string().trim().min(6).max(32),
 });
 

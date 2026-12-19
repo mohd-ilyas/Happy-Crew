@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,7 +11,7 @@ import { useLang } from '../../../context/LangContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest } from '../../../services/api';
+import { apiRequest, showAlert } from '../../../services/api';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
@@ -83,11 +83,81 @@ const HomeScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [isOnline, setIsOnline] = useState(true);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [driverId, setDriverId] = useState<string | null>(null);
   const [driverName, setDriverName] = useState(form.fullName || '');
   const [crewId, setCrewId] = useState(contextCrewId);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
+  const [isTogglingOnline, setIsTogglingOnline] = useState(false);
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
+
+  useEffect(() => {
+    if (!driverId) return;
+
+    const channel = supabase
+      .channel(`driver-profile-${driverId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'driver_profiles',
+          filter: `id=eq.${driverId}`,
+        },
+        (payload) => {
+          const updated = payload.new as {
+            full_name?: string;
+            crew_id?: string | null;
+            onboarding_status?: string;
+            is_online?: boolean;
+          };
+          if (updated.full_name) {
+            setDriverName(updated.full_name);
+            setForm((prev) => ({ ...prev, fullName: updated.full_name! }));
+          }
+          if (updated.crew_id !== undefined) {
+            setCrewId(updated.crew_id ?? '');
+            if (updated.crew_id) setContextCrewId(updated.crew_id);
+          }
+          if (updated.onboarding_status) {
+            setOnboardingStatus(updated.onboarding_status);
+          }
+          if (typeof updated.is_online === 'boolean') {
+            setIsOnline(updated.is_online);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [driverId, setContextCrewId, setForm]);
+
+  const handleToggleOnline = async () => {
+    if (isTogglingOnline) return;
+    const nextOnline = !isOnline;
+    setIsOnline(nextOnline);
+    setIsTogglingOnline(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        throw new Error('Session expired. Please log in again.');
+      }
+      await apiRequest('/api/drivers/me', {
+        method: 'PATCH',
+        token,
+        body: { isOnline: nextOnline },
+      });
+    } catch (error) {
+      setIsOnline(!nextOnline);
+      const message = error instanceof Error ? error.message : 'Could not update online status';
+      showAlert('Status Update Failed', message);
+    } finally {
+      setIsTogglingOnline(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -97,6 +167,8 @@ const HomeScreen: React.FC = () => {
         try {
           const { data: sessionData } = await supabase.auth.getSession();
           const token = sessionData.session?.access_token;
+          const userId = sessionData.session?.user?.id ?? null;
+          if (userId) setDriverId(userId);
           if (!token) return;
           const { driver } = await apiRequest<{
             driver: {
@@ -200,7 +272,8 @@ const HomeScreen: React.FC = () => {
                   backgroundColor: isOnline ? palette.background : '#E5E5E5',
                 },
               ]}
-              onPress={() => setIsOnline((prev) => !prev)}
+              onPress={handleToggleOnline}
+              disabled={isTogglingOnline}
               accessibilityRole="switch"
               accessibilityState={{ checked: isOnline }}
               accessibilityLabel="Online or Offline status"
@@ -244,12 +317,16 @@ const HomeScreen: React.FC = () => {
                 <Text style={[styles.verificationTitle, { color: palette.text }]}>
                   {onboardingStatus === 'approved'
                     ? 'Your Profile is Verified'
-                    : 'Your Profile is under verification'}
+                    : onboardingStatus === 'rejected'
+                      ? 'Your Profile Needs Attention'
+                      : 'Your Profile is under verification'}
                 </Text>
                 <Text style={[styles.verificationSubtext, { color: palette.text }]}>
                   {onboardingStatus === 'approved'
                     ? 'You are ready to accept rides'
-                    : 'We will let you know once your verification is completed'}
+                    : onboardingStatus === 'rejected'
+                      ? 'Please review your KYC and vehicle documents and resubmit'
+                      : 'We will let you know once your verification is completed'}
                 </Text>
               </>
             )}

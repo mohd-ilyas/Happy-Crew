@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,6 +10,7 @@ import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
+import { supabase } from './supabase';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { BankValues, FormField, signUpStyles } from '../components/signUpShared';
 
@@ -24,19 +25,57 @@ const BankKycViewScreen: React.FC = () => {
   const { bank, setBank } = useSignUp();
 
   const [loading, setLoading] = useState(true);
-  const [submitted, setSubmitted] = useState(false);
+  const [driverId, setDriverId] = useState<string | null>(null);
+  const [hasSavedBank, setHasSavedBank] = useState(false);
+  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [isResubmitting, setIsResubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+  useEffect(() => {
+    if (!driverId) return;
+    const channel = supabase
+      .channel(`bank-kyc-status-${driverId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'driver_profiles',
+          filter: `id=eq.${driverId}`,
+        },
+        (payload) => {
+          const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
+          if (nextStatus) {
+            setOnboardingStatus(nextStatus);
+            if (nextStatus === 'approved') {
+              setIsResubmitting(false);
+            }
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [driverId]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       (async () => {
         try {
-          const token = await requireSessionToken();
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          const userId = sessionData.session?.user?.id ?? null;
+          if (userId && active) setDriverId(userId);
+          if (!token) return;
+
           const { driver } = await apiRequest<{
             driver: {
+              onboardingStatus: string;
               bank: {
                 upiId: string | null;
                 accountHolderName: string;
@@ -50,8 +89,9 @@ const BankKycViewScreen: React.FC = () => {
           }>('/api/drivers/me', { token });
 
           if (!active) return;
+          setOnboardingStatus(driver.onboardingStatus);
           if (driver.bank) {
-            setSubmitted(Boolean(driver.bank.locked));
+            setHasSavedBank(true);
             setBank({
               upiId: driver.bank.upiId ?? '',
               bankAccountHolderName: driver.bank.accountHolderName,
@@ -60,6 +100,8 @@ const BankKycViewScreen: React.FC = () => {
               bankName: driver.bank.bankName,
               branchName: driver.bank.branchName ?? '',
             });
+          } else {
+            setHasSavedBank(false);
           }
         } catch {
           // Keep current state
@@ -78,19 +120,27 @@ const BankKycViewScreen: React.FC = () => {
     setErrorMessage('');
   };
 
+  const isApproved = onboardingStatus === 'approved';
+  const isRejected = onboardingStatus === 'rejected';
+  const isEditable = !hasSavedBank || (isRejected && isResubmitting);
+
   const ifscIsValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifscCode.trim());
+  const accountNumberIsValid =
+    /^\d{4,24}$/.test(bank.accountNumber.trim()) ||
+    (isResubmitting && /^\*+\d{4}$/.test(bank.accountNumber.trim()));
   const canSave =
-    !submitted &&
+    isEditable &&
     Object.values(bank).every((v) => v.trim().length > 0) &&
+    accountNumberIsValid &&
     ifscIsValid;
 
   const handleSave = async () => {
-    if (saving || submitted) return;
+    if (saving || !isEditable) return;
     if (!canSave) {
       const missed: string[] = [];
       if (!bank.upiId.trim()) missed.push('UPI ID');
       if (!bank.bankAccountHolderName.trim()) missed.push('Bank Holder Name');
-      if (!bank.accountNumber.trim()) missed.push('Account Number');
+      if (!accountNumberIsValid) missed.push('Account Number');
       if (!ifscIsValid) missed.push('Valid IFSC Code (e.g. SBIN0001234)');
       if (!bank.bankName.trim()) missed.push('Bank Name');
       if (!bank.branchName.trim()) missed.push('Branch Name');
@@ -107,7 +157,9 @@ const BankKycViewScreen: React.FC = () => {
         token,
         body: { ...bank, lockAfterSubmit: true },
       });
-      setSubmitted(true);
+      setHasSavedBank(true);
+      setIsResubmitting(false);
+      setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save bank details');
@@ -129,10 +181,24 @@ const BankKycViewScreen: React.FC = () => {
           <ActivityIndicator style={{ marginTop: 32 }} />
         ) : (
           <View style={styles.form}>
+            {isRejected && !isResubmitting ? (
+              <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
+                <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
+                  Bank KYC Rejected — Tap Resubmit below to update your bank details.
+                </Text>
+              </View>
+            ) : isApproved ? (
+              <View style={styles.infoBlock}>
+                <Text style={[styles.infoText, { fontWeight: '700' }]}>
+                  Bank KYC Approved — Details are locked and verified.
+                </Text>
+              </View>
+            ) : null}
+
             <FormField
               label={`${t('upiId')} (${t('forPayout')}) *`}
               value={bank.upiId}
-              editable={!submitted}
+              editable={isEditable}
               onChangeText={(v) => updateBank('upiId', v)}
               placeholder={t('upiId')}
               autoCapitalize="none"
@@ -141,7 +207,7 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('bankAccountHolderName')} *`}
               value={bank.bankAccountHolderName}
-              editable={!submitted}
+              editable={isEditable}
               onChangeText={(v) => updateBank('bankAccountHolderName', v.replace(/[0-9]/g, ''))}
               placeholder={t('bankAccountHolderName')}
               autoCapitalize="words"
@@ -149,7 +215,7 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('accountNumber')} *`}
               value={bank.accountNumber}
-              editable={!submitted}
+              editable={isEditable}
               onChangeText={(v) => updateBank('accountNumber', v.replace(/\D/g, ''))}
               placeholder={t('accountNumber')}
               keyboardType="number-pad"
@@ -157,7 +223,7 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('ifscCode')} *`}
               value={bank.ifscCode}
-              editable={!submitted}
+              editable={isEditable}
               onChangeText={(v) =>
                 updateBank('ifscCode', v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))
               }
@@ -168,21 +234,32 @@ const BankKycViewScreen: React.FC = () => {
             <FormField
               label={`${t('bankName')} *`}
               value={bank.bankName}
-              editable={!submitted}
+              editable={isEditable}
               onChangeText={(v) => updateBank('bankName', v.replace(/[0-9]/g, ''))}
               placeholder={t('bankName')}
             />
             <FormField
               label={`${t('branchName')} *`}
               value={bank.branchName}
-              editable={!submitted}
+              editable={isEditable}
               onChangeText={(v) => updateBank('branchName', v.replace(/[0-9]/g, ''))}
               placeholder={t('branchName')}
             />
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {!submitted ? (
+            {isRejected && !isResubmitting ? (
+              <Pressable
+                style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+                onPress={() => {
+                  setErrorMessage('');
+                  setIsResubmitting(true);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.continueButtonText}>RESUBMIT</Text>
+              </Pressable>
+            ) : isEditable ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.continueButton,
@@ -196,7 +273,9 @@ const BankKycViewScreen: React.FC = () => {
                 {saving ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.continueButtonText}>SAVE BANK KYC</Text>
+                  <Text style={styles.continueButtonText}>
+                    {isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE BANK KYC'}
+                  </Text>
                 )}
               </Pressable>
             ) : null}
