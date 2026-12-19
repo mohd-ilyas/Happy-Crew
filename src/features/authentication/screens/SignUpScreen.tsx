@@ -54,7 +54,13 @@ const SignUpScreen: React.FC = () => {
   const [otpTarget, setOtpTarget] = useState<OtpTarget | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState<TranslationKey | ''>('');
+  const [otpErrorText, setOtpErrorText] = useState('');
+  const [otpStatusText, setOtpStatusText] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
   const [otpCountdown, setOtpCountdown] = useState(0);
+  const [mobileVerified, setMobileVerified] = useState(false);
+  const [mobileVerificationToken, setMobileVerificationToken] = useState<string | null>(null);
 
   const age = calculateAge(form.dob);
   const passwordStrength = calculatePasswordStrength(form.password);
@@ -77,7 +83,8 @@ const SignUpScreen: React.FC = () => {
     Boolean(age) &&
     Boolean(gender) &&
     selectedKnownLanguages.length > 0 &&
-    (!form.gmail.trim() || emailIsValid);
+    (!form.gmail.trim() || emailIsValid) &&
+    (registeredInThisFlow || (mobileVerified && Boolean(mobileVerificationToken)));
 
   const strengthTranslationKey: TranslationKey = (
     [
@@ -150,26 +157,60 @@ const SignUpScreen: React.FC = () => {
     setOtpTarget(null);
     setOtpCode('');
     setOtpError('');
+    setOtpErrorText('');
+    setOtpStatusText('');
     setOtpCountdown(0);
+    setMobileVerified(false);
+    setMobileVerificationToken(null);
   };
 
   const handleEmailChange = (value: string) => {
     updateField('gmail', value);
-    setOtpTarget(null);
-    setOtpCode('');
-    setOtpError('');
-    setOtpCountdown(0);
+    if (otpTarget === 'email') {
+      setOtpTarget(null);
+      setOtpCode('');
+      setOtpError('');
+      setOtpErrorText('');
+      setOtpStatusText('');
+      setOtpCountdown(0);
+    }
   };
 
-  const handleGetOtp = () => {
+  const handleGetOtp = async () => {
+    if (otpSending || mobileVerified) return;
     if (!/^[6-9]\d{9}$/.test(form.mobile)) {
       setErrors((currentErrors) => ({ ...currentErrors, mobile: 'validationMobile' }));
       return;
     }
-    setOtpTarget('mobile');
-    setOtpCode('');
+
+    setOtpSending(true);
     setOtpError('');
-    setOtpCountdown(50);
+    setOtpErrorText('');
+    setOtpStatusText('');
+    try {
+      const res = await apiRequest<{
+        sent: boolean;
+        providerAccepted: boolean;
+        resendAfterSeconds?: number;
+      }>('/api/auth/otp/send', {
+        method: 'POST',
+        body: { mobile: form.mobile },
+      });
+
+      if (!res.sent || !res.providerAccepted) {
+        throw new Error('SMS provider did not accept the OTP request.');
+      }
+
+      setOtpTarget('mobile');
+      setOtpCode('');
+      setOtpStatusText(t('otpSentNotice'));
+      setOtpCountdown(res.resendAfterSeconds ?? 60);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to send OTP. Please try again.';
+      setOtpErrorText(msg);
+    } finally {
+      setOtpSending(false);
+    }
   };
 
   const handleGetEmailOtp = () => {
@@ -180,22 +221,88 @@ const SignUpScreen: React.FC = () => {
     setOtpTarget('email');
     setOtpCode('');
     setOtpError('');
+    setOtpErrorText('');
+    setOtpStatusText('');
     setOtpCountdown(50);
   };
 
-  const handleResendOtp = () => {
-    if (!otpTarget || otpCountdown > 0) return;
-    setOtpCode('');
+  const handleResendOtp = async () => {
+    if (!otpTarget || otpCountdown > 0 || otpSending) return;
+
+    if (otpTarget === 'email') {
+      setOtpCode('');
+      setOtpError('');
+      setOtpCountdown(50);
+      return;
+    }
+
+    setOtpSending(true);
     setOtpError('');
-    setOtpCountdown(50);
+    setOtpErrorText('');
+    try {
+      const res = await apiRequest<{
+        sent: boolean;
+        providerAccepted: boolean;
+        resendAfterSeconds?: number;
+      }>('/api/auth/otp/resend', {
+        method: 'POST',
+        body: { mobile: form.mobile },
+      });
+
+      if (!res.sent || !res.providerAccepted) {
+        throw new Error('SMS provider did not accept the OTP resend request.');
+      }
+
+      setOtpCode('');
+      setOtpStatusText(t('otpSentNotice'));
+      setOtpCountdown(res.resendAfterSeconds ?? 60);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to resend OTP. Please try again.';
+      setOtpErrorText(msg);
+    } finally {
+      setOtpSending(false);
+    }
   };
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     if (!/^\d{6}$/.test(otpCode)) {
       setOtpError('validationOtpLength');
       return;
     }
-    setOtpError('otpUnavailable');
+
+    if (otpTarget === 'email') {
+      setOtpError('otpUnavailable');
+      return;
+    }
+
+    if (otpVerifying || mobileVerified) return;
+
+    setOtpVerifying(true);
+    setOtpError('');
+    setOtpErrorText('');
+    try {
+      const res = await apiRequest<{ verified: boolean; verificationToken: string }>(
+        '/api/auth/otp/verify',
+        {
+          method: 'POST',
+          body: { mobile: form.mobile, otp: otpCode },
+        },
+      );
+
+      if (!res.verified || !res.verificationToken) {
+        throw new Error('OTP verification failed. Please try again.');
+      }
+
+      setMobileVerificationToken(res.verificationToken);
+      setMobileVerified(true);
+      setOtpStatusText(t('phoneVerified'));
+      setOtpCountdown(0);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invalid or expired OTP.';
+      setOtpErrorText(msg);
+    } finally {
+      setOtpVerifying(false);
+    }
   };
 
   const handleGenderChange = (value: Exclude<Gender, null>) => {
@@ -229,7 +336,9 @@ const SignUpScreen: React.FC = () => {
         onChangeText={(value) => {
           setOtpCode(value.replace(/\D/g, '').slice(0, 6));
           setOtpError('');
+          setOtpErrorText('');
         }}
+        editable={!(otpTarget === 'mobile' && mobileVerified)}
         keyboardType="number-pad"
         maxLength={6}
         textContentType="oneTimeCode"
@@ -316,6 +425,11 @@ const SignUpScreen: React.FC = () => {
       return;
     }
 
+    if (!registeredInThisFlow && (!mobileVerified || !mobileVerificationToken)) {
+      showAlert('Mobile Verification Required', t('mobileVerificationRequired'));
+      return;
+    }
+
     setSaving(true);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -327,7 +441,7 @@ const SignUpScreen: React.FC = () => {
           token,
           body: {
             fullName: form.fullName,
-            email: form.gmail.trim() || undefined,
+            email: form.gmail.trim() || null,
             dob: form.dob,
             gender,
             languages: selectedKnownLanguages,
@@ -338,13 +452,16 @@ const SignUpScreen: React.FC = () => {
           await supabase.auth.signOut();
         }
 
-        const reg = await apiRequest<{ driver: { id: string; crewId?: string | null; email: string } }>(
+        const reg = await apiRequest<{
+          driver: { id: string; crewId?: string | null; email: string | null; authEmail?: string };
+        }>(
           '/api/auth/register',
           {
             method: 'POST',
             body: {
               fullName: form.fullName,
               mobile: form.mobile,
+              mobileVerificationToken,
               email: form.gmail.trim() || undefined,
               username: form.username,
               password: form.password,
@@ -359,8 +476,13 @@ const SignUpScreen: React.FC = () => {
           setCrewId(reg.driver.crewId);
         }
 
+        const signInEmail = reg.driver.authEmail ?? reg.driver.email;
+        if (!signInEmail) {
+          throw new Error('Authentication email missing from registration response');
+        }
+
         const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: reg.driver.email,
+          email: signInEmail,
           password: form.password,
         });
         if (signInError) {
@@ -418,30 +540,57 @@ const SignUpScreen: React.FC = () => {
               onFocus={() => focusField(t('mobileNumber'))}
             />
             <Pressable
-              style={[styles.otpButton, !mobileHasTenDigits && styles.otpButtonDisabled]}
-              onPress={handleGetOtp}
-              disabled={!mobileHasTenDigits}
+              style={[
+                styles.otpButton,
+                (!mobileHasTenDigits || otpSending || mobileVerified) && styles.otpButtonDisabled,
+              ]}
+              onPress={() => void handleGetOtp()}
+              disabled={!mobileHasTenDigits || otpSending || mobileVerified}
               accessibilityRole="button"
               accessibilityLabel={t('getMobileOtpAccessibility')}
-              accessibilityState={{ disabled: !mobileHasTenDigits }}
+              accessibilityState={{ disabled: !mobileHasTenDigits || otpSending || mobileVerified }}
             >
-              <Text style={styles.otpButtonText}>{t('getOtp').toUpperCase()}</Text>
+              {otpSending ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.otpButtonText}>
+                  {mobileVerified ? t('phoneVerified').toUpperCase() : t('getOtp').toUpperCase()}
+                </Text>
+              )}
             </Pressable>
           </View>
           {errors.mobile ? <Text style={styles.errorText}>{t(errors.mobile)}</Text> : null}
+          {mobileVerified ? <Text style={styles.successText}>{`✓ ${t('phoneVerified')}`}</Text> : null}
+          {otpTarget !== 'mobile' && otpErrorText ? (
+            <Text style={styles.errorText}>{otpErrorText}</Text>
+          ) : null}
           {otpTarget === 'mobile' ? (
             <View style={styles.otpPanel}>
               <Text style={styles.otpPanelTitle}>{t('enterOtp')}</Text>
               {renderOtpCodeInput(t('enterOtp'))}
-              <Text style={styles.otpNotice}>{t('otpUnavailable')}</Text>
-              {renderOtpResend()}
+              {otpStatusText && !mobileVerified ? (
+                <Text style={styles.otpNotice}>{otpStatusText}</Text>
+              ) : null}
+              {!mobileVerified ? renderOtpResend() : null}
               {otpError ? <Text style={styles.errorText}>{t(otpError)}</Text> : null}
+              {otpErrorText ? <Text style={styles.errorText}>{otpErrorText}</Text> : null}
               <Pressable
-                style={styles.otpVerifyButton}
-                onPress={handleVerifyOtp}
+                style={[
+                  styles.otpVerifyButton,
+                  (otpVerifying || mobileVerified) && styles.otpButtonDisabled,
+                ]}
+                onPress={() => void handleVerifyOtp()}
+                disabled={otpVerifying || mobileVerified}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: otpVerifying || mobileVerified }}
               >
-                <Text style={styles.otpVerifyText}>{t('verifyOtp').toUpperCase()}</Text>
+                {otpVerifying ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.otpVerifyText}>
+                    {mobileVerified ? t('phoneVerified').toUpperCase() : t('verifyOtp').toUpperCase()}
+                  </Text>
+                )}
               </Pressable>
             </View>
           ) : null}

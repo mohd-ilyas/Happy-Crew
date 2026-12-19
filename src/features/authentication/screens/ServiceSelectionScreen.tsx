@@ -10,6 +10,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
+import { useOnboardingDraftAutosave } from '../components/useOnboardingDraftAutosave';
 import {
   ServiceOption,
   ServiceTier,
@@ -78,6 +79,12 @@ const ServiceSelectionScreen: React.FC = () => {
   );
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useOnboardingDraftAutosave(
+    4,
+    { serviceOption, serviceTier },
+    !fromManage,
+  );
 
   const canContinue = showFourWheelerTier
     ? serviceTier !== null

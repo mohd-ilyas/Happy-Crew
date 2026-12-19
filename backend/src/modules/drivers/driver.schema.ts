@@ -62,7 +62,7 @@ export const OWNERSHIP_TYPE_MAP: Record<'own' | 'friendsFamily' | 'rent', Owners
 
 export const updateProfileSchema = z.object({
   fullName: z.string().trim().min(3).max(100).optional(),
-  email: z.string().trim().email().optional(),
+  email: z.string().trim().email().nullable().optional().or(z.literal('')),
   dob: optionalDateStr,
   gender: z.enum(['male', 'female']).optional(),
   languages: z.array(z.string().trim().min(1)).min(1).optional(),
@@ -143,6 +143,11 @@ export const vehicleSchema = z.object({
   rentalAgencyNumber: optionalTrimmed,
   rentalAgencyAddress: optionalTrimmed,
   agreementExpiryDate: optionalDateStr,
+});
+
+export const onboardingDraftSchema = z.object({
+  step: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  draft: z.record(z.unknown()),
 });
 
 export type VehicleInput = z.infer<typeof vehicleSchema>;

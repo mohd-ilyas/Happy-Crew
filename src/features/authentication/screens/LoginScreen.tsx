@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -27,6 +28,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { apiRequest, showAlert } from '../../../services/api';
+import { hydrateDriverFromSession } from '../components/hydrateDriverProfile';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
@@ -41,7 +43,20 @@ const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { lang, setLang, t } = useLang();
   const { palette } = useTheme();
-  const { setForm, setCrewId, setGender, setIdentity, setBank, resetAllSignUp } = useSignUp();
+  const {
+    setForm,
+    setCrewId,
+    setGender,
+    setIdentity,
+    setBank,
+    setServiceOption,
+    setServiceTier,
+    setVehicleCategory,
+    setOwnershipType,
+    setOwnerConsent,
+    setVehicleValues,
+    resetAllSignUp,
+  } = useSignUp();
   const styles = useThemedStyles(baseStyles);
   const { focusField } = useAudio();
 
@@ -51,21 +66,99 @@ const LoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
 
   const languageLabel = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
   const mobileIsReady = mobile.length === 10;
 
   useAudioScreen(t('loginInstructions'));
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token || !active) return;
+
+        const targetRoute = await hydrateDriverFromSession(token, {
+          setForm,
+          setCrewId,
+          setGender,
+          setIdentity,
+          setBank,
+          setServiceOption,
+          setServiceTier,
+          setVehicleCategory,
+          setOwnershipType,
+          setOwnerConsent,
+          setVehicleValues,
+        });
+        if (!active) return;
+        navigation.reset({
+          index: 0,
+          routes: [{ name: targetRoute }],
+        });
+      } catch {
+        // Session invalid or driver profile missing; stay on LoginScreen
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [
+    navigation,
+    setBank,
+    setCrewId,
+    setForm,
+    setGender,
+    setIdentity,
+    setOwnerConsent,
+    setOwnershipType,
+    setServiceOption,
+    setServiceTier,
+    setVehicleCategory,
+    setVehicleValues,
+  ]);
+
+  const handleGetLoginOtp = async () => {
+    if (otpSending) return;
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      showAlert('Invalid Mobile Number', t('validationMobile'));
+      return;
+    }
+
+    setOtpSending(true);
+    try {
+      const res = await apiRequest<{
+        sent: boolean;
+        providerAccepted: boolean;
+        resendAfterSeconds?: number;
+      }>('/api/auth/login-otp/send', {
+        method: 'POST',
+        body: { mobile },
+      });
+
+      if (!res.sent || !res.providerAccepted) {
+        throw new Error('SMS provider did not accept the OTP request.');
+      }
+
+      navigation.navigate('OtpVerify', {
+        mobile,
+        resendAfterSeconds: res.resendAfterSeconds ?? 60,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to send OTP. Please try again.';
+      showAlert('OTP Login', msg);
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
   const handleLoginPress = async () => {
     const trimmedUsername = username.trim();
     if (!trimmedUsername || !password) {
       showAlert('Error', 'Please enter both username and password');
-      return;
-    }
-
-    if (trimmedUsername.toLowerCase() === 'pranay' && password === 'Pranay@123') {
-      navigation.navigate('Home');
       return;
     }
 
@@ -86,72 +179,24 @@ const LoginScreen: React.FC = () => {
         return;
       }
 
-      const { driver } = await apiRequest<{
-        driver: {
-          fullName: string;
-          crewId: string | null;
-          mobile: string;
-          email: string;
-          username: string;
-          dob: string | null;
-          gender: 'male' | 'female' | null;
-          languages: string[];
-          referralCode: string | null;
-          kyc: {
-            aadhaarNumber: string;
-            panNumber: string;
-            drivingLicenseNumber: string;
-          } | null;
-          bank: {
-            upiId: string | null;
-            accountHolderName: string;
-            accountNumber: string;
-            ifscCode: string;
-            bankName: string;
-            branchName: string | null;
-          } | null;
-        };
-      }>('/api/drivers/me', {
-        token: data.session.access_token,
+      const targetRoute = await hydrateDriverFromSession(data.session.access_token, {
+        setForm,
+        setCrewId,
+        setGender,
+        setIdentity,
+        setBank,
+        setServiceOption,
+        setServiceTier,
+        setVehicleCategory,
+        setOwnershipType,
+        setOwnerConsent,
+        setVehicleValues,
       });
 
-      const dobDate = driver.dob ? new Date(driver.dob) : null;
-      const formattedDob = dobDate
-        ? `${String(dobDate.getUTCDate()).padStart(2, '0')}/${String(dobDate.getUTCMonth() + 1).padStart(2, '0')}/${dobDate.getUTCFullYear()}`
-        : '';
-
-      setForm((prev) => ({
-        ...prev,
-        fullName: driver.fullName ?? '',
-        mobile: driver.mobile ?? '',
-        gmail:
-          driver.email && !driver.email.endsWith('@drivers.happycrew.in') ? driver.email : '',
-        username: driver.username ?? '',
-        dob: formattedDob,
-        languages: (driver.languages ?? []).join(', '),
-        referralCode: driver.referralCode ?? '',
-      }));
-      setGender(driver.gender ?? null);
-      setCrewId(driver.crewId ?? '');
-      if (driver.kyc) {
-        setIdentity({
-          aadhaarNumber: driver.kyc.aadhaarNumber,
-          panNumber: driver.kyc.panNumber,
-          drivingLicenseNumber: driver.kyc.drivingLicenseNumber,
-        });
-      }
-      if (driver.bank) {
-        setBank({
-          upiId: driver.bank.upiId ?? '',
-          bankAccountHolderName: driver.bank.accountHolderName,
-          accountNumber: driver.bank.accountNumber,
-          ifscCode: driver.bank.ifscCode,
-          bankName: driver.bank.bankName,
-          branchName: driver.bank.branchName ?? '',
-        });
-      }
-
-      navigation.navigate('Home');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: targetRoute }],
+      });
     } catch (error: any) {
       showAlert('Login Failed', error?.message ?? 'Incorrect username or password');
     } finally {
@@ -218,13 +263,18 @@ const LoginScreen: React.FC = () => {
                 onFocus={() => focusField(t('mobileNumber'))}
               />
               <Pressable
-                style={[styles.otpButton, !mobileIsReady && styles.otpButtonDisabled]}
-                onPress={() => navigation.navigate('OtpVerify', { mobile })}
-                disabled={!mobileIsReady}
+                style={[styles.otpButton, (!mobileIsReady || otpSending) && styles.otpButtonDisabled]}
+                onPress={() => void handleGetLoginOtp()}
+                disabled={!mobileIsReady || otpSending}
                 accessibilityRole="button"
                 accessibilityLabel={t('getMobileOtpAccessibility')}
+                accessibilityState={{ disabled: !mobileIsReady || otpSending }}
               >
-                <Text style={styles.otpButtonText}>{t('getOtp').toUpperCase()}</Text>
+                {otpSending ? (
+                  <ActivityIndicator color={WHITE} size="small" />
+                ) : (
+                  <Text style={styles.otpButtonText}>{t('getOtp').toUpperCase()}</Text>
+                )}
               </Pressable>
             </View>
 

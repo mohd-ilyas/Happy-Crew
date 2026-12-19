@@ -9,6 +9,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
+import { useOnboardingDraftAutosave } from '../components/useOnboardingDraftAutosave';
 import { BankValues, FormField, signUpStyles } from '../components/signUpShared';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'BankDetails'>;
@@ -20,6 +21,15 @@ const BankDetailsScreen: React.FC = () => {
   const { bank, setBank, documents, renderDocumentPicker } = useSignUp();
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useOnboardingDraftAutosave(3, {
+    upiId: bank.upiId,
+    bankAccountHolderName: bank.bankAccountHolderName,
+    accountNumber: bank.accountNumber,
+    ifscCode: bank.ifscCode,
+    bankName: bank.bankName,
+    branchName: bank.branchName,
+  });
 
   const updateBank = (field: keyof BankValues, value: string) => {
     setBank((current) => ({ ...current, [field]: value }));

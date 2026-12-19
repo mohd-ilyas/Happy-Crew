@@ -57,6 +57,7 @@ interface SignUpContextValue {
   ownerConsent: boolean;
   setOwnerConsent: React.Dispatch<React.SetStateAction<boolean>>;
   vehicleValues: Partial<Record<VehicleField, string>>;
+  setVehicleValues: React.Dispatch<React.SetStateAction<Partial<Record<VehicleField, string>>>>;
   updateVehicle: (field: VehicleField, value: string) => void;
   resetVehicleDetails: () => void;
   resetAllSignUp: () => void;
@@ -508,6 +509,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ownerConsent,
         setOwnerConsent,
         vehicleValues,
+        setVehicleValues,
         updateVehicle,
         resetVehicleDetails,
         resetAllSignUp,

@@ -9,6 +9,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
+import { useOnboardingDraftAutosave } from '../components/useOnboardingDraftAutosave';
 import {
   formatAadhaarInput,
   formatPanInput,
@@ -33,6 +34,12 @@ const KycDetailsScreen: React.FC = () => {
   } = useSignUp();
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useOnboardingDraftAutosave(2, {
+    aadhaarNumber: identity.aadhaarNumber,
+    panNumber: identity.panNumber,
+    drivingLicenseNumber: identity.drivingLicenseNumber,
+  });
 
   const updateIdentity = (field: keyof IdentityValues, value: string) => {
     setIdentity((current) => ({ ...current, [field]: value }));

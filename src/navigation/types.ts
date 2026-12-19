@@ -1,6 +1,6 @@
 export type AuthStackParamList = {
   Login: undefined;
-  OtpVerify: { mobile: string };
+  OtpVerify: { mobile: string; resendAfterSeconds?: number };
   SignUp: undefined;
   KycDetails: undefined;
   BankDetails: undefined;

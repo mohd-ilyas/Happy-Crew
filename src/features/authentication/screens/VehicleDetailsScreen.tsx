@@ -12,6 +12,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
+import { useOnboardingDraftAutosave } from '../components/useOnboardingDraftAutosave';
 import {
   formatDateInput,
   FormField,
@@ -59,6 +60,17 @@ const VehicleDetailsScreen: React.FC = () => {
   const [showNumberPlateSourceModal, setShowNumberPlateSourceModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useOnboardingDraftAutosave(
+    5,
+    {
+      vehicleCategory,
+      ownershipType,
+      ownerConsent,
+      vehicleValues,
+    },
+    !fromManage,
+  );
 
   const selectVehicleOption = (value: TranslationKey) => {
     if (!vehiclePickerField) return;

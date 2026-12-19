@@ -8,153 +8,6 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-model DriverProfile {
-  id                 String             @id @db.Uuid
-  crewId             String?            @unique @map("crew_id")
-  fullName           String             @map("full_name")
-  mobile             String             @unique
-  email              String             @unique
-  username           String             @unique
-  gender             Gender?
-  dob                DateTime?          @db.Date
-  languages          String[]           @default([])
-  referralCode       String?            @map("referral_code")
-  serviceOption      ServiceOption?     @map("service_option")
-  serviceTier        ServiceTier?       @map("service_tier")
-  onboardingStatus   OnboardingStatus   @default(draft) @map("onboarding_status")
-  isOnline           Boolean            @default(false) @map("is_online")
-  createdAt          DateTime           @default(now()) @map("created_at")
-  updatedAt          DateTime           @updatedAt @map("updated_at")
-  mobile_verified    Boolean            @default(false)
-  mobile_verified_at DateTime?          @db.Timestamptz(6)
-  bank               DriverBankDetails?
-  documents          DriverDocument[]
-  kyc                DriverKyc?
-  vehicles           DriverVehicle[]
-
-  @@map("driver_profiles")
-}
-
-model DriverKyc {
-  id                   String        @id @default(uuid()) @db.Uuid
-  driverId             String        @unique @map("driver_id") @db.Uuid
-  aadhaarNumber        String        @map("aadhaar_number")
-  panNumber            String        @map("pan_number")
-  drivingLicenseNumber String        @map("driving_license_number")
-  verified             Boolean       @default(false)
-  createdAt            DateTime      @default(now()) @map("created_at")
-  updatedAt            DateTime      @updatedAt @map("updated_at")
-  driver               DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@map("driver_kyc")
-}
-
-model DriverBankDetails {
-  id                String        @id @default(uuid()) @db.Uuid
-  driverId          String        @unique @map("driver_id") @db.Uuid
-  upiId             String?       @map("upi_id")
-  accountHolderName String        @map("account_holder_name")
-  accountNumber     String        @map("account_number")
-  ifscCode          String        @map("ifsc_code")
-  bankName          String        @map("bank_name")
-  branchName        String?       @map("branch_name")
-  createdAt         DateTime      @default(now()) @map("created_at")
-  updatedAt         DateTime      @updatedAt @map("updated_at")
-  locked            Boolean       @default(false)
-  driver            DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@map("driver_bank_details")
-}
-
-model DriverVehicle {
-  id                     String          @id @default(uuid()) @db.Uuid
-  driverId               String          @map("driver_id") @db.Uuid
-  category               VehicleCategory
-  ownershipType          OwnershipType   @map("ownership_type")
-  ownerConsent           Boolean         @default(false) @map("owner_consent")
-  rcNumber               String?         @map("rc_number")
-  chassisNumber          String?         @map("chassis_number")
-  makerClass             String?         @map("maker_class")
-  brandName              String?         @map("brand_name")
-  bikeModel              String?         @map("bike_model")
-  autoType               String?         @map("auto_type")
-  carCategory            String?         @map("car_category")
-  commercialServiceType  String?         @map("commercial_service_type")
-  vehicleColor           String?         @map("vehicle_color")
-  fuelType               String?         @map("fuel_type")
-  acAvailable            String?         @map("ac_available")
-  passengerCapacity      String?         @map("passenger_capacity")
-  registrationState      String?         @map("registration_state")
-  dateOfManufacture      DateTime?       @map("date_of_manufacture") @db.Date
-  registrationDate       DateTime?       @map("registration_date") @db.Date
-  insuranceProvider      String?         @map("insurance_provider")
-  insurancePolicyNumber  String?         @map("insurance_policy_number")
-  insuranceExpiryDate    DateTime?       @map("insurance_expiry_date") @db.Date
-  puccNumber             String?         @map("pucc_number")
-  puccExpiryDate         DateTime?       @map("pucc_expiry_date") @db.Date
-  permitName             String?         @map("permit_name")
-  permitNumber           String?         @map("permit_number")
-  permitIssuer           String?         @map("permit_issuer")
-  permitCategory         String?         @map("permit_category")
-  permitExpiryDate       DateTime?       @map("permit_expiry_date") @db.Date
-  ownerName              String?         @map("owner_name")
-  ownerAadhaar           String?         @map("owner_aadhaar")
-  ownerMobile            String?         @map("owner_mobile")
-  ownerRelationship      String?         @map("owner_relationship")
-  ownerRelationshipOther String?         @map("owner_relationship_other")
-  rentalAgencyName       String?         @map("rental_agency_name")
-  rentalManagerName      String?         @map("rental_manager_name")
-  rentalAgencyNumber     String?         @map("rental_agency_number")
-  rentalAgencyAddress    String?         @map("rental_agency_address")
-  agreementExpiryDate    DateTime?       @map("agreement_expiry_date") @db.Date
-  createdAt              DateTime        @default(now()) @map("created_at")
-  updatedAt              DateTime        @updatedAt @map("updated_at")
-  driver                 DriverProfile   @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@map("driver_vehicles")
-}
-
-model DriverDocument {
-  id          String        @id @default(uuid()) @db.Uuid
-  driverId    String        @map("driver_id") @db.Uuid
-  field       DocumentField
-  storagePath String        @map("storage_path")
-  fileName    String        @map("file_name")
-  mimeType    String        @map("mime_type")
-  sizeBytes   Int?          @map("size_bytes")
-  verified    Boolean       @default(false)
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
-  driver      DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
-
-  @@unique([driverId, field])
-  @@map("driver_documents")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model phone_otp_challenges {
-  id                            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  mobile                        String
-  purpose                       OtpPurpose         @default(signup)
-  otp_hash                      String
-  expires_at                    DateTime           @db.Timestamptz(6)
-  last_sent_at                  DateTime           @db.Timestamptz(6)
-  send_count                    Int                @default(1)
-  send_window_start             DateTime           @db.Timestamptz(6)
-  attempt_count                 Int                @default(0)
-  status                        OtpChallengeStatus @default(pending)
-  msg91_request_id              String?
-  verification_proof_hash       String?
-  verification_proof_expires_at DateTime?          @db.Timestamptz(6)
-  consumed_at                   DateTime?          @db.Timestamptz(6)
-  created_at                    DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at                    DateTime           @default(now()) @db.Timestamptz(6)
-
-  @@unique([mobile, purpose])
-  @@index([expires_at])
-  @@index([verification_proof_hash])
-}
-
 enum Gender {
   male
   female
@@ -214,13 +67,190 @@ enum DocumentField {
   rental_agreement
 }
 
+model DriverProfile {
+  id               String           @id @db.Uuid
+  crewId           String?          @unique @map("crew_id")
+  fullName         String           @map("full_name")
+  mobile           String           @unique
+  email            String?          @unique
+  username         String           @unique
+  gender           Gender?
+  dob              DateTime?        @db.Date
+  languages        String[]         @default([])
+  referralCode     String?          @map("referral_code")
+  serviceOption    ServiceOption?   @map("service_option")
+  serviceTier      ServiceTier?     @map("service_tier")
+  onboardingStatus OnboardingStatus @default(draft) @map("onboarding_status")
+  isOnline         Boolean          @default(false) @map("is_online")
+  mobileVerified   Boolean          @default(false) @map("mobile_verified")
+  mobileVerifiedAt DateTime?        @map("mobile_verified_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  kyc                DriverKyc?
+  bank               DriverBankDetails?
+  vehicles           DriverVehicle[]
+  documents          DriverDocument[]
+  onboardingProgress DriverOnboardingProgress?
+
+  @@map("driver_profiles")
+}
+
+model DriverKyc {
+  id                   String        @id @default(uuid()) @db.Uuid
+  driverId             String        @unique @map("driver_id") @db.Uuid
+  aadhaarNumber        String        @map("aadhaar_number")
+  panNumber            String        @map("pan_number")
+  drivingLicenseNumber String        @map("driving_license_number")
+  verified             Boolean       @default(false)
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_kyc")
+}
+
+model DriverBankDetails {
+  id                String        @id @default(uuid()) @db.Uuid
+  driverId          String        @unique @map("driver_id") @db.Uuid
+  upiId             String?       @map("upi_id")
+  accountHolderName String        @map("account_holder_name")
+  accountNumber     String        @map("account_number")
+  ifscCode          String        @map("ifsc_code")
+  bankName          String        @map("bank_name")
+  branchName        String?       @map("branch_name")
+  locked            Boolean       @default(false)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_bank_details")
+}
+
+model DriverVehicle {
+  id                     String          @id @default(uuid()) @db.Uuid
+  driverId               String          @map("driver_id") @db.Uuid
+  category               VehicleCategory
+  ownershipType          OwnershipType   @map("ownership_type")
+  ownerConsent           Boolean         @default(false) @map("owner_consent")
+  rcNumber               String?         @map("rc_number")
+  chassisNumber          String?         @map("chassis_number")
+  makerClass             String?         @map("maker_class")
+  brandName              String?         @map("brand_name")
+  bikeModel              String?         @map("bike_model")
+  autoType               String?         @map("auto_type")
+  carCategory            String?         @map("car_category")
+  commercialServiceType  String?         @map("commercial_service_type")
+  vehicleColor           String?         @map("vehicle_color")
+  fuelType               String?         @map("fuel_type")
+  acAvailable            String?         @map("ac_available")
+  passengerCapacity      String?         @map("passenger_capacity")
+  registrationState      String?         @map("registration_state")
+  dateOfManufacture      DateTime?       @map("date_of_manufacture") @db.Date
+  registrationDate       DateTime?       @map("registration_date") @db.Date
+  insuranceProvider      String?         @map("insurance_provider")
+  insurancePolicyNumber  String?         @map("insurance_policy_number")
+  insuranceExpiryDate    DateTime?       @map("insurance_expiry_date") @db.Date
+  puccNumber             String?         @map("pucc_number")
+  puccExpiryDate         DateTime?       @map("pucc_expiry_date") @db.Date
+  permitName             String?         @map("permit_name")
+  permitNumber           String?         @map("permit_number")
+  permitIssuer           String?         @map("permit_issuer")
+  permitCategory         String?         @map("permit_category")
+  permitExpiryDate       DateTime?       @map("permit_expiry_date") @db.Date
+  ownerName              String?         @map("owner_name")
+  ownerAadhaar           String?         @map("owner_aadhaar")
+  ownerMobile            String?         @map("owner_mobile")
+  ownerRelationship      String?         @map("owner_relationship")
+  ownerRelationshipOther String?         @map("owner_relationship_other")
+  rentalAgencyName       String?         @map("rental_agency_name")
+  rentalManagerName      String?         @map("rental_manager_name")
+  rentalAgencyNumber     String?         @map("rental_agency_number")
+  rentalAgencyAddress    String?         @map("rental_agency_address")
+  agreementExpiryDate    DateTime?       @map("agreement_expiry_date") @db.Date
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_vehicles")
+}
+
+model DriverDocument {
+  id          String        @id @default(uuid()) @db.Uuid
+  driverId    String        @map("driver_id") @db.Uuid
+  field       DocumentField
+  storagePath String        @map("storage_path")
+  fileName    String        @map("file_name")
+  mimeType    String        @map("mime_type")
+  sizeBytes   Int?          @map("size_bytes")
+  verified    Boolean       @default(false)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, field])
+  @@map("driver_documents")
+}
+
+model DriverOnboardingProgress {
+  id             String   @id @default(uuid()) @db.Uuid
+  driverId       String   @unique @map("driver_id") @db.Uuid
+  currentStep    Int      @default(2) @map("current_step")
+  step1Completed Boolean  @default(true) @map("step_1_completed")
+  step2Completed Boolean  @default(false) @map("step_2_completed")
+  step3Completed Boolean  @default(false) @map("step_3_completed")
+  step4Completed Boolean  @default(false) @map("step_4_completed")
+  step5Completed Boolean  @default(false) @map("step_5_completed")
+  step6Completed Boolean  @default(false) @map("step_6_completed")
+  step2Draft     Json?    @map("step_2_draft")
+  step3Draft     Json?    @map("step_3_draft")
+  step4Draft     Json?    @map("step_4_draft")
+  step5Draft     Json?    @map("step_5_draft")
+  step6Draft     Json?    @map("step_6_draft")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([currentStep])
+  @@map("driver_onboarding_progress")
+}
+
+enum OtpPurpose {
+  signup
+  login
+}
+
 enum OtpChallengeStatus {
   pending
   verified
   consumed
 }
 
-enum OtpPurpose {
-  signup
-  login
+model PhoneOtpChallenge {
+  id                         String             @id @default(uuid()) @db.Uuid
+  mobile                     String
+  purpose                    OtpPurpose         @default(signup)
+  otpHash                    String             @map("otp_hash")
+  expiresAt                  DateTime           @map("expires_at")
+  lastSentAt                 DateTime           @map("last_sent_at")
+  sendCount                  Int                @default(1) @map("send_count")
+  sendWindowStart            DateTime           @map("send_window_start")
+  attemptCount               Int                @default(0) @map("attempt_count")
+  status                     OtpChallengeStatus @default(pending)
+  msg91RequestId             String?            @map("msg91_request_id")
+  verificationProofHash      String?            @map("verification_proof_hash")
+  verificationProofExpiresAt DateTime?          @map("verification_proof_expires_at")
+  consumedAt                 DateTime?          @map("consumed_at")
+  createdAt                  DateTime           @default(now()) @map("created_at")
+  updatedAt                  DateTime           @updatedAt @map("updated_at")
+
+  @@unique([mobile, purpose])
+  @@index([verificationProofHash])
+  @@index([expiresAt])
+  @@map("phone_otp_challenges")
 }

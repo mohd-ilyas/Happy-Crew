@@ -20,6 +20,7 @@ import { useAudioScreen } from '../../../context/AudioContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { supabase } from '../screens/supabase';
 import { signUpStyles } from './signUpShared';
 
 interface SignUpShellProps {
@@ -60,9 +61,12 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
     calendarYear,
     setCalendarYear,
     selectCalendarDay,
+    resetAllSignUp,
   } = useSignUp();
 
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [scrollContentHeight, setScrollContentHeight] = useState(0);
   const [scrollVisibleHeight, setScrollVisibleHeight] = useState(0);
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -84,10 +88,31 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
   });
 
   const handleBack = () => {
+    if (step === 5 && !manageMode) {
+      navigation.navigate('ServiceSelection');
+      return;
+    }
+    if (!manageMode && (step === 2 || step === 3 || step === 4 || step === 6)) {
+      setShowLogoutModal(true);
+      return;
+    }
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else {
       navigation.navigate('Login');
+    }
+  };
+
+  const handleConfirmLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await supabase.auth.signOut().catch(() => {});
+      resetAllSignUp();
+      setShowLogoutModal(false);
+      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+    } finally {
+      setLoggingOut(false);
     }
   };
 
@@ -377,6 +402,51 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                 </View>
               </ScrollView>
             )}
+          </View>
+        </Pressable>
+      </Modal>
+      <Modal
+        visible={showLogoutModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!loggingOut) setShowLogoutModal(false);
+        }}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => {
+            if (!loggingOut) setShowLogoutModal(false);
+          }}
+        >
+          <View style={[styles.languageSheet, { padding: 20 }]} onStartShouldSetResponder={() => true}>
+            <Text style={styles.languageTitle}>Do you want to logout?</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <Pressable
+                style={[styles.continueButton, { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#000000' }]}
+                onPress={() => setShowLogoutModal(false)}
+                disabled={loggingOut}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
+              >
+                <Text style={[styles.continueButtonText, { color: '#000000' }]}>CANCEL</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.continueButton,
+                  { flex: 1 },
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => void handleConfirmLogout()}
+                disabled={loggingOut}
+                accessibilityRole="button"
+                accessibilityLabel="Logout"
+              >
+                <Text style={styles.continueButtonText}>
+                  {loggingOut ? 'LOGGING OUT...' : 'LOGOUT'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </Pressable>
       </Modal>

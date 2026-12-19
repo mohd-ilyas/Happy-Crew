@@ -6,7 +6,16 @@ import { prisma } from '../../lib/prisma.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { validate } from '../../middleware/validate.js';
 import { parseDdMmYyyy } from '../drivers/driver.schema.js';
-import { registerSchema, resolveUsernameSchema, usernameQuerySchema } from './auth.schema.js';
+import {
+  otpResendSchema,
+  otpSendSchema,
+  otpVerifySchema,
+  registerSchema,
+  resolveUsernameSchema,
+  usernameQuerySchema,
+} from './auth.schema.js';
+import { otpService } from './otp.service.js';
+import { loginOtpService } from './loginOtp.service.js';
 
 export const authRouter = Router();
 
@@ -17,6 +26,98 @@ const authRateLimit = rateLimit({
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many requests, try again later' } },
 });
+
+const otpRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many OTP requests, try again later' } },
+});
+
+authRouter.post(
+  '/otp/send',
+  otpRateLimit,
+  validate({ body: otpSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await otpService.sendSignupOtp(req.body.mobile);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/otp/verify',
+  otpRateLimit,
+  validate({ body: otpVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const result = await otpService.verifySignupOtp(req.body.mobile, req.body.otp);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/otp/resend',
+  otpRateLimit,
+  validate({ body: otpResendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await otpService.resendSignupOtp(req.body.mobile);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/login-otp/send',
+  otpRateLimit,
+  validate({ body: otpSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await loginOtpService.sendLoginOtp(req.body.mobile);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/login-otp/resend',
+  otpRateLimit,
+  validate({ body: otpResendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await loginOtpService.resendLoginOtp(req.body.mobile);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/login-otp/verify',
+  otpRateLimit,
+  validate({ body: otpVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const result = await loginOtpService.verifyLoginOtp(req.body.mobile, req.body.otp);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 authRouter.get(
   '/username-available',
@@ -46,14 +147,24 @@ authRouter.post(
       const username = String(req.body.username).trim();
       const driver = await prisma.driverProfile.findFirst({
         where: { username: { equals: username, mode: 'insensitive' } },
-        select: { email: true },
+        select: { id: true, email: true },
       });
 
       if (!driver) {
         throw new AppError(404, 'Username not found', 'USER_NOT_FOUND');
       }
 
-      res.json({ email: driver.email });
+      let resolvedEmail = driver.email;
+      if (!resolvedEmail) {
+        const { data: authUserData, error: authUserError } =
+          await supabaseAdmin.auth.admin.getUserById(driver.id);
+        if (authUserError || !authUserData.user?.email) {
+          throw new AppError(404, 'Authentication account not found for user', 'USER_NOT_FOUND');
+        }
+        resolvedEmail = authUserData.user.email;
+      }
+
+      res.json({ email: resolvedEmail });
     } catch (err) {
       next(err);
     }
@@ -80,15 +191,14 @@ authRouter.post(
         throw new AppError(400, 'Driver must be at least 18 years old', 'UNDERAGE');
       }
 
-      const authEmail = body.email?.trim()
-        ? body.email.trim().toLowerCase()
-        : `${body.mobile}@drivers.happycrew.in`;
+      const contactEmail = body.email?.trim() ? body.email.trim().toLowerCase() : null;
+      const authEmail = contactEmail ?? `${body.mobile}@drivers.happycrew.in`;
 
       const existing = await prisma.driverProfile.findFirst({
         where: {
           OR: [
             { mobile: body.mobile },
-            { email: authEmail },
+            ...(contactEmail ? [{ email: contactEmail }] : []),
             { username: { equals: body.username, mode: 'insensitive' } },
           ],
         },
@@ -104,6 +214,11 @@ authRouter.post(
         }
         throw new AppError(409, 'Email is already registered', 'EMAIL_TAKEN');
       }
+
+      const proof = await otpService.validateRegistrationProof(
+        body.mobile,
+        body.mobileVerificationToken,
+      );
 
       let { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
         email: authEmail,
@@ -143,28 +258,45 @@ authRouter.post(
       createdAuthUserId = authData.user.id;
       const crewId = await generateUniqueCrewId();
 
-      const driver = await prisma.driverProfile.create({
-        data: {
-          id: authData.user.id,
-          crewId,
-          fullName: body.fullName,
-          mobile: body.mobile,
-          email: authEmail,
-          username: body.username,
-          gender: body.gender,
-          dob,
-          languages: body.languages,
-          referralCode: body.referralCode || null,
-          onboardingStatus: 'draft',
-        },
-        select: {
-          id: true,
-          crewId: true,
-          email: true,
-        },
+      const driver = await prisma.$transaction(async (tx) => {
+        const verifiedAt = await otpService.consumeRegistrationProof(
+          tx,
+          proof.challengeId,
+          proof.mobile,
+          proof.proofHash,
+        );
+
+        return tx.driverProfile.create({
+          data: {
+            id: authData.user.id,
+            crewId,
+            fullName: body.fullName,
+            mobile: body.mobile,
+            email: contactEmail,
+            username: body.username,
+            gender: body.gender,
+            dob,
+            languages: body.languages,
+            referralCode: body.referralCode || null,
+            onboardingStatus: 'draft',
+            mobileVerified: true,
+            mobileVerifiedAt: verifiedAt,
+            onboardingProgress: {
+              create: {
+                currentStep: 2,
+                step1Completed: true,
+              },
+            },
+          },
+          select: {
+            id: true,
+            crewId: true,
+            email: true,
+          },
+        });
       });
 
-      res.status(201).json({ driver });
+      res.status(201).json({ driver: { ...driver, authEmail } });
     } catch (err) {
       if (createdAuthUserId) {
         await supabaseAdmin.auth.admin.deleteUser(createdAuthUserId).catch(() => {});

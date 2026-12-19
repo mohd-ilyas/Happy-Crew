@@ -12,10 +12,29 @@ export const resolveUsernameSchema = z.object({
   username: z.string().trim().min(1).max(64),
 });
 
+const indianMobile = z
+  .string()
+  .trim()
+  .regex(/^(?:\+?91)?[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number');
+
+export const otpSendSchema = z.object({
+  mobile: indianMobile,
+});
+
+export const otpVerifySchema = z.object({
+  mobile: indianMobile,
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit OTP'),
+});
+
+export const otpResendSchema = z.object({
+  mobile: indianMobile,
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(3).max(100),
   mobile: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
-  email: z.string().trim().email().optional().or(z.literal('')),
+  mobileVerificationToken: z.string().trim().min(1, 'Mobile verification is required'),
+  email: z.string().trim().email().nullable().optional().or(z.literal('')),
   username: z
     .string()
     .trim()
