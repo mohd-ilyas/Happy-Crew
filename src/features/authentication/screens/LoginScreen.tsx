@@ -124,7 +124,8 @@ const LoginScreen: React.FC = () => {
         ...prev,
         fullName: driver.fullName ?? '',
         mobile: driver.mobile ?? '',
-        gmail: driver.email ?? '',
+        gmail:
+          driver.email && !driver.email.endsWith('@drivers.happycrew.in') ? driver.email : '',
         username: driver.username ?? '',
         dob: formattedDob,
         languages: (driver.languages ?? []).join(', '),
