@@ -31,7 +31,7 @@ adminRouter.get('/drivers', validate({ query: listDriversQuerySchema }), async (
     };
 
     const where: Prisma.DriverProfileWhereInput = {
-      ...(status ? { onboardingStatus: status } : {}),
+      onboardingStatus: status ?? { not: 'draft' },
       ...(serviceOption ? { serviceOption } : {}),
       ...(isOnline !== undefined ? { isOnline } : {}),
       ...(search
@@ -73,7 +73,10 @@ adminRouter.get('/drivers', validate({ query: listDriversQuerySchema }), async (
     ]);
 
     res.json({
-      drivers,
+      drivers: drivers.map((d) => ({
+        ...d,
+        email: d.email?.endsWith('@drivers.happycrew.in') ? null : d.email,
+      })),
       pagination: {
         page,
         limit,
@@ -115,7 +118,12 @@ adminRouter.get('/drivers/:id', validate({ params: driverIdParamSchema }), async
       throw new AppError(404, 'Driver not found', 'DRIVER_NOT_FOUND');
     }
 
-    res.json({ driver });
+    res.json({
+      driver: {
+        ...driver,
+        email: driver.email?.endsWith('@drivers.happycrew.in') ? null : driver.email,
+      },
+    });
   } catch (err) {
     next(err);
   }

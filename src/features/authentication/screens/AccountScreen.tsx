@@ -265,10 +265,12 @@ const AccountScreen: React.FC = () => {
         const formattedDob = dobDate
           ? `${String(dobDate.getUTCDate()).padStart(2, '0')}/${String(dobDate.getUTCMonth() + 1).padStart(2, '0')}/${dobDate.getUTCFullYear()}`
           : '';
+        const visibleEmail =
+          driver.email && !driver.email.endsWith('@drivers.happycrew.in') ? driver.email : '';
         setProfile({
           fullName: driver.fullName ?? '',
           mobileNumber: driver.mobile ?? '',
-          email: driver.email ?? '',
+          email: visibleEmail,
           username: driver.username ?? '',
           gender: driver.gender ?? '',
           dateOfBirth: formattedDob,

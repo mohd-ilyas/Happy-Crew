@@ -103,6 +103,7 @@ driverRouter.get('/me', async (req, res, next) => {
     res.json({
       driver: {
         ...profile,
+        email: profile.email?.endsWith('@drivers.happycrew.in') ? null : profile.email,
         vehicle: profile.vehicles[0] ?? null,
         kyc: profile.kyc
           ? {
