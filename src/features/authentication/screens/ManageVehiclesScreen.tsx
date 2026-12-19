@@ -77,17 +77,6 @@ const CATEGORY_TO_FRONT: Record<string, VehicleCategory> = {
   passenger_goods_auto: 'passengerGoodsAuto',
 };
 
-const SERVICE_TO_FRONT: Record<string, { option: '2W' | '3W' | '4W'; category: VehicleCategory }> = {
-  two_wheeler: { option: '2W', category: 'twoWheeler' },
-  three_wheeler: { option: '3W', category: 'threeWheeler' },
-  four_wheeler: { option: '4W', category: 'fourWheeler' },
-};
-
-const TIER_TO_FRONT: Record<string, 'commercialVehicle' | 'privateVehicle'> = {
-  commercial_vehicle: 'commercialVehicle',
-  private_vehicle: 'privateVehicle',
-};
-
 const OWNERSHIP_TO_FRONT: Record<string, OwnershipType> = {
   own: 'own',
   friends_family: 'friendsFamily',
@@ -119,8 +108,6 @@ const ManageVehiclesScreen: React.FC = () => {
           const token = await requireSessionToken();
           const { driver } = await apiRequest<{
             driver: {
-              serviceOption: string | null;
-              serviceTier: string | null;
               vehicles?: SavedVehicleItem[];
               vehicle?: SavedVehicleItem | null;
             };
@@ -128,19 +115,6 @@ const ManageVehiclesScreen: React.FC = () => {
           if (!active) return;
 
           const list = driver.vehicles ?? (driver.vehicle ? [driver.vehicle] : []);
-          if (list.length === 0 && driver.serviceOption) {
-            const mapped = SERVICE_TO_FRONT[driver.serviceOption];
-            if (mapped) {
-              setServiceOption(mapped.option);
-              setVehicleCategory(mapped.category);
-            }
-            if (driver.serviceTier && TIER_TO_FRONT[driver.serviceTier]) {
-              setServiceTier(TIER_TO_FRONT[driver.serviceTier]);
-            }
-            navigation.replace('VehicleDetails', { fromManage: true });
-            return;
-          }
-
           setSavedVehicles(list);
         } catch {
           // Keep current state
@@ -151,7 +125,7 @@ const ManageVehiclesScreen: React.FC = () => {
       return () => {
         active = false;
       };
-    }, [navigation, setServiceOption, setServiceTier, setVehicleCategory]),
+    }, []),
   );
 
   const openSavedVehicle = (item: SavedVehicleItem) => {
