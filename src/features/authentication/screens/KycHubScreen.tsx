@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { BackButton } from '../../../components/icons/HeaderIcons';
+import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
@@ -24,11 +24,7 @@ const KycHubScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-        <Text style={[styles.title, { color: palette.text }]}>KYC</Text>
-        <View style={styles.spacer} />
-      </View>
+      <AppHeader title="KYC" />
 
       <View style={styles.body}>
         {items.map((item) => (
@@ -57,8 +53,6 @@ const KycHubScreen: React.FC = () => {
 const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 14,
     paddingBottom: 16,
   },
   header: {
@@ -78,6 +72,8 @@ const baseStyles = StyleSheet.create({
   body: {
     flex: 1,
     gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 20,
   },
   cardButton: {
     borderWidth: 2,

@@ -1,68 +1,71 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import colors from '../../theme/colors';
+import { StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+
+import { AudioButton, BackButton } from '../icons/HeaderIcons';
 
 interface AppHeaderProps {
-  onAudioPress?: () => void;
-  onBackPress?: () => void;
+  title: string;
+  onBack?: () => void;
+  showBack?: boolean;
+  showAudio?: boolean;
 }
 
-const AppHeader: React.FC<AppHeaderProps> = ({ onAudioPress, onBackPress }) => (
-  <View style={s.bar}>
-    {onBackPress ? (
-      <Pressable style={s.backBtn} onPress={onBackPress} accessibilityLabel="Go back">
-        <Text style={s.backArrow}>←</Text>
-      </Pressable>
-    ) : (
-      <View style={s.spacer} />
-    )}
+export const AppHeader: React.FC<AppHeaderProps> = ({
+  title,
+  onBack,
+  showBack = true,
+  showAudio = true,
+}) => {
+  const navigation = useNavigation();
 
-   
-    <Pressable style={s.audioBtn} onPress={onAudioPress} accessibilityLabel="Audio assistance">
-      <Text style={s.audioIcon}>🔊</Text>
-    </Pressable>
-  </View>
-);
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  };
 
-const s = StyleSheet.create({
-  bar: {
-    width: '100%',
+  return (
+    <View style={styles.header}>
+      <View style={styles.left}>
+        {showBack ? <BackButton onPress={handleBack} accessibilityLabel="Back" /> : null}
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+      {showAudio ? <AudioButton /> : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.white,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderGray,
-    marginBottom: 12,
+    backgroundColor: '#000000',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
-  spacer: { width: 36 },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.mintGreenHover,
-    borderWidth: 1.5,
-    borderColor: colors.black,
+  left: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 12,
+    marginRight: 10,
   },
-  backArrow: { fontSize: 18, color: colors.leafGreen, fontWeight: '700' },
-  title: { fontSize: 18, fontWeight: '800', color: colors.leafGreen, letterSpacing: 1 },
-  audioBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: colors.black,
-    alignItems: 'center',
-    justifyContent: 'center',
+  title: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '800',
   },
-  audioIcon: { fontSize: 16, color: colors.black },
 });
 
 export default AppHeader;

@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { BackButton } from '../../../components/icons/HeaderIcons';
+import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -207,13 +207,9 @@ const ManageVehiclesScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-        <Text style={[styles.title, { color: palette.text }]}>Manage Vehicle & KYC</Text>
-        <View style={styles.spacer} />
-      </View>
+      <AppHeader title="Manage Vehicle & KYC" />
 
-      <ScrollView style={styles.body} contentContainerStyle={{ gap: 12 }}>
+      <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 20 }}>
         {isApproved ? (
           <View style={[styles.vehicleCard, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <Text style={[styles.vehicleCardText, { color: palette.text, fontSize: 13 }]}>
@@ -273,8 +269,6 @@ const ManageVehiclesScreen: React.FC = () => {
 const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 14,
     paddingBottom: 24,
   },
   header: {
@@ -310,6 +304,7 @@ const baseStyles = StyleSheet.create({
     marginTop: 24,
   },
   addButton: {
+    marginHorizontal: 20,
     borderWidth: 2,
     borderRadius: 10,
     paddingVertical: 16,

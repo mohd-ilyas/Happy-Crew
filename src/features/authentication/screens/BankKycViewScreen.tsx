@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { BackButton } from '../../../components/icons/HeaderIcons';
+import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -180,9 +180,7 @@ const BankKycViewScreen: React.FC = () => {
       });
       setHasSavedBank(true);
       setIsResubmitting(false);
-      if (!isApproved) {
-        setOnboardingStatus('pending_verification');
-      }
+      setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save bank details');
@@ -193,12 +191,8 @@ const BankKycViewScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
+      <AppHeader title="Bank Account KYC" />
       <ScrollView contentContainerStyle={localStyles.container} showsVerticalScrollIndicator={false}>
-        <View style={localStyles.header}>
-          <BackButton onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-          <Text style={[localStyles.title, { color: palette.text }]}>Bank Account KYC</Text>
-          <View style={localStyles.spacer} />
-        </View>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 32 }} />
@@ -299,11 +293,7 @@ const BankKycViewScreen: React.FC = () => {
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.continueButtonText}>
-                    {isResubmitting
-                      ? isApproved
-                        ? 'SAVE BANK DETAILS'
-                        : 'SUBMIT FOR APPROVAL'
-                      : 'SAVE BANK KYC'}
+                    {isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE BANK KYC'}
                   </Text>
                 )}
               </Pressable>

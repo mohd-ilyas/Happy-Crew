@@ -158,6 +158,49 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
         style={styles.keyboardArea}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <View style={styles.header}>
+          <View style={styles.headerLeading}>
+            <BackButton
+              onPress={handleBack}
+              accessibilityLabel={t('goBackAccessibility')}
+            />
+            {!manageMode ? (
+              <>
+                <Pressable
+                  style={styles.languageButton}
+                  onPress={() => setShowLanguageModal(true)}
+                  accessibilityLabel={t('selectLanguageAccessibility')}
+                >
+                  <Text style={styles.languageText}>{languageLabel}</Text>
+                </Pressable>
+                <View style={styles.themeFrame}>
+                  <ThemeButton />
+                </View>
+              </>
+            ) : null}
+          </View>
+
+          <View style={styles.headerSpacer} />
+
+          <View style={styles.headerActions}>
+            {showSkip && !manageMode ? (
+              <Pressable
+                style={styles.skipButton}
+                onPress={() => navigation.navigate('OnboardingSubmit')}
+                accessibilityRole="button"
+                accessibilityLabel={t('skip')}
+              >
+                <Text style={styles.skipButtonText}>{t('skip')}</Text>
+              </Pressable>
+            ) : null}
+            {!manageMode ? (
+              <View style={styles.audioFrame}>
+                <AudioButton />
+              </View>
+            ) : null}
+          </View>
+        </View>
+
         <View
           style={styles.scrollArea}
           onLayout={(event) => setScrollVisibleHeight(event.nativeEvent.layout.height)}
@@ -174,48 +217,6 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
             )}
             scrollEventThrottle={16}
           >
-            <View style={styles.header}>
-              <View style={styles.headerLeading}>
-                <BackButton
-                  onPress={handleBack}
-                  accessibilityLabel={t('goBackAccessibility')}
-                />
-                {!manageMode ? (
-                  <>
-                    <Pressable
-                      style={styles.languageButton}
-                      onPress={() => setShowLanguageModal(true)}
-                      accessibilityLabel={t('selectLanguageAccessibility')}
-                    >
-                      <Text style={styles.languageText}>{languageLabel}</Text>
-                    </Pressable>
-                    <View style={styles.themeFrame}>
-                      <ThemeButton />
-                    </View>
-                  </>
-                ) : null}
-              </View>
-
-              <View style={styles.headerSpacer} />
-
-              <View style={styles.headerActions}>
-                {showSkip && !manageMode ? (
-                  <Pressable
-                    style={styles.skipButton}
-                    onPress={() => navigation.navigate('OnboardingSubmit')}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('skip')}
-                  >
-                    <Text style={styles.skipButtonText}>{t('skip')}</Text>
-                  </Pressable>
-                ) : null}
-                {!manageMode ? (
-                  <View style={styles.audioFrame}>
-                    <AudioButton />
-                  </View>
-                ) : null}
-              </View>
-            </View>
 
             {!manageMode ? (
               <View style={styles.progressSection} accessibilityRole="summary">

@@ -1,28 +1,19 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import LanguageAudioHeader from '../../../components/common/LanguageAudioHeader';
+import { AppHeader } from '../../../components/common/AppHeader';
 import { useLang } from '../../../context/LangContext';
 import { useAudioScreen } from '../../../context/AudioContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 
 const HelpScreen: React.FC = () => {
-  const navigation = useNavigation();
   const { t } = useLang();
   const s = useThemedStyles(baseStyles);
   useAudioScreen(t('helpInstructions'));
 
   return (
     <SafeAreaView style={s.safe}>
-      <LanguageAudioHeader />
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()}>
-          <Text style={s.backText}>← {t('back')}</Text>
-        </Pressable>
-        <Text style={s.title}>{t('helpTitle')}</Text>
-        <View style={{ width: 48 }} />
-      </View>
+      <AppHeader title={t('helpTitle')} />
       <ScrollView style={s.scrollView} contentContainerStyle={s.body}>
         <Text style={s.emoji}>🤝</Text>
         <Text style={s.heading}>{t('helpHeading')}</Text>

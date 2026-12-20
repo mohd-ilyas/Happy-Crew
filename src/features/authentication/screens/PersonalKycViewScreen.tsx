@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { BackButton } from '../../../components/icons/HeaderIcons';
+import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -287,12 +287,8 @@ const PersonalKycViewScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
+      <AppHeader title="Personal KYC" />
       <ScrollView contentContainerStyle={localStyles.container} showsVerticalScrollIndicator={false}>
-        <View style={localStyles.header}>
-          <BackButton onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-          <Text style={[localStyles.title, { color: palette.text }]}>Personal KYC</Text>
-          <View style={localStyles.spacer} />
-        </View>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 32 }} />

@@ -24,11 +24,11 @@ const LanguageAudioHeader: React.FC = () => {
         >
           <Text style={[themedStyles.languageText, { color: palette.text }]}>{abbreviation}</Text>
         </Pressable>
-        <View style={[themedStyles.themeButton, { borderColor: palette.border }]}>
+        <View style={themedStyles.themeButton}>
           <ThemeButton />
         </View>
         <View style={styles.spacer} />
-        <View style={[themedStyles.audioButton, { borderColor: palette.border }]}>
+        <View style={themedStyles.audioButton}>
           <AudioButton />
         </View>
       </View>
@@ -72,37 +72,32 @@ const LanguageAudioHeader: React.FC = () => {
 
 const styles = StyleSheet.create({
   header: {
-    minHeight: 56,
+    minHeight: 68,
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingVertical: 14,
+    backgroundColor: '#000000',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   languageButton: {
-    minWidth: 43,
-    height: 38,
+    minWidth: 44,
+    height: 44,
     paddingHorizontal: 8,
-    borderWidth: 2,
-    borderColor: '#111111',
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   themeButton: {
-    width: 42,
-    height: 38,
-    marginLeft: 8,
-    borderWidth: 2,
+    marginLeft: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  languageText: { color: '#000000', fontSize: 13, fontWeight: '700' },
+  languageText: { color: '#111111', fontSize: 13, fontWeight: '700' },
   spacer: { flex: 1 },
   audioButton: {
-    width: 42,
-    height: 42,
-    borderWidth: 2,
-    borderColor: '#111111',
     alignItems: 'center',
     justifyContent: 'center',
   },
