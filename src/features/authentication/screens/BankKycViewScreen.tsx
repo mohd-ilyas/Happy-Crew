@@ -16,6 +16,8 @@ import { BankValues, FormField, signUpStyles } from '../components/signUpShared'
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'BankKycView'>;
 
+let bankKycChannelSeq = 0;
+
 const BankKycViewScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
@@ -35,30 +37,48 @@ const BankKycViewScreen: React.FC = () => {
 
   useEffect(() => {
     if (!driverId) return;
-    const channel = supabase
-      .channel(`bank-kyc-status-${driverId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'driver_profiles',
-          filter: `id=eq.${driverId}`,
-        },
-        (payload) => {
-          const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
-          if (nextStatus) {
-            setOnboardingStatus(nextStatus);
-            if (nextStatus === 'approved') {
-              setIsResubmitting(false);
+    let active = true;
+    const channelName = `bank-kyc-status-${driverId}-${++bankKycChannelSeq}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    try {
+      channel = supabase.channel(channelName);
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'driver_profiles',
+            filter: `id=eq.${driverId}`,
+          },
+          (payload) => {
+            if (!active) return;
+            const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
+            if (nextStatus) {
+              setOnboardingStatus(nextStatus);
+              if (nextStatus === 'approved') {
+                setIsResubmitting(false);
+              }
             }
+          },
+        )
+        .subscribe((status, err) => {
+          if (!active) return;
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('[Realtime] Bank KYC subscription issue:', status, err?.message ?? '');
           }
-        },
-      )
-      .subscribe();
+        });
+    } catch (err) {
+      console.warn('[Realtime] Failed to subscribe to Bank KYC updates:', err);
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      active = false;
+      if (channel) {
+        const channelToRemove = channel;
+        void supabase.removeChannel(channelToRemove).catch(() => {});
+      }
     };
   }, [driverId]);
 

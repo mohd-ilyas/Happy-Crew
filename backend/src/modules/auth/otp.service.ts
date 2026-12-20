@@ -42,7 +42,7 @@ export interface VerifyOtpResponse {
   verificationToken: string;
 }
 
-function getDefaultConfig(): OtpServiceConfig {
+export function getDefaultOtpConfig(): OtpServiceConfig {
   return {
     hashSecret: env.OTP_HASH_SECRET,
     otpLength: env.OTP_LENGTH,
@@ -85,7 +85,7 @@ export function constantTimeEqualHex(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function computeSendWindow(
+export function computeSendWindow(
   existing: { lastSentAt: Date; sendCount: number; sendWindowStart: Date } | null,
   now: Date,
   config: OtpServiceConfig,
@@ -129,7 +129,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     sendOtp: overrides.sendOtp ?? ((mobile, otp) => sendOtpViaMsg91Flow(mobile, otp)),
     generateOtp: overrides.generateOtp ?? generateNumericOtp,
     now: overrides.now ?? (() => new Date()),
-    config: overrides.config ?? getDefaultConfig(),
+    config: overrides.config ?? getDefaultOtpConfig(),
   };
 
   async function sendOtpForPurpose(

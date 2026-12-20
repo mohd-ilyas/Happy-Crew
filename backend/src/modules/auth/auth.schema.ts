@@ -30,11 +30,29 @@ export const otpResendSchema = z.object({
   mobile: indianMobile,
 });
 
+const normalizedEmailInput = z.string().trim().email('Enter a valid email address');
+
+export const emailOtpSendSchema = z.object({
+  email: normalizedEmailInput,
+  name: z.string().trim().max(100).optional(),
+});
+
+export const emailOtpVerifySchema = z.object({
+  email: normalizedEmailInput,
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit OTP'),
+});
+
+export const emailOtpResendSchema = z.object({
+  email: normalizedEmailInput,
+  name: z.string().trim().max(100).optional(),
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(3).max(100),
   mobile: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
   mobileVerificationToken: z.string().trim().min(1, 'Mobile verification is required'),
   email: z.string().trim().email().nullable().optional().or(z.literal('')),
+  emailVerificationToken: z.string().trim().min(1).optional(),
   username: z
     .string()
     .trim()

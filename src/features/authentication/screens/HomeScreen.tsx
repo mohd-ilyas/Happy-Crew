@@ -17,6 +17,8 @@ import { supabase } from './supabase';
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
 type TabKey = 'home' | 'history' | 'profile';
 
+let homeChannelSeq = 0;
+
 const AUDIO_ANNOUNCEMENT =
   'Happy Crew. Welcome back. Your profile is under verification. We will let you know once your verification is completed.';
 
@@ -94,43 +96,61 @@ const HomeScreen: React.FC = () => {
   useEffect(() => {
     if (!driverId) return;
 
-    const channel = supabase
-      .channel(`driver-profile-${driverId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'driver_profiles',
-          filter: `id=eq.${driverId}`,
-        },
-        (payload) => {
-          const updated = payload.new as {
-            full_name?: string;
-            crew_id?: string | null;
-            onboarding_status?: string;
-            is_online?: boolean;
-          };
-          if (updated.full_name) {
-            setDriverName(updated.full_name);
-            setForm((prev) => ({ ...prev, fullName: updated.full_name! }));
+    let active = true;
+    const channelName = `driver-profile-${driverId}-${++homeChannelSeq}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    try {
+      channel = supabase.channel(channelName);
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'driver_profiles',
+            filter: `id=eq.${driverId}`,
+          },
+          (payload) => {
+            if (!active) return;
+            const updated = payload.new as {
+              full_name?: string;
+              crew_id?: string | null;
+              onboarding_status?: string;
+              is_online?: boolean;
+            };
+            if (updated.full_name) {
+              setDriverName(updated.full_name);
+              setForm((prev) => ({ ...prev, fullName: updated.full_name! }));
+            }
+            if (updated.crew_id !== undefined) {
+              setCrewId(updated.crew_id ?? '');
+              if (updated.crew_id) setContextCrewId(updated.crew_id);
+            }
+            if (updated.onboarding_status) {
+              setOnboardingStatus(updated.onboarding_status);
+            }
+            if (typeof updated.is_online === 'boolean') {
+              setIsOnline(updated.is_online);
+            }
+          },
+        )
+        .subscribe((status, err) => {
+          if (!active) return;
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('[Realtime] Driver profile subscription issue:', status, err?.message ?? '');
           }
-          if (updated.crew_id !== undefined) {
-            setCrewId(updated.crew_id ?? '');
-            if (updated.crew_id) setContextCrewId(updated.crew_id);
-          }
-          if (updated.onboarding_status) {
-            setOnboardingStatus(updated.onboarding_status);
-          }
-          if (typeof updated.is_online === 'boolean') {
-            setIsOnline(updated.is_online);
-          }
-        },
-      )
-      .subscribe();
+        });
+    } catch (err) {
+      console.warn('[Realtime] Failed to subscribe to driver profile updates:', err);
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      active = false;
+      if (channel) {
+        const channelToRemove = channel;
+        void supabase.removeChannel(channelToRemove).catch(() => {});
+      }
     };
   }, [driverId, setContextCrewId, setForm]);
 

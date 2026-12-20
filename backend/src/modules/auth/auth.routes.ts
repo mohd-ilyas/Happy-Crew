@@ -7,6 +7,9 @@ import { supabaseAdmin } from '../../lib/supabase.js';
 import { validate } from '../../middleware/validate.js';
 import { parseDdMmYyyy } from '../drivers/driver.schema.js';
 import {
+  emailOtpResendSchema,
+  emailOtpSendSchema,
+  emailOtpVerifySchema,
   otpResendSchema,
   otpSendSchema,
   otpVerifySchema,
@@ -14,6 +17,7 @@ import {
   resolveUsernameSchema,
   usernameQuerySchema,
 } from './auth.schema.js';
+import { emailOtpService } from './emailOtp.service.js';
 import { otpService } from './otp.service.js';
 import { loginOtpService } from './loginOtp.service.js';
 
@@ -112,6 +116,48 @@ authRouter.post(
   async (req, res, next) => {
     try {
       const result = await loginOtpService.verifyLoginOtp(req.body.mobile, req.body.otp);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/email-otp/send',
+  otpRateLimit,
+  validate({ body: emailOtpSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await emailOtpService.sendSignupEmailOtp(req.body.email, req.body.name);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/email-otp/verify',
+  otpRateLimit,
+  validate({ body: emailOtpVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const result = await emailOtpService.verifySignupEmailOtp(req.body.email, req.body.otp);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/email-otp/resend',
+  otpRateLimit,
+  validate({ body: emailOtpResendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await emailOtpService.resendSignupEmailOtp(req.body.email, req.body.name);
       res.json(result);
     } catch (err) {
       next(err);
@@ -220,6 +266,21 @@ authRouter.post(
         body.mobileVerificationToken,
       );
 
+      let emailProof: { challengeId: string; email: string; proofHash: string } | null = null;
+      if (contactEmail !== null) {
+        if (!body.emailVerificationToken) {
+          throw new AppError(
+            400,
+            'Email verification is required when an email address is provided',
+            'EMAIL_VERIFICATION_REQUIRED',
+          );
+        }
+        emailProof = await emailOtpService.validateEmailRegistrationProof(
+          contactEmail,
+          body.emailVerificationToken,
+        );
+      }
+
       let { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
         email: authEmail,
         password: body.password,
@@ -266,6 +327,15 @@ authRouter.post(
           proof.proofHash,
         );
 
+        const emailVerifiedAt = emailProof
+          ? await emailOtpService.consumeEmailRegistrationProof(
+              tx,
+              emailProof.challengeId,
+              emailProof.email,
+              emailProof.proofHash,
+            )
+          : null;
+
         return tx.driverProfile.create({
           data: {
             id: authData.user.id,
@@ -281,6 +351,8 @@ authRouter.post(
             onboardingStatus: 'draft',
             mobileVerified: true,
             mobileVerifiedAt: verifiedAt,
+            emailVerified: Boolean(emailVerifiedAt),
+            emailVerifiedAt,
             onboardingProgress: {
               create: {
                 currentStep: 2,

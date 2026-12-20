@@ -82,9 +82,11 @@ model DriverProfile {
   serviceTier      ServiceTier?     @map("service_tier")
   onboardingStatus OnboardingStatus @default(draft) @map("onboarding_status")
   isOnline         Boolean          @default(false) @map("is_online")
-  mobileVerified   Boolean          @default(false) @map("mobile_verified")
-  mobileVerifiedAt DateTime?        @map("mobile_verified_at")
-  createdAt        DateTime         @default(now()) @map("created_at")
+  mobileVerified     Boolean                   @default(false) @map("mobile_verified")
+  mobileVerifiedAt   DateTime?                 @map("mobile_verified_at")
+  emailVerified      Boolean                   @default(false) @map("email_verified")
+  emailVerifiedAt    DateTime?                 @map("email_verified_at")
+  createdAt          DateTime                  @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
   kyc                DriverKyc?
@@ -253,4 +255,28 @@ model PhoneOtpChallenge {
   @@index([verificationProofHash])
   @@index([expiresAt])
   @@map("phone_otp_challenges")
+}
+
+model EmailOtpChallenge {
+  id                         String             @id @default(uuid()) @db.Uuid
+  email                      String
+  purpose                    OtpPurpose         @default(signup)
+  otpHash                    String             @map("otp_hash")
+  expiresAt                  DateTime           @map("expires_at")
+  lastSentAt                 DateTime           @map("last_sent_at")
+  sendCount                  Int                @default(1) @map("send_count")
+  sendWindowStart            DateTime           @map("send_window_start")
+  attemptCount               Int                @default(0) @map("attempt_count")
+  status                     OtpChallengeStatus @default(pending)
+  msg91RequestId             String?            @map("msg91_request_id")
+  verificationProofHash      String?            @map("verification_proof_hash")
+  verificationProofExpiresAt DateTime?          @map("verification_proof_expires_at")
+  consumedAt                 DateTime?          @map("consumed_at")
+  createdAt                  DateTime           @default(now()) @map("created_at")
+  updatedAt                  DateTime           @updatedAt @map("updated_at")
+
+  @@unique([email, purpose])
+  @@index([verificationProofHash])
+  @@index([expiresAt])
+  @@map("email_otp_challenges")
 }

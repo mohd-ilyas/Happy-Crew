@@ -36,6 +36,8 @@ const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
   </Svg>
 );
 
+let personalKycChannelSeq = 0;
+
 const PersonalKycViewScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
@@ -64,30 +66,48 @@ const PersonalKycViewScreen: React.FC = () => {
 
   useEffect(() => {
     if (!driverId) return;
-    const channel = supabase
-      .channel(`personal-kyc-status-${driverId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'driver_profiles',
-          filter: `id=eq.${driverId}`,
-        },
-        (payload) => {
-          const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
-          if (nextStatus) {
-            setOnboardingStatus(nextStatus);
-            if (nextStatus === 'approved') {
-              setIsResubmitting(false);
+    let active = true;
+    const channelName = `personal-kyc-status-${driverId}-${++personalKycChannelSeq}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    try {
+      channel = supabase.channel(channelName);
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'driver_profiles',
+            filter: `id=eq.${driverId}`,
+          },
+          (payload) => {
+            if (!active) return;
+            const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
+            if (nextStatus) {
+              setOnboardingStatus(nextStatus);
+              if (nextStatus === 'approved') {
+                setIsResubmitting(false);
+              }
             }
+          },
+        )
+        .subscribe((status, err) => {
+          if (!active) return;
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('[Realtime] Personal KYC subscription issue:', status, err?.message ?? '');
           }
-        },
-      )
-      .subscribe();
+        });
+    } catch (err) {
+      console.warn('[Realtime] Failed to subscribe to Personal KYC updates:', err);
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      active = false;
+      if (channel) {
+        const channelToRemove = channel;
+        void supabase.removeChannel(channelToRemove).catch(() => {});
+      }
     };
   }, [driverId]);
 

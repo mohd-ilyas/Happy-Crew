@@ -61,6 +61,16 @@ const SignUpScreen: React.FC = () => {
   const [otpCountdown, setOtpCountdown] = useState(0);
   const [mobileVerified, setMobileVerified] = useState(false);
   const [mobileVerificationToken, setMobileVerificationToken] = useState<string | null>(null);
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState('');
+  const [emailOtpError, setEmailOtpError] = useState<TranslationKey | ''>('');
+  const [emailOtpErrorText, setEmailOtpErrorText] = useState('');
+  const [emailOtpStatusText, setEmailOtpStatusText] = useState('');
+  const [emailOtpSending, setEmailOtpSending] = useState(false);
+  const [emailOtpVerifying, setEmailOtpVerifying] = useState(false);
+  const [emailOtpCountdown, setEmailOtpCountdown] = useState(0);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null);
 
   const age = calculateAge(form.dob);
   const passwordStrength = calculatePasswordStrength(form.password);
@@ -71,7 +81,8 @@ const SignUpScreen: React.FC = () => {
     language.toLowerCase().includes(knownLanguageSearch.trim().toLowerCase()),
   );
   const mobileHasTenDigits = /^\d{10}$/.test(form.mobile);
-  const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.gmail);
+  const hasEmailInput = Boolean(form.gmail.trim());
+  const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.gmail.trim());
   const canContinueFromPersonalDetails =
     signUpSchema.safeParse({
       fullName: form.fullName,
@@ -83,8 +94,11 @@ const SignUpScreen: React.FC = () => {
     Boolean(age) &&
     Boolean(gender) &&
     selectedKnownLanguages.length > 0 &&
-    (!form.gmail.trim() || emailIsValid) &&
-    (registeredInThisFlow || (mobileVerified && Boolean(mobileVerificationToken)));
+    (!hasEmailInput || emailIsValid) &&
+    (registeredInThisFlow ||
+      (mobileVerified &&
+        Boolean(mobileVerificationToken) &&
+        (!hasEmailInput || (emailVerified && Boolean(emailVerificationToken)))));
 
   const strengthTranslationKey: TranslationKey = (
     [
@@ -116,6 +130,14 @@ const SignUpScreen: React.FC = () => {
     }, 1000);
     return () => clearTimeout(timer);
   }, [otpTarget, otpCountdown]);
+
+  useEffect(() => {
+    if (!emailOtpSent || emailOtpCountdown <= 0) return;
+    const timer = setTimeout(() => {
+      setEmailOtpCountdown((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [emailOtpSent, emailOtpCountdown]);
 
   useEffect(() => {
     const trimmed = form.username.trim();
@@ -166,14 +188,14 @@ const SignUpScreen: React.FC = () => {
 
   const handleEmailChange = (value: string) => {
     updateField('gmail', value);
-    if (otpTarget === 'email') {
-      setOtpTarget(null);
-      setOtpCode('');
-      setOtpError('');
-      setOtpErrorText('');
-      setOtpStatusText('');
-      setOtpCountdown(0);
-    }
+    setEmailOtpSent(false);
+    setEmailOtpCode('');
+    setEmailOtpError('');
+    setEmailOtpErrorText('');
+    setEmailOtpStatusText('');
+    setEmailOtpCountdown(0);
+    setEmailVerified(false);
+    setEmailVerificationToken(null);
   };
 
   const handleGetOtp = async () => {
@@ -213,17 +235,117 @@ const SignUpScreen: React.FC = () => {
     }
   };
 
-  const handleGetEmailOtp = () => {
-    if (!emailIsValid) {
+  const handleGetEmailOtp = async () => {
+    if (emailOtpSending || emailVerified) return;
+    const trimmedEmail = form.gmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setErrors((currentErrors) => ({ ...currentErrors, gmail: 'validationEmail' }));
       return;
     }
-    setOtpTarget('email');
-    setOtpCode('');
-    setOtpError('');
-    setOtpErrorText('');
-    setOtpStatusText('');
-    setOtpCountdown(50);
+
+    setEmailOtpSending(true);
+    setEmailOtpError('');
+    setEmailOtpErrorText('');
+    setEmailOtpStatusText('');
+    try {
+      const res = await apiRequest<{
+        sent: boolean;
+        providerAccepted: boolean;
+        resendAfterSeconds?: number;
+      }>('/api/auth/email-otp/send', {
+        method: 'POST',
+        body: {
+          email: trimmedEmail,
+          name: form.fullName.trim() || 'Driver',
+        },
+      });
+
+      if (!res.sent || !res.providerAccepted) {
+        throw new Error('Email provider did not accept the OTP request.');
+      }
+
+      setEmailOtpSent(true);
+      setEmailOtpCode('');
+      setEmailOtpStatusText(t('emailOtpSentNotice'));
+      setEmailOtpCountdown(res.resendAfterSeconds ?? 60);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to send email OTP. Please try again.';
+      setEmailOtpErrorText(msg);
+    } finally {
+      setEmailOtpSending(false);
+    }
+  };
+
+  const handleResendEmailOtp = async () => {
+    if (!emailOtpSent || emailOtpCountdown > 0 || emailOtpSending || emailVerified) return;
+    const trimmedEmail = form.gmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) return;
+
+    setEmailOtpSending(true);
+    setEmailOtpError('');
+    setEmailOtpErrorText('');
+    try {
+      const res = await apiRequest<{
+        sent: boolean;
+        providerAccepted: boolean;
+        resendAfterSeconds?: number;
+      }>('/api/auth/email-otp/resend', {
+        method: 'POST',
+        body: {
+          email: trimmedEmail,
+          name: form.fullName.trim() || 'Driver',
+        },
+      });
+
+      if (!res.sent || !res.providerAccepted) {
+        throw new Error('Email provider did not accept the OTP resend request.');
+      }
+
+      setEmailOtpCode('');
+      setEmailOtpStatusText(t('emailOtpSentNotice'));
+      setEmailOtpCountdown(res.resendAfterSeconds ?? 60);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to resend email OTP. Please try again.';
+      setEmailOtpErrorText(msg);
+    } finally {
+      setEmailOtpSending(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async () => {
+    if (!/^\d{6}$/.test(emailOtpCode)) {
+      setEmailOtpError('validationOtpLength');
+      return;
+    }
+    if (emailOtpVerifying || emailVerified) return;
+
+    setEmailOtpVerifying(true);
+    setEmailOtpError('');
+    setEmailOtpErrorText('');
+    try {
+      const res = await apiRequest<{ verified: boolean; verificationToken: string }>(
+        '/api/auth/email-otp/verify',
+        {
+          method: 'POST',
+          body: { email: form.gmail.trim(), otp: emailOtpCode },
+        },
+      );
+
+      if (!res.verified || !res.verificationToken) {
+        throw new Error('Email OTP verification failed. Please try again.');
+      }
+
+      setEmailVerificationToken(res.verificationToken);
+      setEmailVerified(true);
+      setEmailOtpStatusText(t('emailVerified'));
+      setEmailOtpCountdown(0);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invalid or expired email OTP.';
+      setEmailOtpErrorText(msg);
+    } finally {
+      setEmailOtpVerifying(false);
+    }
   };
 
   const handleResendOtp = async () => {
@@ -321,24 +443,31 @@ const SignUpScreen: React.FC = () => {
     updateField('languages', nextSelection.join(', '));
   };
 
-  const renderOtpCodeInput = (accessibilityLabel: string) => (
+  const renderOtpCodeInput = (
+    accessibilityLabel: string,
+    code: string = otpCode,
+    onChangeCode: (value: string) => void = (value) => {
+      setOtpCode(value);
+      setOtpError('');
+      setOtpErrorText('');
+    },
+    disabled: boolean = otpTarget === 'mobile' && mobileVerified,
+  ) => (
     <View style={styles.otpInputContainer}>
       <View style={styles.otpSlots} pointerEvents="none">
         {Array.from({ length: 6 }, (_, index) => (
           <View key={index} style={styles.otpSlot}>
-            <Text style={styles.otpSlotText}>{otpCode[index] || '-'}</Text>
+            <Text style={styles.otpSlotText}>{code[index] || '-'}</Text>
           </View>
         ))}
       </View>
       <TextInput
         style={styles.otpHiddenInput}
-        value={otpCode}
+        value={code}
         onChangeText={(value) => {
-          setOtpCode(value.replace(/\D/g, '').slice(0, 6));
-          setOtpError('');
-          setOtpErrorText('');
+          onChangeCode(value.replace(/\D/g, '').slice(0, 6));
         }}
-        editable={!(otpTarget === 'mobile' && mobileVerified)}
+        editable={!disabled}
         keyboardType="number-pad"
         maxLength={6}
         textContentType="oneTimeCode"
@@ -430,6 +559,11 @@ const SignUpScreen: React.FC = () => {
       return;
     }
 
+    if (!registeredInThisFlow && hasEmailInput && (!emailVerified || !emailVerificationToken)) {
+      showAlert('Email Verification Required', t('emailVerificationRequired'));
+      return;
+    }
+
     setSaving(true);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -463,6 +597,7 @@ const SignUpScreen: React.FC = () => {
               mobile: form.mobile,
               mobileVerificationToken,
               email: form.gmail.trim() || undefined,
+              emailVerificationToken: form.gmail.trim() ? emailVerificationToken ?? undefined : undefined,
               username: form.username,
               password: form.password,
               dob: form.dob,
@@ -607,31 +742,84 @@ const SignUpScreen: React.FC = () => {
           error={errors.gmail ? t(errors.gmail) : undefined}
           action={
             <Pressable
-              style={[styles.emailOtpButton, !emailIsValid && styles.otpButtonDisabled]}
-              onPress={handleGetEmailOtp}
-              disabled={!emailIsValid}
+              style={[
+                styles.emailOtpButton,
+                (!emailIsValid || emailOtpSending || emailVerified) && styles.otpButtonDisabled,
+              ]}
+              onPress={() => void handleGetEmailOtp()}
+              disabled={!emailIsValid || emailOtpSending || emailVerified}
               accessibilityRole="button"
               accessibilityLabel={t('emailOtpAccessibility')}
-              accessibilityState={{ disabled: !emailIsValid }}
+              accessibilityState={{ disabled: !emailIsValid || emailOtpSending || emailVerified }}
             >
-              <Text style={styles.otpButtonText}>{t('getOtp').toUpperCase()}</Text>
+              {emailOtpSending ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.otpButtonText}>
+                  {emailVerified ? t('emailVerified').toUpperCase() : t('getOtp').toUpperCase()}
+                </Text>
+              )}
             </Pressable>
           }
         />
 
-        {otpTarget === 'email' ? (
+        {emailVerified ? <Text style={styles.successText}>{`✓ ${t('emailVerified')}`}</Text> : null}
+        {!emailOtpSent && emailOtpErrorText ? (
+          <Text style={styles.errorText}>{emailOtpErrorText}</Text>
+        ) : null}
+
+        {emailOtpSent ? (
           <View style={styles.otpPanel}>
             <Text style={styles.otpPanelTitle}>{t('enterEmailOtp')}</Text>
-            {renderOtpCodeInput(t('enterEmailOtp'))}
-            <Text style={styles.otpNotice}>{t('otpUnavailable')}</Text>
-            {renderOtpResend()}
-            {otpError ? <Text style={styles.errorText}>{t(otpError)}</Text> : null}
+            {renderOtpCodeInput(
+              t('enterEmailOtp'),
+              emailOtpCode,
+              (value) => {
+                setEmailOtpCode(value);
+                setEmailOtpError('');
+                setEmailOtpErrorText('');
+              },
+              emailVerified,
+            )}
+            {emailOtpStatusText && !emailVerified ? (
+              <Text style={styles.otpNotice}>{emailOtpStatusText}</Text>
+            ) : null}
+            {!emailVerified ? (
+              <View style={styles.otpTimerRow}>
+                {emailOtpCountdown > 0 ? (
+                  <Text style={styles.otpTimerText}>
+                    {t('resendOtpCountdown').replace('{seconds}', String(emailOtpCountdown))}
+                  </Text>
+                ) : (
+                  <Pressable
+                    onPress={() => void handleResendEmailOtp()}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('resendOtp')}
+                  >
+                    <Text style={styles.otpResendText}>{t('resendOtp')}</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : null}
+            {emailOtpError ? <Text style={styles.errorText}>{t(emailOtpError)}</Text> : null}
+            {emailOtpErrorText ? <Text style={styles.errorText}>{emailOtpErrorText}</Text> : null}
             <Pressable
-              style={styles.otpVerifyButton}
-              onPress={handleVerifyOtp}
+              style={[
+                styles.otpVerifyButton,
+                (emailOtpVerifying || emailVerified) && styles.otpButtonDisabled,
+              ]}
+              onPress={() => void handleVerifyEmailOtp()}
+              disabled={emailOtpVerifying || emailVerified}
               accessibilityRole="button"
+              accessibilityState={{ disabled: emailOtpVerifying || emailVerified }}
             >
-              <Text style={styles.otpVerifyText}>{t('verifyOtp').toUpperCase()}</Text>
+              {emailOtpVerifying ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.otpVerifyText}>
+                  {emailVerified ? t('emailVerified').toUpperCase() : t('verifyOtp').toUpperCase()}
+                </Text>
+              )}
             </Pressable>
           </View>
         ) : null}
