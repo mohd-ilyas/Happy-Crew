@@ -12,7 +12,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Svg, { Path } from 'react-native-svg';
 
 import LanguageAudioHeader from '../../../components/common/LanguageAudioHeader';
 import { useAudioScreen } from '../../../context/AudioContext';
@@ -29,24 +28,6 @@ type Route = RouteProp<AuthStackParamList, 'OtpVerify'>;
 
 const BLACK = '#111111';
 const OTP_LENGTH = 6;
-
-const ShieldCheckIcon: React.FC<{ color: string }> = ({ color }) => (
-  <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 2.5L4.5 5.8v5.7c0 4.6 3.2 8.9 7.5 10 4.3-1.1 7.5-5.4 7.5-10V5.8L12 2.5Z"
-      stroke={color}
-      strokeWidth={1.8}
-      strokeLinejoin="round"
-    />
-    <Path
-      d="M8.8 12.2l2.1 2.1 4.4-4.6"
-      stroke={color}
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
 
 const OtpVerifyScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
@@ -180,8 +161,11 @@ const OtpVerifyScreen: React.FC = () => {
   const canVerify = /^\d{6}$/.test(otp) && !verifying;
 
   return (
-    <SafeAreaView style={s.safe}>
-      <LanguageAudioHeader />
+    <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
+      <View style={s.headerWrapper}>
+        <LanguageAudioHeader />
+      </View>
+
       <ScrollView
         style={s.scrollView}
         contentContainerStyle={s.container}
@@ -191,14 +175,6 @@ const OtpVerifyScreen: React.FC = () => {
         <View style={s.topContent}>
           <Text style={s.title}>{t('verifyOtp')}</Text>
           <Text style={s.subtitle}>{`Enter the 6-digit code sent to +91 ${mobile}`}</Text>
-
-          {/* Security Badge */}
-          <View style={s.badgeWrapper}>
-            <View style={s.shieldCircle}>
-              <ShieldCheckIcon color={BLACK} />
-            </View>
-            <Text style={s.badgeText}>BANK-GRADE OTP ENCRYPTION</Text>
-          </View>
 
           {/* 6-Digit OTP Boxes */}
           <Pressable
@@ -246,16 +222,8 @@ const OtpVerifyScreen: React.FC = () => {
           {statusMessage ? <Text style={s.status}>{statusMessage}</Text> : null}
           {error ? <Text style={s.error}>{error}</Text> : null}
 
-          {/* Change Mobile & Resend Row */}
-          <View style={s.actionsRow}>
-            <Pressable
-              onPress={() => navigation.goBack()}
-              accessibilityRole="button"
-              accessibilityLabel="Change mobile number"
-            >
-              <Text style={s.changeNumberText}>Change mobile number</Text>
-            </Pressable>
-
+          {/* Resend OTP */}
+          <View style={s.resendRow}>
             {countdown > 0 ? (
               <Text style={s.countdownText}>
                 {t('resendOtpCountdown').replace('{seconds}', String(countdown))}
@@ -293,7 +261,6 @@ const OtpVerifyScreen: React.FC = () => {
           </Pressable>
 
           <View style={s.footer}>
-            <Text style={s.footerText}>Made in Vijayawada</Text>
             <Text style={s.footerText}>All Rights Reserved with EvoRES Technology</Text>
           </View>
         </View>
@@ -307,6 +274,11 @@ const baseStyles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F2F2F2',
   },
+  headerWrapper: {
+    width: '100%',
+    zIndex: 10,
+    backgroundColor: '#F2F2F2',
+  },
   scrollView: {
     flex: 1,
   },
@@ -314,7 +286,7 @@ const baseStyles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'space-between',
     paddingHorizontal: 22,
-    paddingTop: 24,
+    paddingTop: 28,
     paddingBottom: 20,
   },
   topContent: {
@@ -329,28 +301,7 @@ const baseStyles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: '#666666',
-    marginBottom: 34,
-  },
-  badgeWrapper: {
-    alignItems: 'center',
-    marginBottom: 34,
-  },
-  shieldCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#CCCCCC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#555555',
-    letterSpacing: 0.8,
+    marginBottom: 32,
   },
   otpBoxesRow: {
     flexDirection: 'row',
@@ -399,17 +350,9 @@ const baseStyles = StyleSheet.create({
     marginBottom: 10,
     textAlign: 'center',
   },
-  actionsRow: {
-    flexDirection: 'row',
+  resendRow: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 6,
-  },
-  changeNumberText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: BLACK,
-    textDecorationLine: 'underline',
+    marginTop: 8,
   },
   countdownText: {
     fontSize: 13,
@@ -443,8 +386,7 @@ const baseStyles = StyleSheet.create({
   },
   footer: {
     alignItems: 'center',
-    marginTop: 22,
-    gap: 2,
+    marginTop: 18,
   },
   footerText: {
     fontSize: 12,
