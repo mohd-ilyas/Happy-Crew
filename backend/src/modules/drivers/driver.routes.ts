@@ -137,6 +137,19 @@ driverRouter.get('/me', async (req, res, next) => {
 driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, res, next) => {
   try {
     const { fullName, email, dob, gender, languages, isOnline } = req.body;
+    if (fullName !== undefined || dob !== undefined) {
+      const current = await prisma.driverProfile.findUnique({
+        where: { id: req.user!.id },
+        select: { onboardingStatus: true },
+      });
+      if (current && current.onboardingStatus !== 'rejected' && current.onboardingStatus !== 'draft') {
+        throw new AppError(
+          403,
+          'Full name and date of birth can only be edited when KYC is rejected.',
+          'PROFILE_LOCKED',
+        );
+      }
+    }
     const parsedDob = dob ? parseDdMmYyyy(dob) : undefined;
     if (dob && !parsedDob) {
       throw new AppError(400, 'Invalid date of birth', 'INVALID_DOB');

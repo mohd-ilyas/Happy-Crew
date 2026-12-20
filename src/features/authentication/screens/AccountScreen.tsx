@@ -223,9 +223,37 @@ const AccountScreen: React.FC = () => {
   });
   const [crewId, setCrewId] = useState(contextCrewId);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
+  const [driverId, setDriverId] = useState<string | null>(null);
+  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isEditing, setIsEditing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveNoticeText, setSaveNoticeText] = useState('');
+
+  useEffect(() => {
+    if (!driverId) return;
+    const channel = supabase
+      .channel(`account-profile-status-${driverId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'driver_profiles',
+          filter: `id=eq.${driverId}`,
+        },
+        (payload) => {
+          const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
+          if (nextStatus) {
+            setOnboardingStatus(nextStatus);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [driverId]);
 
   useEffect(() => {
     let active = true;
@@ -233,6 +261,8 @@ const AccountScreen: React.FC = () => {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         const token = sessionData.session?.access_token;
+        const userId = sessionData.session?.user?.id ?? null;
+        if (userId && active) setDriverId(userId);
         if (!token) return;
 
         const { driver } = await apiRequest<{
@@ -246,11 +276,15 @@ const AccountScreen: React.FC = () => {
             dob: string | null;
             languages: string[];
             referralCode: string | null;
+            onboardingStatus?: string;
             documents?: { field: string }[];
           };
         }>('/api/drivers/me', { token });
 
         if (!active) return;
+        if (driver.onboardingStatus) {
+          setOnboardingStatus(driver.onboardingStatus);
+        }
         const nextCrewId = driver.crewId ?? '';
         setCrewId(nextCrewId);
         if (nextCrewId) setContextCrewId(nextCrewId);
@@ -300,9 +334,23 @@ const AccountScreen: React.FC = () => {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
+  const canEditIdentityFields = onboardingStatus === 'rejected';
+
   const handleEditSavePress = async () => {
     if (savingProfile) return;
     if (isEditing) {
+      if (canEditIdentityFields) {
+        if (profile.fullName.trim().length < 3) {
+          setSaveNoticeText('Full name must be at least 3 characters.');
+          setShowSaveNotice(true);
+          return;
+        }
+        if (profile.dateOfBirth && !/^\d{2}\/\d{2}\/\d{4}$/.test(profile.dateOfBirth.trim())) {
+          setSaveNoticeText('Date of birth must be in DD/MM/YYYY format.');
+          setShowSaveNotice(true);
+          return;
+        }
+      }
       setSavingProfile(true);
       try {
         const { data: sessionData } = await supabase.auth.getSession();
@@ -316,12 +364,24 @@ const AccountScreen: React.FC = () => {
             method: 'PATCH',
             token,
             body: {
+              ...(canEditIdentityFields
+                ? {
+                    fullName: profile.fullName.trim(),
+                    dob: profile.dateOfBirth.trim() || undefined,
+                  }
+                : {}),
               email: profile.email.trim() || undefined,
               languages: languages.length > 0 ? languages : undefined,
             },
           });
           setForm((prev) => ({
             ...prev,
+            ...(canEditIdentityFields
+              ? {
+                  fullName: profile.fullName.trim(),
+                  dob: profile.dateOfBirth.trim(),
+                }
+              : {}),
             gmail: profile.email.trim(),
             languages: profile.languagesKnown,
           }));
@@ -449,7 +509,7 @@ const AccountScreen: React.FC = () => {
         <AccountField
           label="Full name as per Aadhaar"
           value={profile.fullName}
-          editable={false}
+          editable={isEditing && canEditIdentityFields}
           placeholder="Enter full name"
           onChangeText={(value) => updateProfile('fullName', value)}
         />
@@ -496,7 +556,7 @@ const AccountScreen: React.FC = () => {
           <AccountDateField
             label="DOB"
             value={profile.dateOfBirth}
-            editable={false}
+            editable={isEditing && canEditIdentityFields}
             onChangeText={(value) => updateProfile('dateOfBirth', value)}
           />
           <View style={styles.fieldSmall}>
