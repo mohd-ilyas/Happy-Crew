@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Svg, { Path } from 'react-native-svg';
 
 import LanguageAudioHeader from '../../../components/common/LanguageAudioHeader';
 import { useAudioScreen } from '../../../context/AudioContext';
@@ -26,6 +27,25 @@ type Nav = NativeStackNavigationProp<AuthStackParamList, 'OtpVerify'>;
 type Route = RouteProp<AuthStackParamList, 'OtpVerify'>;
 
 const BLACK = '#111111';
+const OTP_LENGTH = 6;
+
+const ShieldCheckIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 2.5L4.5 5.8v5.7c0 4.6 3.2 8.9 7.5 10 4.3-1.1 7.5-5.4 7.5-10V5.8L12 2.5Z"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M8.8 12.2l2.1 2.1 4.4-4.6"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
 
 const OtpVerifyScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
@@ -48,6 +68,7 @@ const OtpVerifyScreen: React.FC = () => {
 
   const { mobile, resendAfterSeconds = 60 } = route.params;
 
+  const inputRef = useRef<TextInput>(null);
   const [otp, setOtp] = useState('');
   const [countdown, setCountdown] = useState(resendAfterSeconds);
   const [verifying, setVerifying] = useState(false);
@@ -164,66 +185,116 @@ const OtpVerifyScreen: React.FC = () => {
         style={s.scrollView}
         contentContainerStyle={s.container}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Pressable style={s.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button">
-          <Text style={s.backText}>← {t('back')}</Text>
-        </Pressable>
+        <View style={s.topContent}>
+          <Text style={s.title}>{t('verifyOtp')}</Text>
+          <Text style={s.subtitle}>{`Enter the 6-digit code sent to +91 ${mobile}`}</Text>
 
-        <Text style={s.title}>{t('verifyOtp')}</Text>
-        <Text style={s.subtitle}>{`Enter the 6-digit OTP sent to +91 ${mobile}`}</Text>
+          {/* Security Badge */}
+          <View style={s.badgeWrapper}>
+            <View style={s.shieldCircle}>
+              <ShieldCheckIcon color={BLACK} />
+            </View>
+            <Text style={s.badgeText}>BANK-GRADE OTP ENCRYPTION</Text>
+          </View>
 
-        <Text style={s.label}>{t('enterOtpPlaceholder').toUpperCase()}</Text>
-        <TextInput
-          style={s.input}
-          value={otp}
-          onChangeText={(value) => {
-            setOtp(value.replace(/\D/g, '').slice(0, 6));
-            setError('');
-          }}
-          placeholder="••••••"
-          placeholderTextColor="#999999"
-          keyboardType="number-pad"
-          maxLength={6}
-          textContentType="oneTimeCode"
-          autoFocus
-          accessibilityLabel={t('enterOtpPlaceholder')}
-        />
+          {/* 6-Digit OTP Boxes */}
+          <Pressable
+            style={s.otpBoxesRow}
+            onPress={() => inputRef.current?.focus()}
+            accessibilityRole="button"
+            accessibilityLabel={t('enterOtpPlaceholder')}
+          >
+            {Array.from({ length: OTP_LENGTH }).map((_, index) => {
+              const digit = otp[index] ?? '';
+              const isActive = otp.length === index;
+              return (
+                <View
+                  key={index}
+                  style={[
+                    s.otpBox,
+                    (Boolean(digit) || isActive) && s.otpBoxActive,
+                  ]}
+                >
+                  <Text style={digit ? s.otpDigit : s.otpPlaceholder}>
+                    {digit || '-'}
+                  </Text>
+                </View>
+              );
+            })}
+          </Pressable>
 
-        {statusMessage ? <Text style={s.status}>{statusMessage}</Text> : null}
-        {error ? <Text style={s.error}>{error}</Text> : null}
+          {/* Hidden Input for Typing, Paste & Autofill */}
+          <TextInput
+            ref={inputRef}
+            style={s.hiddenInput}
+            value={otp}
+            onChangeText={(value) => {
+              setOtp(value.replace(/\D/g, '').slice(0, OTP_LENGTH));
+              setError('');
+            }}
+            keyboardType="number-pad"
+            maxLength={OTP_LENGTH}
+            textContentType="oneTimeCode"
+            autoComplete="sms-otp"
+            autoFocus
+            caretHidden
+          />
 
-        <Pressable
-          style={[s.verifyBtn, !canVerify && s.verifyBtnDisabled]}
-          onPress={() => void handleVerify()}
-          disabled={!canVerify}
-          accessibilityRole="button"
-          accessibilityLabel={t('verifyOtp')}
-          accessibilityState={{ disabled: !canVerify }}
-        >
-          {verifying ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={s.verifyBtnText}>{t('verifyOtp').toUpperCase()}</Text>
-          )}
-        </Pressable>
+          {statusMessage ? <Text style={s.status}>{statusMessage}</Text> : null}
+          {error ? <Text style={s.error}>{error}</Text> : null}
 
-        <View style={s.hint}>
-          {countdown > 0 ? (
-            <Text style={s.hintText}>
-              {t('resendOtpCountdown').replace('{seconds}', String(countdown))}
-            </Text>
-          ) : (
+          {/* Change Mobile & Resend Row */}
+          <View style={s.actionsRow}>
             <Pressable
-              onPress={() => void handleResend()}
-              disabled={resending}
+              onPress={() => navigation.goBack()}
               accessibilityRole="button"
-              accessibilityLabel={t('resendOtp')}
+              accessibilityLabel="Change mobile number"
             >
-              <Text style={s.resend}>
-                {resending ? 'Sending...' : t('resendOtp')}
-              </Text>
+              <Text style={s.changeNumberText}>Change mobile number</Text>
             </Pressable>
-          )}
+
+            {countdown > 0 ? (
+              <Text style={s.countdownText}>
+                {t('resendOtpCountdown').replace('{seconds}', String(countdown))}
+              </Text>
+            ) : (
+              <Pressable
+                onPress={() => void handleResend()}
+                disabled={resending}
+                accessibilityRole="button"
+                accessibilityLabel={t('resendOtp')}
+              >
+                <Text style={s.resendText}>
+                  {resending ? 'Sending...' : t('resendOtp')}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+
+        {/* Bottom Button & Footer */}
+        <View style={s.bottomSection}>
+          <Pressable
+            style={[s.verifyBtn, !canVerify && s.verifyBtnDisabled]}
+            onPress={() => void handleVerify()}
+            disabled={!canVerify}
+            accessibilityRole="button"
+            accessibilityLabel={t('verifyOtp')}
+            accessibilityState={{ disabled: !canVerify }}
+          >
+            {verifying ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={s.verifyBtnText}>Continue  →</Text>
+            )}
+          </Pressable>
+
+          <View style={s.footer}>
+            <Text style={s.footerText}>Made in Vijayawada</Text>
+            <Text style={s.footerText}>All Rights Reserved with EvoRES Technology</Text>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -231,43 +302,153 @@ const OtpVerifyScreen: React.FC = () => {
 };
 
 const baseStyles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F2F2F2' },
-  scrollView: { flex: 1 },
-  container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 32 },
-  backBtn: { marginBottom: 28 },
-  backText: { fontSize: 13, color: BLACK, fontWeight: '600' },
-  title: { fontSize: 24, fontWeight: '800', color: BLACK, marginBottom: 6 },
-  subtitle: { fontSize: 12, color: '#777777', marginBottom: 32 },
-  label: { fontSize: 11, fontWeight: '600', color: BLACK, marginBottom: 6, letterSpacing: 0.3 },
-  input: {
-    width: '100%',
-    height: 52,
-    borderWidth: 1.5,
-    borderColor: BLACK,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    fontSize: 22,
-    letterSpacing: 10,
+  safe: {
+    flex: 1,
+    backgroundColor: '#F2F2F2',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
+  },
+  topContent: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
     color: BLACK,
-    backgroundColor: '#FFFFFF',
     marginBottom: 8,
   },
-  status: { fontSize: 11, color: '#166534', marginBottom: 10 },
-  error: { fontSize: 11, color: '#DC2626', marginBottom: 10 },
-  verifyBtn: {
-    width: '100%',
-    height: 50,
-    backgroundColor: BLACK,
-    borderRadius: 8,
+  subtitle: {
+    fontSize: 14,
+    color: '#666666',
+    marginBottom: 34,
+  },
+  badgeWrapper: {
+    alignItems: 'center',
+    marginBottom: 34,
+  },
+  shieldCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#CCCCCC',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
+    marginBottom: 12,
   },
-  verifyBtnDisabled: { backgroundColor: '#CCCCCC' },
-  verifyBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
-  hint: { alignItems: 'center', marginTop: 20 },
-  hintText: { fontSize: 11, color: '#777777' },
-  resend: { fontSize: 12, color: BLACK, fontWeight: '700', textDecorationLine: 'underline' },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#555555',
+    letterSpacing: 0.8,
+  },
+  otpBoxesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 18,
+  },
+  otpBox: {
+    flex: 1,
+    height: 54,
+    borderWidth: 1.5,
+    borderColor: '#999999',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpBoxActive: {
+    borderColor: BLACK,
+  },
+  otpDigit: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: BLACK,
+  },
+  otpPlaceholder: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#999999',
+  },
+  hiddenInput: {
+    position: 'absolute',
+    opacity: 0,
+    width: 1,
+    height: 1,
+  },
+  status: {
+    fontSize: 12,
+    color: '#166534',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  error: {
+    fontSize: 12,
+    color: '#DC2626',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  changeNumberText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: BLACK,
+    textDecorationLine: 'underline',
+  },
+  countdownText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#777777',
+  },
+  resendText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: BLACK,
+    textDecorationLine: 'underline',
+  },
+  bottomSection: {
+    marginTop: 32,
+  },
+  verifyBtn: {
+    width: '100%',
+    height: 52,
+    backgroundColor: BLACK,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verifyBtnDisabled: {
+    backgroundColor: '#AAAAAA',
+  },
+  verifyBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  footer: {
+    alignItems: 'center',
+    marginTop: 22,
+    gap: 2,
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#666666',
+  },
 });
 
 export default OtpVerifyScreen;
