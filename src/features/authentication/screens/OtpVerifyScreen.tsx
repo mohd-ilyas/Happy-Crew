@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -68,7 +69,7 @@ const OtpVerifyScreen: React.FC = () => {
 
   const { mobile, resendAfterSeconds = 60 } = route.params;
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [otp, setOtp] = useState('');
   const [countdown, setCountdown] = useState(resendAfterSeconds);
   const [verifying, setVerifying] = useState(false);
