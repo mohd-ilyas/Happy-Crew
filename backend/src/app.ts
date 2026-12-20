@@ -16,23 +16,38 @@ app.disable('x-powered-by');
 app.use(helmet());
 const LOCAL_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin) {
-        return callback(null, true);
-      }
-      if (env.corsOrigins.length === 0 || env.corsOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      if (env.NODE_ENV !== 'production' && LOCAL_ORIGIN_REGEX.test(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${origin} not allowed by CORS`), false);
-    },
-    credentials: true,
-  }),
-);
+export function isOriginAllowed(origin: string | undefined): boolean {
+  if (!origin) {
+    return true;
+  }
+  const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+  if (env.corsOrigins.includes(normalizedOrigin)) {
+    return true;
+  }
+  if (
+    env.NODE_ENV !== 'production' &&
+    (env.corsOrigins.length === 0 || LOCAL_ORIGIN_REGEX.test(normalizedOrigin))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+const corsOptions: cors.CorsOptions = {
+  origin(origin, callback) {
+    if (isOriginAllowed(origin)) {
+      return callback(null, true);
+    }
+    console.warn('[CORS] Rejected origin:', origin);
+    return callback(null, false);
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-api-key'],
+  credentials: true,
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', async (_req, res, next) => {
