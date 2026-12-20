@@ -89,6 +89,7 @@ const HomeScreen: React.FC = () => {
   const [driverName, setDriverName] = useState(form.fullName || '');
   const [crewId, setCrewId] = useState(contextCrewId);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
+  const [allKycReady, setAllKycReady] = useState(false);
   const [isTogglingOnline, setIsTogglingOnline] = useState(false);
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
@@ -196,6 +197,10 @@ const HomeScreen: React.FC = () => {
               crewId: string | null;
               onboardingStatus: string;
               isOnline: boolean;
+              kyc?: { verified?: boolean } | null;
+              bank?: { id: string } | null;
+              vehicles?: { id: string }[];
+              vehicle?: { id: string } | null;
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
@@ -208,6 +213,11 @@ const HomeScreen: React.FC = () => {
             setContextCrewId(driver.crewId);
           }
           setOnboardingStatus(driver.onboardingStatus);
+          const hasKycVerified = Boolean(driver.kyc?.verified);
+          const hasBank = Boolean(driver.bank);
+          const hasVehicle =
+            (driver.vehicles && driver.vehicles.length > 0) || Boolean(driver.vehicle);
+          setAllKycReady(hasKycVerified && hasBank && hasVehicle);
           setIsOnline(driver.isOnline);
         } catch {
           // Keep context values if offline
@@ -335,14 +345,14 @@ const HomeScreen: React.FC = () => {
             ) : (
               <>
                 <Text style={[styles.verificationTitle, { color: palette.text }]}>
-                  {onboardingStatus === 'approved'
+                  {onboardingStatus === 'approved' && allKycReady
                     ? 'Your Profile is Verified'
                     : onboardingStatus === 'rejected'
                       ? 'Your Profile Needs Attention'
                       : 'Your Profile is under verification'}
                 </Text>
                 <Text style={[styles.verificationSubtext, { color: palette.text }]}>
-                  {onboardingStatus === 'approved'
+                  {onboardingStatus === 'approved' && allKycReady
                     ? 'You are ready to accept rides'
                     : onboardingStatus === 'rejected'
                       ? 'Please review your KYC and vehicle documents and resubmit'

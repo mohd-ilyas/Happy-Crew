@@ -213,16 +213,20 @@ adminRouter.patch(
       if (onboardingStatus === 'approved') {
         const current = await prisma.driverProfile.findUnique({
           where: { id },
-          select: { kyc: { select: { verified: true } } },
+          select: {
+            kyc: { select: { verified: true } },
+            bank: { select: { id: true } },
+            vehicles: { select: { id: true }, take: 1 },
+          },
         });
         if (!current) {
           throw new AppError(404, 'Driver not found', 'DRIVER_NOT_FOUND');
         }
-        if (!current.kyc?.verified) {
+        if (!current.kyc?.verified || !current.bank || current.vehicles.length === 0) {
           throw new AppError(
             400,
-            'Personal KYC must be verified before approving driver.',
-            'PERSONAL_KYC_NOT_VERIFIED',
+            'All KYC sections (Personal, Bank, and Vehicle) must be completed and verified before approving.',
+            'ALL_KYC_SECTIONS_REQUIRED',
           );
         }
       }
