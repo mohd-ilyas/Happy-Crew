@@ -14,9 +14,22 @@ export const app = express();
 
 app.disable('x-powered-by');
 app.use(helmet());
+const LOCAL_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 app.use(
   cors({
-    origin: env.corsOrigins.length > 0 ? env.corsOrigins : true,
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      if (env.corsOrigins.length === 0 || env.corsOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      if (env.NODE_ENV !== 'production' && LOCAL_ORIGIN_REGEX.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`), false);
+    },
     credentials: true,
   }),
 );
