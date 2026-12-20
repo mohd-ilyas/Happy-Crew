@@ -13,6 +13,9 @@ import {
   otpResendSchema,
   otpSendSchema,
   otpVerifySchema,
+  passwordResetCompleteSchema,
+  passwordResetSendSchema,
+  passwordResetVerifySchema,
   registerSchema,
   resolveUsernameSchema,
   usernameQuerySchema,
@@ -20,6 +23,7 @@ import {
 import { emailOtpService } from './emailOtp.service.js';
 import { otpService } from './otp.service.js';
 import { loginOtpService } from './loginOtp.service.js';
+import { passwordResetService } from './passwordReset.service.js';
 
 export const authRouter = Router();
 
@@ -158,6 +162,71 @@ authRouter.post(
   async (req, res, next) => {
     try {
       const result = await emailOtpService.resendSignupEmailOtp(req.body.email, req.body.name);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/password-reset/send',
+  otpRateLimit,
+  validate({ body: passwordResetSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await passwordResetService.sendResetOtp(req.body.channel, req.body.contact);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/password-reset/resend',
+  otpRateLimit,
+  validate({ body: passwordResetSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await passwordResetService.resendResetOtp(req.body.channel, req.body.contact);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/password-reset/verify',
+  otpRateLimit,
+  validate({ body: passwordResetVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const result = await passwordResetService.verifyResetOtp(
+        req.body.channel,
+        req.body.contact,
+        req.body.otp,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/password-reset/complete',
+  otpRateLimit,
+  validate({ body: passwordResetCompleteSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await passwordResetService.completePasswordReset(
+        req.body.channel,
+        req.body.contact,
+        req.body.resetToken,
+        req.body.newPassword,
+      );
       res.json(result);
     } catch (err) {
       next(err);

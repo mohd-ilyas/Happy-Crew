@@ -11,6 +11,12 @@ import {
   VEHICLE_CATEGORY_MAP,
   VehicleInput,
   bankSchema,
+  contactEmailConfirmSchema,
+  contactEmailSendSchema,
+  contactEmailVerifySchema,
+  contactMobileConfirmSchema,
+  contactMobileSendSchema,
+  contactMobileVerifySchema,
   kycSchema,
   onboardingDraftSchema,
   onboardingSchema,
@@ -19,6 +25,7 @@ import {
   updateProfileSchema,
   vehicleSchema,
 } from './driver.schema.js';
+import { contactChangeService } from './contactChange.service.js';
 import {
   buildOnboardingProgressSummary,
   onboardingProgressService,
@@ -136,7 +143,15 @@ driverRouter.get('/me', async (req, res, next) => {
 
 driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, res, next) => {
   try {
-    const { fullName, email, dob, gender, languages, isOnline } = req.body;
+    const { fullName, mobile, email, dob, gender, languages, isOnline } = req.body;
+    if (mobile !== undefined) {
+      throw new AppError(
+        400,
+        'Mobile number can only be changed via OTP verification',
+        'UNVERIFIED_CONTACT_CHANGE',
+      );
+    }
+
     if (fullName !== undefined || dob !== undefined) {
       const current = await prisma.driverProfile.findUnique({
         where: { id: req.user!.id },
@@ -155,14 +170,28 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
       throw new AppError(400, 'Invalid date of birth', 'INVALID_DOB');
     }
 
-    const normalizedEmail =
-      email === undefined ? undefined : email && email.trim() ? email.trim().toLowerCase() : null;
+    if (email !== undefined) {
+      const normalizedEmail = email && email.trim() ? email.trim().toLowerCase() : null;
+      const current = await prisma.driverProfile.findUnique({
+        where: { id: req.user!.id },
+        select: { email: true },
+      });
+      if (!current) {
+        throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
+      }
+      if ((current.email ?? null) !== normalizedEmail) {
+        throw new AppError(
+          400,
+          'Email address can only be changed via OTP verification',
+          'UNVERIFIED_CONTACT_CHANGE',
+        );
+      }
+    }
 
     const driver = await prisma.driverProfile.update({
       where: { id: req.user!.id },
       data: {
         ...(fullName !== undefined ? { fullName } : {}),
-        ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
         ...(parsedDob !== undefined ? { dob: parsedDob } : {}),
         ...(gender !== undefined ? { gender } : {}),
         ...(languages !== undefined ? { languages } : {}),
@@ -175,6 +204,129 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
     next(err);
   }
 });
+
+driverRouter.post(
+  '/contact/mobile/send',
+  validate({ body: contactMobileSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.sendMobileChangeOtp(req.user!.id, req.body.mobile);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/mobile/resend',
+  validate({ body: contactMobileSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.resendMobileChangeOtp(
+        req.user!.id,
+        req.body.mobile,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/mobile/verify',
+  validate({ body: contactMobileVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.verifyMobileChangeOtp(
+        req.user!.id,
+        req.body.mobile,
+        req.body.otp,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/mobile/confirm',
+  validate({ body: contactMobileConfirmSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.confirmMobileChange(
+        req.user!.id,
+        req.body.mobile,
+        req.body.changeToken,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/email/send',
+  validate({ body: contactEmailSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.sendEmailChangeOtp(req.user!.id, req.body.email);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/email/resend',
+  validate({ body: contactEmailSendSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.resendEmailChangeOtp(req.user!.id, req.body.email);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/email/verify',
+  validate({ body: contactEmailVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.verifyEmailChangeOtp(
+        req.user!.id,
+        req.body.email,
+        req.body.otp,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.post(
+  '/contact/email/confirm',
+  validate({ body: contactEmailConfirmSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await contactChangeService.confirmEmailChange(
+        req.user!.id,
+        req.body.email,
+        req.body.changeToken,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 driverRouter.get('/onboarding-progress', async (req, res, next) => {
   try {

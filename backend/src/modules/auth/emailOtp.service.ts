@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma as defaultPrisma } from '../../lib/prisma.js';
 import { generateNumericOtp } from './msg91.service.js';
@@ -14,35 +15,83 @@ import {
   getDefaultOtpConfig,
   hashOtp,
   hashVerificationProof,
+  type OtpPurposeType,
   type OtpServiceConfig,
   type SendOtpResponse,
   type VerifyOtpResponse,
 } from './otp.service.js';
 
+export type EmailOtpPurposeType = Extract<OtpPurposeType, 'signup' | 'password_reset' | 'change_email'>;
+
 export interface EmailOtpServiceDeps {
   prisma: Pick<PrismaClient, 'emailOtpChallenge'>;
-  sendEmailOtp: (email: string, name: string, otp: string) => Promise<Msg91SendEmailOtpResult>;
+  sendEmailOtp: (
+    email: string,
+    name: string,
+    otp: string,
+    templateId?: string,
+  ) => Promise<Msg91SendEmailOtpResult>;
   generateOtp: (length: number) => string;
   now: () => Date;
   config: OtpServiceConfig;
+  defaultTemplateId: string;
+  passwordResetTemplateId: string;
+}
+
+function emailOtpHashScope(email: string, purpose: EmailOtpPurposeType): string {
+  return purpose === 'signup' ? `email:${email}` : `email:${purpose}:${email}`;
 }
 
 export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = {}) {
+  const defaultTemplateId = overrides.defaultTemplateId ?? env.MSG91_EMAIL_TEMPLATE_ID;
+  const passwordResetTemplateId =
+    overrides.passwordResetTemplateId ?? env.MSG91_EMAIL_PASSWORD_RESET_TEMPLATE_ID;
+
   const deps: EmailOtpServiceDeps = {
     prisma: overrides.prisma ?? defaultPrisma,
     sendEmailOtp:
-      overrides.sendEmailOtp ?? ((email, name, otp) => sendEmailOtpViaMsg91(email, name, otp)),
+      overrides.sendEmailOtp ??
+      ((email, name, otp, templateId) =>
+        sendEmailOtpViaMsg91(email, name, otp, {
+          authKey: env.MSG91_AUTH_KEY,
+          integrationId: env.MSG91_EMAIL_INTEGRATION_ID,
+          templateId: templateId ?? defaultTemplateId,
+          timeoutMs: env.MSG91_API_TIMEOUT_MS,
+        })),
     generateOtp: overrides.generateOtp ?? generateNumericOtp,
     now: overrides.now ?? (() => new Date()),
     config: overrides.config ?? getDefaultOtpConfig(),
+    defaultTemplateId,
+    passwordResetTemplateId,
   };
 
-  async function sendSignupEmailOtp(rawEmail: string, name = 'Driver'): Promise<SendOtpResponse> {
+  function resolveTemplateId(purpose: EmailOtpPurposeType): string {
+    if (purpose === 'password_reset') {
+      const trimmed = deps.passwordResetTemplateId.trim();
+      if (!trimmed || trimmed.includes('[YOUR-')) {
+        throw new AppError(
+          503,
+          'Password reset email template is not configured',
+          'EMAIL_PASSWORD_RESET_NOT_CONFIGURED',
+        );
+      }
+      return trimmed;
+    }
+    return deps.defaultTemplateId;
+  }
+
+  async function sendEmailOtpForPurpose(
+    rawEmail: string,
+    name = 'Driver',
+    purpose: EmailOtpPurposeType = 'signup',
+    driverId?: string | null,
+  ): Promise<SendOtpResponse> {
     const email = normalizeEmail(rawEmail);
+    const templateId = resolveTemplateId(purpose);
     const now = deps.now();
 
     const existing = await deps.prisma.emailOtpChallenge.findUnique({
-      where: { email_purpose: { email, purpose: 'signup' } },
+      where: { email_purpose: { email, purpose } },
       select: {
         id: true,
         lastSentAt: true,
@@ -53,16 +102,17 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
 
     const { sendCount, sendWindowStart } = computeSendWindow(existing, now, deps.config);
     const otp = deps.generateOtp(deps.config.otpLength);
-    const otpHash = hashOtp(`email:${email}`, otp, deps.config.hashSecret);
+    const otpHash = hashOtp(emailOtpHashScope(email, purpose), otp, deps.config.hashSecret);
 
-    const providerResult = await deps.sendEmailOtp(email, name, otp);
+    const providerResult = await deps.sendEmailOtp(email, name, otp, templateId);
     const expiresAt = new Date(now.getTime() + deps.config.otpExpirySeconds * 1000);
 
     await deps.prisma.emailOtpChallenge.upsert({
-      where: { email_purpose: { email, purpose: 'signup' } },
+      where: { email_purpose: { email, purpose } },
       create: {
+        driverId: driverId ?? null,
         email,
-        purpose: 'signup',
+        purpose,
         otpHash,
         expiresAt,
         lastSentAt: now,
@@ -76,6 +126,7 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
         consumedAt: null,
       },
       update: {
+        driverId: driverId ?? null,
         otpHash,
         expiresAt,
         lastSentAt: now,
@@ -98,14 +149,21 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
     };
   }
 
-  async function resendSignupEmailOtp(rawEmail: string, name = 'Driver'): Promise<SendOtpResponse> {
+  async function resendEmailOtpForPurpose(
+    rawEmail: string,
+    name = 'Driver',
+    purpose: EmailOtpPurposeType = 'signup',
+    driverId?: string | null,
+  ): Promise<SendOtpResponse> {
     const email = normalizeEmail(rawEmail);
+    const templateId = resolveTemplateId(purpose);
     const now = deps.now();
 
     const existing = await deps.prisma.emailOtpChallenge.findUnique({
-      where: { email_purpose: { email, purpose: 'signup' } },
+      where: { email_purpose: { email, purpose } },
       select: {
         id: true,
+        driverId: true,
         status: true,
         lastSentAt: true,
         sendCount: true,
@@ -121,16 +179,25 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
       );
     }
 
+    if (driverId && existing.driverId && existing.driverId !== driverId) {
+      throw new AppError(
+        400,
+        'No active email OTP challenge found. Please request a new OTP.',
+        'EMAIL_OTP_CHALLENGE_NOT_FOUND',
+      );
+    }
+
     const { sendCount, sendWindowStart } = computeSendWindow(existing, now, deps.config);
     const otp = deps.generateOtp(deps.config.otpLength);
-    const otpHash = hashOtp(`email:${email}`, otp, deps.config.hashSecret);
+    const otpHash = hashOtp(emailOtpHashScope(email, purpose), otp, deps.config.hashSecret);
 
-    const providerResult = await deps.sendEmailOtp(email, name, otp);
+    const providerResult = await deps.sendEmailOtp(email, name, otp, templateId);
     const expiresAt = new Date(now.getTime() + deps.config.otpExpirySeconds * 1000);
 
     await deps.prisma.emailOtpChallenge.update({
       where: { id: existing.id },
       data: {
+        driverId: driverId ?? existing.driverId ?? null,
         otpHash,
         expiresAt,
         lastSentAt: now,
@@ -153,14 +220,20 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
     };
   }
 
-  async function verifySignupEmailOtp(rawEmail: string, otp: string): Promise<VerifyOtpResponse> {
+  async function verifyEmailOtpForPurpose(
+    rawEmail: string,
+    otp: string,
+    purpose: EmailOtpPurposeType = 'signup',
+    expectedDriverId?: string | null,
+  ): Promise<VerifyOtpResponse> {
     const email = normalizeEmail(rawEmail);
     const now = deps.now();
 
     const challenge = await deps.prisma.emailOtpChallenge.findUnique({
-      where: { email_purpose: { email, purpose: 'signup' } },
+      where: { email_purpose: { email, purpose } },
       select: {
         id: true,
+        driverId: true,
         otpHash: true,
         expiresAt: true,
         attemptCount: true,
@@ -168,7 +241,11 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
       },
     });
 
-    if (!challenge || challenge.status !== 'pending') {
+    if (
+      !challenge ||
+      challenge.status !== 'pending' ||
+      (expectedDriverId && challenge.driverId !== expectedDriverId)
+    ) {
       throw new AppError(
         400,
         'No active email OTP challenge found. Please request a new OTP.',
@@ -188,7 +265,7 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
       );
     }
 
-    const candidateHash = hashOtp(`email:${email}`, otp, deps.config.hashSecret);
+    const candidateHash = hashOtp(emailOtpHashScope(email, purpose), otp, deps.config.hashSecret);
     const isMatch = constantTimeEqualHex(challenge.otpHash, candidateHash);
 
     if (!isMatch) {
@@ -241,18 +318,21 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
     };
   }
 
-  async function validateEmailRegistrationProof(
+  async function validateEmailProofForPurpose(
     rawEmail: string,
     verificationToken: string,
+    purpose: EmailOtpPurposeType = 'signup',
+    expectedDriverId?: string | null,
   ): Promise<{ challengeId: string; email: string; proofHash: string }> {
     const email = normalizeEmail(rawEmail);
     const now = deps.now();
     const proofHash = hashVerificationProof(verificationToken, deps.config.hashSecret);
 
     const challenge = await deps.prisma.emailOtpChallenge.findUnique({
-      where: { email_purpose: { email, purpose: 'signup' } },
+      where: { email_purpose: { email, purpose } },
       select: {
         id: true,
+        driverId: true,
         status: true,
         verificationProofHash: true,
         verificationProofExpiresAt: true,
@@ -264,6 +344,7 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
       !challenge ||
       challenge.status !== 'verified' ||
       challenge.consumedAt !== null ||
+      (expectedDriverId && challenge.driverId !== expectedDriverId) ||
       !challenge.verificationProofHash ||
       !constantTimeEqualHex(challenge.verificationProofHash, proofHash) ||
       !challenge.verificationProofExpiresAt ||
@@ -283,18 +364,21 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
     };
   }
 
-  async function consumeEmailRegistrationProof(
+  async function consumeEmailProofForPurpose(
     tx: Pick<Prisma.TransactionClient, 'emailOtpChallenge'>,
     challengeId: string,
     email: string,
+    purpose: EmailOtpPurposeType,
     proofHash: string,
+    expectedDriverId?: string | null,
   ): Promise<Date> {
     const now = deps.now();
     const result = await tx.emailOtpChallenge.updateMany({
       where: {
         id: challengeId,
         email,
-        purpose: 'signup',
+        purpose,
+        ...(expectedDriverId ? { driverId: expectedDriverId } : {}),
         status: 'verified',
         verificationProofHash: proofHash,
         consumedAt: null,
@@ -317,7 +401,40 @@ export function createEmailOtpService(overrides: Partial<EmailOtpServiceDeps> = 
     return now;
   }
 
+  async function sendSignupEmailOtp(rawEmail: string, name = 'Driver'): Promise<SendOtpResponse> {
+    return sendEmailOtpForPurpose(rawEmail, name, 'signup');
+  }
+
+  async function resendSignupEmailOtp(rawEmail: string, name = 'Driver'): Promise<SendOtpResponse> {
+    return resendEmailOtpForPurpose(rawEmail, name, 'signup');
+  }
+
+  async function verifySignupEmailOtp(rawEmail: string, otp: string): Promise<VerifyOtpResponse> {
+    return verifyEmailOtpForPurpose(rawEmail, otp, 'signup');
+  }
+
+  async function validateEmailRegistrationProof(
+    rawEmail: string,
+    verificationToken: string,
+  ): Promise<{ challengeId: string; email: string; proofHash: string }> {
+    return validateEmailProofForPurpose(rawEmail, verificationToken, 'signup');
+  }
+
+  async function consumeEmailRegistrationProof(
+    tx: Pick<Prisma.TransactionClient, 'emailOtpChallenge'>,
+    challengeId: string,
+    email: string,
+    proofHash: string,
+  ): Promise<Date> {
+    return consumeEmailProofForPurpose(tx, challengeId, email, 'signup', proofHash);
+  }
+
   return {
+    sendEmailOtpForPurpose,
+    resendEmailOtpForPurpose,
+    verifyEmailOtpForPurpose,
+    validateEmailProofForPurpose,
+    consumeEmailProofForPurpose,
     sendSignupEmailOtp,
     resendSignupEmailOtp,
     verifySignupEmailOtp,

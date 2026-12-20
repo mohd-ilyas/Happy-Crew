@@ -47,6 +47,26 @@ export const emailOtpResendSchema = z.object({
   name: z.string().trim().max(100).optional(),
 });
 
+const resetChannel = z.enum(['mobile', 'email']);
+
+export const passwordResetSendSchema = z.object({
+  channel: resetChannel,
+  contact: z.string().trim().min(1, 'Contact is required').max(160),
+});
+
+export const passwordResetVerifySchema = z.object({
+  channel: resetChannel,
+  contact: z.string().trim().min(1, 'Contact is required').max(160),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit OTP'),
+});
+
+export const passwordResetCompleteSchema = z.object({
+  channel: resetChannel,
+  contact: z.string().trim().min(1, 'Contact is required').max(160),
+  resetToken: z.string().trim().min(1, 'Reset verification token is required'),
+  newPassword: z.string().min(6, 'Password must be at least 6 characters').max(72),
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(3).max(100),
   mobile: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),

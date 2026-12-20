@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Modal,
@@ -20,7 +21,7 @@ import { ThemeButton } from '../../../components/icons/HeaderIcons';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { apiRequest } from '../../../services/api';
+import { apiRequest, requireSessionToken } from '../../../services/api';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
 
@@ -328,6 +329,185 @@ const AccountScreen: React.FC = () => {
   const [passwordError, setPasswordError] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
+  const [contactModalKind, setContactModalKind] = useState<'mobile' | 'email' | null>(null);
+  const [newContactValue, setNewContactValue] = useState('');
+  const [contactOtpSent, setContactOtpSent] = useState(false);
+  const [contactOtpCode, setContactOtpCode] = useState('');
+  const [contactCountdown, setContactCountdown] = useState(0);
+  const [contactSending, setContactSending] = useState(false);
+  const [contactVerifying, setContactVerifying] = useState(false);
+  const [contactSaving, setContactSaving] = useState(false);
+  const [contactVerified, setContactVerified] = useState(false);
+  const [contactChangeToken, setContactChangeToken] = useState<string | null>(null);
+  const [contactError, setContactError] = useState('');
+  const [contactStatus, setContactStatus] = useState('');
+
+  useEffect(() => {
+    if (!contactOtpSent || contactCountdown <= 0) return;
+    const timer = setTimeout(() => {
+      setContactCountdown((c) => Math.max(0, c - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [contactOtpSent, contactCountdown]);
+
+  const openContactModal = (kind: 'mobile' | 'email') => {
+    setContactModalKind(kind);
+    setNewContactValue('');
+    setContactOtpSent(false);
+    setContactOtpCode('');
+    setContactCountdown(0);
+    setContactVerified(false);
+    setContactChangeToken(null);
+    setContactError('');
+    setContactStatus('');
+  };
+
+  const handleNewContactInput = (value: string) => {
+    const next =
+      contactModalKind === 'mobile' ? value.replace(/\D/g, '').slice(0, 10) : value;
+    setNewContactValue(next);
+    setContactOtpSent(false);
+    setContactOtpCode('');
+    setContactCountdown(0);
+    setContactVerified(false);
+    setContactChangeToken(null);
+    setContactError('');
+    setContactStatus('');
+  };
+
+  const handleSendContactOtp = async (isResend = false) => {
+    if (!contactModalKind || contactSending || contactVerified) return;
+    if (isResend && contactCountdown > 0) return;
+    setContactError('');
+    setContactStatus('');
+
+    const normalized =
+      contactModalKind === 'mobile'
+        ? newContactValue.replace(/\D/g, '').slice(0, 10)
+        : newContactValue.trim().toLowerCase();
+
+    if (contactModalKind === 'mobile' && !/^[6-9]\d{9}$/.test(normalized)) {
+      setContactError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (contactModalKind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      setContactError('Enter a valid email address.');
+      return;
+    }
+
+    setContactSending(true);
+    try {
+      const token = await requireSessionToken();
+      const endpoint =
+        contactModalKind === 'mobile'
+          ? `/api/drivers/contact/mobile/${isResend ? 'resend' : 'send'}`
+          : `/api/drivers/contact/email/${isResend ? 'resend' : 'send'}`;
+      const body =
+        contactModalKind === 'mobile' ? { mobile: normalized } : { email: normalized };
+      const res = await apiRequest<{
+        sent: boolean;
+        providerAccepted: boolean;
+        resendAfterSeconds?: number;
+      }>(endpoint, { method: 'POST', token, body });
+
+      if (!res.sent || !res.providerAccepted) {
+        throw new Error('Verification provider did not accept the request.');
+      }
+
+      setContactOtpSent(true);
+      setContactOtpCode('');
+      setContactCountdown(res.resendAfterSeconds ?? 60);
+      setContactStatus(
+        contactModalKind === 'mobile'
+          ? `OTP sent to +91 ${normalized}.`
+          : `OTP sent to ${normalized}.`,
+      );
+    } catch (err) {
+      setContactError(err instanceof Error ? err.message : 'Unable to send OTP.');
+    } finally {
+      setContactSending(false);
+    }
+  };
+
+  const handleVerifyContactOtp = async () => {
+    if (!contactModalKind || contactVerifying || contactVerified) return;
+    if (!/^\d{6}$/.test(contactOtpCode)) {
+      setContactError('Enter a valid 6-digit OTP.');
+      return;
+    }
+    setContactError('');
+    setContactVerifying(true);
+    try {
+      const token = await requireSessionToken();
+      const normalized =
+        contactModalKind === 'mobile'
+          ? newContactValue.replace(/\D/g, '').slice(0, 10)
+          : newContactValue.trim().toLowerCase();
+      const endpoint =
+        contactModalKind === 'mobile'
+          ? '/api/drivers/contact/mobile/verify'
+          : '/api/drivers/contact/email/verify';
+      const body =
+        contactModalKind === 'mobile'
+          ? { mobile: normalized, otp: contactOtpCode }
+          : { email: normalized, otp: contactOtpCode };
+
+      const res = await apiRequest<{ verified: boolean; changeToken?: string; verificationToken?: string }>(
+        endpoint,
+        { method: 'POST', token, body },
+      );
+      const proof = res.verificationToken ?? res.changeToken;
+      if (!res.verified || !proof) {
+        throw new Error('OTP verification failed.');
+      }
+
+      setContactVerified(true);
+      setContactChangeToken(proof);
+      setContactCountdown(0);
+      setContactStatus('Verified');
+    } catch (err) {
+      setContactError(err instanceof Error ? err.message : 'Invalid or expired OTP.');
+    } finally {
+      setContactVerifying(false);
+    }
+  };
+
+  const handleConfirmContactChange = async () => {
+    if (!contactModalKind || !contactVerified || !contactChangeToken || contactSaving) return;
+    setContactError('');
+    setContactSaving(true);
+    try {
+      const token = await requireSessionToken();
+      if (contactModalKind === 'mobile') {
+        const normalized = newContactValue.replace(/\D/g, '').slice(0, 10);
+        const res = await apiRequest<{ mobile: string }>('/api/drivers/contact/mobile/confirm', {
+          method: 'POST',
+          token,
+          body: { mobile: normalized, changeToken: contactChangeToken },
+        });
+        setProfile((prev) => ({ ...prev, mobileNumber: res.mobile }));
+        setForm((prev) => ({ ...prev, mobile: res.mobile }));
+        setContactModalKind(null);
+        showNotice('Success', 'Your mobile number has been updated successfully.');
+      } else {
+        const normalized = newContactValue.trim().toLowerCase();
+        const res = await apiRequest<{ email: string }>('/api/drivers/contact/email/confirm', {
+          method: 'POST',
+          token,
+          body: { email: normalized, changeToken: contactChangeToken },
+        });
+        setProfile((prev) => ({ ...prev, email: res.email }));
+        setForm((prev) => ({ ...prev, gmail: res.email }));
+        setContactModalKind(null);
+        showNotice('Success', 'Your email address has been updated successfully.');
+      }
+    } catch (err) {
+      setContactError(err instanceof Error ? err.message : 'Unable to update contact.');
+    } finally {
+      setContactSaving(false);
+    }
+  };
+
   const computedAge = calculateAge(profile.dateOfBirth);
 
   const updateProfile = <K extends keyof AccountProfile>(field: K, value: AccountProfile[K]) => {
@@ -370,7 +550,6 @@ const AccountScreen: React.FC = () => {
                     dob: profile.dateOfBirth.trim() || undefined,
                   }
                 : {}),
-              email: profile.email.trim() || undefined,
               languages: languages.length > 0 ? languages : undefined,
             },
           });
@@ -382,7 +561,6 @@ const AccountScreen: React.FC = () => {
                   dob: profile.dateOfBirth.trim(),
                 }
               : {}),
-            gmail: profile.email.trim(),
             languages: profile.languagesKnown,
           }));
         }
@@ -513,22 +691,47 @@ const AccountScreen: React.FC = () => {
           placeholder="Enter full name"
           onChangeText={(value) => updateProfile('fullName', value)}
         />
-        <AccountField
-          label="Mobile number"
-          value={profile.mobileNumber}
-          editable={false}
-          placeholder="Enter mobile number"
-          onChangeText={(value) =>
-            updateProfile('mobileNumber', value.replace(/\D/g, '').slice(0, 10))
-          }
-        />
-        <AccountField
-          label="Gmail"
-          value={profile.email}
-          editable={isEditing}
-          placeholder="Enter email address"
-          onChangeText={(value) => updateProfile('email', value)}
-        />
+        <View style={styles.field}>
+          <Text style={styles.label}>REGISTERED MOBILE NUMBER</Text>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              value={profile.mobileNumber}
+              editable={false}
+              placeholder="Not provided"
+              placeholderTextColor="#777"
+            />
+            <Pressable
+              style={styles.saveButton}
+              onPress={() => openContactModal('mobile')}
+              accessibilityRole="button"
+              accessibilityLabel="Edit registered mobile number"
+            >
+              <Text style={styles.saveText}>EDIT</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>REGISTERED EMAIL ADDRESS</Text>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              value={profile.email}
+              editable={false}
+              placeholder="Not provided"
+              placeholderTextColor="#777"
+            />
+            <Pressable
+              style={styles.saveButton}
+              onPress={() => openContactModal('email')}
+              accessibilityRole="button"
+              accessibilityLabel="Edit registered email address"
+            >
+              <Text style={styles.saveText}>EDIT</Text>
+            </Pressable>
+          </View>
+        </View>
         <AccountField
           label="Username"
           value={profile.username}
@@ -677,6 +880,155 @@ const AccountScreen: React.FC = () => {
               >
                 <Text style={styles.modalUpdateText}>
                   {savingPassword ? 'SAVING...' : 'UPDATE'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={contactModalKind !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setContactModalKind(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.passwordModalCard}>
+            <Text style={styles.passwordModalTitle}>
+              {contactModalKind === 'mobile'
+                ? 'Change Mobile Number'
+                : 'Change Email Address'}
+            </Text>
+
+            <Text style={styles.label}>
+              {contactModalKind === 'mobile' ? 'CURRENT MOBILE' : 'CURRENT EMAIL'}
+            </Text>
+            <TextInput
+              style={[styles.input, styles.modalInput]}
+              value={
+                contactModalKind === 'mobile'
+                  ? profile.mobileNumber || 'Not provided'
+                  : profile.email || 'Not provided'
+              }
+              editable={false}
+            />
+
+            <Text style={styles.label}>
+              {contactModalKind === 'mobile' ? 'NEW MOBILE NUMBER' : 'NEW EMAIL ADDRESS'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+              <TextInput
+                style={[styles.input, styles.editableInput, { flex: 1 }]}
+                value={newContactValue}
+                onChangeText={handleNewContactInput}
+                placeholder={
+                  contactModalKind === 'mobile' ? '10-digit mobile number' : 'name@example.com'
+                }
+                placeholderTextColor="#777"
+                keyboardType={contactModalKind === 'mobile' ? 'phone-pad' : 'email-address'}
+                autoCapitalize="none"
+                maxLength={contactModalKind === 'mobile' ? 10 : 120}
+              />
+              <Pressable
+                style={[
+                  styles.saveButton,
+                  (contactSending || contactVerified) && { opacity: 0.5 },
+                ]}
+                onPress={() => void handleSendContactOtp(false)}
+                disabled={contactSending || contactVerified}
+                accessibilityRole="button"
+              >
+                {contactSending ? (
+                  <ActivityIndicator color="#000000" size="small" />
+                ) : (
+                  <Text style={styles.saveText}>
+                    {contactVerified ? 'VERIFIED' : 'SEND OTP'}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+
+            {contactOtpSent && !contactVerified ? (
+              <>
+                <Text style={styles.label}>ENTER 6-DIGIT OTP</Text>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+                  <TextInput
+                    style={[styles.input, styles.editableInput, { flex: 1 }]}
+                    value={contactOtpCode}
+                    onChangeText={(v) => {
+                      setContactOtpCode(v.replace(/\D/g, '').slice(0, 6));
+                      setContactError('');
+                    }}
+                    placeholder="6-digit OTP"
+                    placeholderTextColor="#777"
+                    keyboardType="number-pad"
+                    maxLength={6}
+                  />
+                  <Pressable
+                    style={styles.modalUpdateButton}
+                    onPress={() => void handleVerifyContactOtp()}
+                    disabled={contactVerifying}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.modalUpdateText}>
+                      {contactVerifying ? 'VERIFYING...' : 'VERIFY'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View style={{ alignItems: 'flex-end', marginBottom: 8 }}>
+                  {contactCountdown > 0 ? (
+                    <Text style={{ fontSize: 11, color: '#666666' }}>
+                      {`Resend OTP in ${contactCountdown}s`}
+                    </Text>
+                  ) : (
+                    <Pressable
+                      onPress={() => void handleSendContactOtp(true)}
+                      disabled={contactSending}
+                      accessibilityRole="button"
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' }}>
+                        Resend OTP
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </>
+            ) : null}
+
+            {contactVerified ? (
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534', marginBottom: 8 }}>
+                ✓ Verified
+              </Text>
+            ) : contactStatus ? (
+              <Text style={{ fontSize: 11, color: '#555555', marginBottom: 8 }}>
+                {contactStatus}
+              </Text>
+            ) : null}
+
+            {contactError ? <Text style={styles.errorText}>{contactError}</Text> : null}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                style={styles.modalCancelButton}
+                onPress={() => setContactModalKind(null)}
+                disabled={contactSaving}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalCancelText}>CANCEL</Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.modalUpdateButton,
+                  (!contactVerified || contactSaving) && { opacity: 0.45 },
+                ]}
+                onPress={() => void handleConfirmContactChange()}
+                disabled={!contactVerified || contactSaving}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalUpdateText}>
+                  {contactSaving ? 'SAVING...' : 'SAVE'}
                 </Text>
               </Pressable>
             </View>

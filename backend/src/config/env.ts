@@ -38,6 +38,7 @@ const envSchema = z.object({
   MSG91_FLOW_TEMPLATE_ID: z.string().min(1).default('6b2657acc7c3f69e880e7642'),
   MSG91_EMAIL_INTEGRATION_ID: z.coerce.number().int().positive().default(925),
   MSG91_EMAIL_TEMPLATE_ID: z.string().min(1).default('happy_crew_email_otp'),
+  MSG91_EMAIL_PASSWORD_RESET_TEMPLATE_ID: z.string().default(''),
 
   OTP_HASH_SECRET: z.string().default(''),
   OTP_LENGTH: z.coerce.number().int().min(4).max(8).default(6),

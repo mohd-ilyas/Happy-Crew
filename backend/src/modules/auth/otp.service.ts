@@ -10,7 +10,7 @@ import {
   sendOtpViaMsg91Flow,
 } from './msg91.service.js';
 
-export type OtpPurposeType = 'signup' | 'login';
+export type OtpPurposeType = 'signup' | 'login' | 'password_reset' | 'change_mobile' | 'change_email';
 
 export interface OtpServiceConfig {
   hashSecret: string;
@@ -123,6 +123,10 @@ export function computeSendWindow(
   return { sendCount: 1, sendWindowStart: now };
 }
 
+function otpHashScope(mobile: string, purpose: OtpPurposeType): string {
+  return purpose === 'signup' || purpose === 'login' ? mobile : `${purpose}:${mobile}`;
+}
+
 export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
   const deps: OtpServiceDeps = {
     prisma: overrides.prisma ?? defaultPrisma,
@@ -135,6 +139,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
   async function sendOtpForPurpose(
     rawMobile: string,
     purpose: OtpPurposeType,
+    driverId?: string | null,
   ): Promise<SendOtpResponse> {
     const mobile = normalizeIndianMobile(rawMobile);
     const now = deps.now();
@@ -151,7 +156,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
 
     const { sendCount, sendWindowStart } = computeSendWindow(existing, now, deps.config);
     const otp = deps.generateOtp(deps.config.otpLength);
-    const otpHash = hashOtp(mobile, otp, deps.config.hashSecret);
+    const otpHash = hashOtp(otpHashScope(mobile, purpose), otp, deps.config.hashSecret);
 
     const providerResult = await deps.sendOtp(mobile, otp, purpose);
     const expiresAt = new Date(now.getTime() + deps.config.otpExpirySeconds * 1000);
@@ -159,6 +164,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     await deps.prisma.phoneOtpChallenge.upsert({
       where: { mobile_purpose: { mobile, purpose } },
       create: {
+        driverId: driverId ?? null,
         mobile,
         purpose,
         otpHash,
@@ -174,6 +180,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
         consumedAt: null,
       },
       update: {
+        driverId: driverId ?? null,
         otpHash,
         expiresAt,
         lastSentAt: now,
@@ -199,6 +206,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
   async function resendOtpForPurpose(
     rawMobile: string,
     purpose: OtpPurposeType,
+    driverId?: string | null,
   ): Promise<SendOtpResponse> {
     const mobile = normalizeIndianMobile(rawMobile);
     const now = deps.now();
@@ -207,6 +215,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
       where: { mobile_purpose: { mobile, purpose } },
       select: {
         id: true,
+        driverId: true,
         status: true,
         lastSentAt: true,
         sendCount: true,
@@ -222,9 +231,17 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
       );
     }
 
+    if (driverId && existing.driverId && existing.driverId !== driverId) {
+      throw new AppError(
+        400,
+        'No active OTP challenge found. Please request a new OTP.',
+        'OTP_CHALLENGE_NOT_FOUND',
+      );
+    }
+
     const { sendCount, sendWindowStart } = computeSendWindow(existing, now, deps.config);
     const otp = deps.generateOtp(deps.config.otpLength);
-    const otpHash = hashOtp(mobile, otp, deps.config.hashSecret);
+    const otpHash = hashOtp(otpHashScope(mobile, purpose), otp, deps.config.hashSecret);
 
     const providerResult = await deps.sendOtp(mobile, otp, purpose);
     const expiresAt = new Date(now.getTime() + deps.config.otpExpirySeconds * 1000);
@@ -232,6 +249,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     await deps.prisma.phoneOtpChallenge.update({
       where: { id: existing.id },
       data: {
+        driverId: driverId ?? existing.driverId ?? null,
         otpHash,
         expiresAt,
         lastSentAt: now,
@@ -258,6 +276,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     rawMobile: string,
     otp: string,
     purpose: OtpPurposeType,
+    expectedDriverId?: string | null,
   ): Promise<{ challengeId: string; mobile: string; now: Date }> {
     const mobile = normalizeIndianMobile(rawMobile);
     const now = deps.now();
@@ -266,6 +285,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
       where: { mobile_purpose: { mobile, purpose } },
       select: {
         id: true,
+        driverId: true,
         otpHash: true,
         expiresAt: true,
         attemptCount: true,
@@ -273,7 +293,11 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
       },
     });
 
-    if (!challenge || challenge.status !== 'pending') {
+    if (
+      !challenge ||
+      challenge.status !== 'pending' ||
+      (expectedDriverId && challenge.driverId !== expectedDriverId)
+    ) {
       throw new AppError(
         400,
         'No active OTP challenge found. Please request a new OTP.',
@@ -293,7 +317,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
       );
     }
 
-    const candidateHash = hashOtp(mobile, otp, deps.config.hashSecret);
+    const candidateHash = hashOtp(otpHashScope(mobile, purpose), otp, deps.config.hashSecret);
     const isMatch = constantTimeEqualHex(challenge.otpHash, candidateHash);
 
     if (!isMatch) {
@@ -325,8 +349,18 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     return resendOtpForPurpose(rawMobile, 'signup');
   }
 
-  async function verifySignupOtp(rawMobile: string, otp: string): Promise<VerifyOtpResponse> {
-    const { challengeId, now } = await verifyChallengeOtp(rawMobile, otp, 'signup');
+  async function verifyOtpAndIssueProof(
+    rawMobile: string,
+    otp: string,
+    purpose: OtpPurposeType,
+    expectedDriverId?: string | null,
+  ): Promise<VerifyOtpResponse> {
+    const { challengeId, now } = await verifyChallengeOtp(
+      rawMobile,
+      otp,
+      purpose,
+      expectedDriverId,
+    );
 
     const verificationToken = crypto.randomBytes(32).toString('hex');
     const verificationProofHash = hashVerificationProof(verificationToken, deps.config.hashSecret);
@@ -358,6 +392,93 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
       verified: true,
       verificationToken,
     };
+  }
+
+  async function validateProofForPurpose(
+    rawMobile: string,
+    verificationToken: string,
+    purpose: OtpPurposeType,
+    expectedDriverId?: string | null,
+  ): Promise<{ challengeId: string; mobile: string; proofHash: string }> {
+    const mobile = normalizeIndianMobile(rawMobile);
+    const now = deps.now();
+    const proofHash = hashVerificationProof(verificationToken, deps.config.hashSecret);
+
+    const challenge = await deps.prisma.phoneOtpChallenge.findUnique({
+      where: { mobile_purpose: { mobile, purpose } },
+      select: {
+        id: true,
+        driverId: true,
+        status: true,
+        verificationProofHash: true,
+        verificationProofExpiresAt: true,
+        consumedAt: true,
+      },
+    });
+
+    if (
+      !challenge ||
+      challenge.status !== 'verified' ||
+      challenge.consumedAt !== null ||
+      (expectedDriverId && challenge.driverId !== expectedDriverId) ||
+      !challenge.verificationProofHash ||
+      !constantTimeEqualHex(challenge.verificationProofHash, proofHash) ||
+      !challenge.verificationProofExpiresAt ||
+      challenge.verificationProofExpiresAt.getTime() <= now.getTime()
+    ) {
+      throw new AppError(
+        400,
+        'Mobile verification is invalid or expired. Please verify your mobile number again.',
+        'INVALID_MOBILE_VERIFICATION',
+      );
+    }
+
+    return {
+      challengeId: challenge.id,
+      mobile,
+      proofHash,
+    };
+  }
+
+  async function consumeProofForPurpose(
+    tx: Pick<Prisma.TransactionClient, 'phoneOtpChallenge'>,
+    challengeId: string,
+    mobile: string,
+    purpose: OtpPurposeType,
+    proofHash: string,
+    expectedDriverId?: string | null,
+  ): Promise<Date> {
+    const now = deps.now();
+    const result = await tx.phoneOtpChallenge.updateMany({
+      where: {
+        id: challengeId,
+        mobile,
+        purpose,
+        ...(expectedDriverId ? { driverId: expectedDriverId } : {}),
+        status: 'verified',
+        verificationProofHash: proofHash,
+        consumedAt: null,
+        verificationProofExpiresAt: { gt: now },
+      },
+      data: {
+        status: 'consumed',
+        consumedAt: now,
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new AppError(
+        400,
+        'Mobile verification is invalid or already used. Please verify your mobile number again.',
+        'INVALID_MOBILE_VERIFICATION',
+      );
+    }
+
+    return now;
+  }
+
+  async function verifySignupOtp(rawMobile: string, otp: string): Promise<VerifyOtpResponse> {
+    return verifyOtpAndIssueProof(rawMobile, otp, 'signup');
   }
 
   async function sendLoginOtp(rawMobile: string): Promise<SendOtpResponse> {
@@ -399,42 +520,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     rawMobile: string,
     verificationToken: string,
   ): Promise<{ challengeId: string; mobile: string; proofHash: string }> {
-    const mobile = normalizeIndianMobile(rawMobile);
-    const now = deps.now();
-    const proofHash = hashVerificationProof(verificationToken, deps.config.hashSecret);
-
-    const challenge = await deps.prisma.phoneOtpChallenge.findUnique({
-      where: { mobile_purpose: { mobile, purpose: 'signup' } },
-      select: {
-        id: true,
-        status: true,
-        verificationProofHash: true,
-        verificationProofExpiresAt: true,
-        consumedAt: true,
-      },
-    });
-
-    if (
-      !challenge ||
-      challenge.status !== 'verified' ||
-      challenge.consumedAt !== null ||
-      !challenge.verificationProofHash ||
-      !constantTimeEqualHex(challenge.verificationProofHash, proofHash) ||
-      !challenge.verificationProofExpiresAt ||
-      challenge.verificationProofExpiresAt.getTime() <= now.getTime()
-    ) {
-      throw new AppError(
-        400,
-        'Mobile verification is invalid or expired. Please verify your mobile number again.',
-        'INVALID_MOBILE_VERIFICATION',
-      );
-    }
-
-    return {
-      challengeId: challenge.id,
-      mobile,
-      proofHash,
-    };
+    return validateProofForPurpose(rawMobile, verificationToken, 'signup');
   }
 
   async function consumeRegistrationProof(
@@ -443,35 +529,15 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     mobile: string,
     proofHash: string,
   ): Promise<Date> {
-    const now = deps.now();
-    const result = await tx.phoneOtpChallenge.updateMany({
-      where: {
-        id: challengeId,
-        mobile,
-        purpose: 'signup',
-        status: 'verified',
-        verificationProofHash: proofHash,
-        consumedAt: null,
-        verificationProofExpiresAt: { gt: now },
-      },
-      data: {
-        status: 'consumed',
-        consumedAt: now,
-      },
-    });
-
-    if (result.count !== 1) {
-      throw new AppError(
-        400,
-        'Mobile verification is invalid or already used. Please verify your mobile number again.',
-        'INVALID_MOBILE_VERIFICATION',
-      );
-    }
-
-    return now;
+    return consumeProofForPurpose(tx, challengeId, mobile, 'signup', proofHash);
   }
 
   return {
+    sendOtpForPurpose,
+    resendOtpForPurpose,
+    verifyOtpAndIssueProof,
+    validateProofForPurpose,
+    consumeProofForPurpose,
     sendSignupOtp,
     resendSignupOtp,
     verifySignupOtp,

@@ -10,6 +10,8 @@ import ServiceSelectionScreen from '../features/authentication/screens/ServiceSe
 import VehicleDetailsScreen from '../features/authentication/screens/VehicleDetailsScreen';
 import OnboardingSubmitScreen from '../features/authentication/screens/OnboardingSubmitScreen';
 import ForgotPasswordScreen from '../features/authentication/screens/ForgotPasswordScreen';
+import ForgotPasswordOtpScreen from '../features/authentication/screens/ForgotPasswordOtpScreen';
+import ResetPasswordScreen from '../features/authentication/screens/ResetPasswordScreen';
 import TermsScreen from '../features/authentication/screens/TermsScreen';
 import HelpScreen from '../features/authentication/screens/HelpScreen';
 import ReferralDetailsScreen from '../features/authentication/screens/ReferralDetailsScreen';
@@ -35,6 +37,8 @@ const AuthNavigator: React.FC = () => (
     <Stack.Screen name="VehicleDetails" component={VehicleDetailsScreen} />
     <Stack.Screen name="OnboardingSubmit" component={OnboardingSubmitScreen} />
     <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+    <Stack.Screen name="ForgotPasswordOtp" component={ForgotPasswordOtpScreen} />
+    <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
     <Stack.Screen name="Terms" component={TermsScreen} />
     <Stack.Screen name="Help" component={HelpScreen} />
     <Stack.Screen name="ReferralDetails" component={ReferralDetailsScreen} />

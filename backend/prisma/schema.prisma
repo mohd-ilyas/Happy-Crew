@@ -225,6 +225,9 @@ model DriverOnboardingProgress {
 enum OtpPurpose {
   signup
   login
+  password_reset
+  change_mobile
+  change_email
 }
 
 enum OtpChallengeStatus {
@@ -235,6 +238,7 @@ enum OtpChallengeStatus {
 
 model PhoneOtpChallenge {
   id                         String             @id @default(uuid()) @db.Uuid
+  driverId                   String?            @map("driver_id") @db.Uuid
   mobile                     String
   purpose                    OtpPurpose         @default(signup)
   otpHash                    String             @map("otp_hash")
@@ -252,6 +256,7 @@ model PhoneOtpChallenge {
   updatedAt                  DateTime           @updatedAt @map("updated_at")
 
   @@unique([mobile, purpose])
+  @@index([driverId])
   @@index([verificationProofHash])
   @@index([expiresAt])
   @@map("phone_otp_challenges")
@@ -259,6 +264,7 @@ model PhoneOtpChallenge {
 
 model EmailOtpChallenge {
   id                         String             @id @default(uuid()) @db.Uuid
+  driverId                   String?            @map("driver_id") @db.Uuid
   email                      String
   purpose                    OtpPurpose         @default(signup)
   otpHash                    String             @map("otp_hash")
@@ -276,6 +282,7 @@ model EmailOtpChallenge {
   updatedAt                  DateTime           @updatedAt @map("updated_at")
 
   @@unique([email, purpose])
+  @@index([driverId])
   @@index([verificationProofHash])
   @@index([expiresAt])
   @@map("email_otp_challenges")

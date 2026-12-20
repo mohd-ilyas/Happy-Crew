@@ -8,6 +8,16 @@ export type AuthStackParamList = {
   VehicleDetails: { fromManage?: boolean } | undefined;
   OnboardingSubmit: undefined;
   ForgotPassword: undefined;
+  ForgotPasswordOtp: {
+    channel: 'mobile' | 'email';
+    contact: string;
+    resendAfterSeconds?: number;
+  };
+  ResetPassword: {
+    channel: 'mobile' | 'email';
+    contact: string;
+    resetToken: string;
+  };
   Terms: undefined;
   Help: undefined;
   ReferralDetails: undefined;

@@ -62,11 +62,47 @@ export const OWNERSHIP_TYPE_MAP: Record<'own' | 'friendsFamily' | 'rent', Owners
 
 export const updateProfileSchema = z.object({
   fullName: z.string().trim().min(3).max(100).optional(),
+  mobile: z.string().optional(),
   email: z.string().trim().email().nullable().optional().or(z.literal('')),
   dob: optionalDateStr,
   gender: z.enum(['male', 'female']).optional(),
   languages: z.array(z.string().trim().min(1)).min(1).optional(),
   isOnline: z.boolean().optional(),
+});
+
+const indianMobile = z
+  .string()
+  .trim()
+  .regex(/^(?:\+?91)?[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number');
+
+const normalizedEmail = z.string().trim().email('Enter a valid email address');
+
+export const contactMobileSendSchema = z.object({
+  mobile: indianMobile,
+});
+
+export const contactMobileVerifySchema = z.object({
+  mobile: indianMobile,
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit OTP'),
+});
+
+export const contactMobileConfirmSchema = z.object({
+  mobile: indianMobile,
+  changeToken: z.string().trim().min(1, 'Verification token is required'),
+});
+
+export const contactEmailSendSchema = z.object({
+  email: normalizedEmail,
+});
+
+export const contactEmailVerifySchema = z.object({
+  email: normalizedEmail,
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit OTP'),
+});
+
+export const contactEmailConfirmSchema = z.object({
+  email: normalizedEmail,
+  changeToken: z.string().trim().min(1, 'Verification token is required'),
 });
 
 export const kycSchema = z.object({
