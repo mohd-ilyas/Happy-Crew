@@ -8,7 +8,7 @@ import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
-import { apiRequest, requireSessionToken } from '../../../services/api';
+import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { OwnershipType, VehicleCategory, VehicleField } from '../components/signUpShared';
 
@@ -99,6 +99,7 @@ const ManageVehiclesScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [savedVehicles, setSavedVehicles] = useState<SavedVehicleItem[]>([]);
+  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
 
   useFocusEffect(
     useCallback(() => {
@@ -108,12 +109,14 @@ const ManageVehiclesScreen: React.FC = () => {
           const token = await requireSessionToken();
           const { driver } = await apiRequest<{
             driver: {
+              onboardingStatus: string;
               vehicles?: SavedVehicleItem[];
               vehicle?: SavedVehicleItem | null;
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
 
+          setOnboardingStatus(driver.onboardingStatus);
           const list = driver.vehicles ?? (driver.vehicle ? [driver.vehicle] : []);
           setSavedVehicles(list);
         } catch {
@@ -128,7 +131,14 @@ const ManageVehiclesScreen: React.FC = () => {
     }, []),
   );
 
+  const isApproved = onboardingStatus === 'approved';
+  const isRejected = onboardingStatus === 'rejected';
+
   const openSavedVehicle = (item: SavedVehicleItem) => {
+    if (isApproved) {
+      showAlert('Vehicle Approved', 'Your vehicle details have been approved and cannot be edited.');
+      return;
+    }
     resetVehicleDetails();
     const cat = CATEGORY_TO_FRONT[item.category] ?? 'twoWheeler';
     const own = OWNERSHIP_TO_FRONT[item.ownershipType] ?? 'own';
@@ -204,6 +214,20 @@ const ManageVehiclesScreen: React.FC = () => {
       </View>
 
       <ScrollView style={styles.body} contentContainerStyle={{ gap: 12 }}>
+        {isApproved ? (
+          <View style={[styles.vehicleCard, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+            <Text style={[styles.vehicleCardText, { color: palette.text, fontSize: 13 }]}>
+              Vehicle KYC Approved — Vehicle details are locked and cannot be edited.
+            </Text>
+          </View>
+        ) : isRejected ? (
+          <View style={[styles.vehicleCard, { borderColor: '#DC2626', backgroundColor: palette.surface }]}>
+            <Text style={[styles.vehicleCardText, { color: '#DC2626', fontSize: 13 }]}>
+              Vehicle KYC Rejected — Tap a vehicle below to edit and resubmit for KYC.
+            </Text>
+          </View>
+        ) : null}
+
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : savedVehicles.length > 0 ? (
@@ -213,13 +237,14 @@ const ManageVehiclesScreen: React.FC = () => {
               style={({ pressed }) => [
                 styles.vehicleCard,
                 { borderColor: palette.border, backgroundColor: palette.surface },
-                pressed && styles.pressed,
+                pressed && !isApproved && styles.pressed,
               ]}
               onPress={() => openSavedVehicle(item)}
               accessibilityRole="button"
             >
               <Text style={[styles.vehicleCardText, { color: palette.text }]}>
                 Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
+                {isRejected ? ' — Tap to Resubmit for KYC' : isApproved ? ' (Approved)' : ''}
               </Text>
             </Pressable>
           ))

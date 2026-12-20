@@ -122,7 +122,8 @@ const BankKycViewScreen: React.FC = () => {
 
   const isApproved = onboardingStatus === 'approved';
   const isRejected = onboardingStatus === 'rejected';
-  const isEditable = !hasSavedBank || (isRejected && isResubmitting);
+  const canEditExisting = isRejected || isApproved;
+  const isEditable = !hasSavedBank || (canEditExisting && isResubmitting);
 
   const ifscIsValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifscCode.trim());
   const accountNumberIsValid =
@@ -159,7 +160,9 @@ const BankKycViewScreen: React.FC = () => {
       });
       setHasSavedBank(true);
       setIsResubmitting(false);
-      setOnboardingStatus('pending_verification');
+      if (!isApproved) {
+        setOnboardingStatus('pending_verification');
+      }
       setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save bank details');
@@ -187,10 +190,10 @@ const BankKycViewScreen: React.FC = () => {
                   Bank KYC Rejected — Tap Resubmit below to update your bank details.
                 </Text>
               </View>
-            ) : isApproved ? (
+            ) : isApproved && !isResubmitting ? (
               <View style={styles.infoBlock}>
                 <Text style={[styles.infoText, { fontWeight: '700' }]}>
-                  Bank KYC Approved — Details are locked and verified.
+                  Bank KYC Approved — You can still edit your bank details if needed.
                 </Text>
               </View>
             ) : null}
@@ -248,7 +251,7 @@ const BankKycViewScreen: React.FC = () => {
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {isRejected && !isResubmitting ? (
+            {canEditExisting && !isResubmitting ? (
               <Pressable
                 style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
                 onPress={() => {
@@ -257,7 +260,9 @@ const BankKycViewScreen: React.FC = () => {
                 }}
                 accessibilityRole="button"
               >
-                <Text style={styles.continueButtonText}>RESUBMIT</Text>
+                <Text style={styles.continueButtonText}>
+                  {isApproved ? 'EDIT BANK DETAILS' : 'RESUBMIT'}
+                </Text>
               </Pressable>
             ) : isEditable ? (
               <Pressable
@@ -274,7 +279,11 @@ const BankKycViewScreen: React.FC = () => {
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.continueButtonText}>
-                    {isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE BANK KYC'}
+                    {isResubmitting
+                      ? isApproved
+                        ? 'SAVE BANK DETAILS'
+                        : 'SUBMIT FOR APPROVAL'
+                      : 'SAVE BANK KYC'}
                   </Text>
                 )}
               </Pressable>

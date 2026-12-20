@@ -89,6 +89,42 @@ adminRouter.get('/drivers', validate({ query: listDriversQuerySchema }), async (
   }
 });
 
+adminRouter.get('/crew', async (_req, res, next) => {
+  try {
+    const crew = await prisma.driverProfile.findMany({
+      where: {
+        onboardingStatus: { not: 'draft' },
+        kyc: { is: { verified: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        kyc: true,
+        bank: true,
+        vehicles: { orderBy: { createdAt: 'asc' } },
+        documents: {
+          select: {
+            id: true,
+            field: true,
+            fileName: true,
+            mimeType: true,
+            verified: true,
+            updatedAt: true,
+          },
+        },
+      },
+    });
+
+    res.json({
+      crew: crew.map((d) => ({
+        ...d,
+        email: d.email?.endsWith('@drivers.happycrew.in') ? null : d.email,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/drivers/:id', validate({ params: driverIdParamSchema }), async (req, res, next) => {
   try {
     const id = String(req.params.id);
@@ -173,6 +209,23 @@ adminRouter.patch(
     try {
       const id = String(req.params.id);
       const { onboardingStatus } = req.body;
+
+      if (onboardingStatus === 'approved') {
+        const current = await prisma.driverProfile.findUnique({
+          where: { id },
+          select: { kyc: { select: { verified: true } } },
+        });
+        if (!current) {
+          throw new AppError(404, 'Driver not found', 'DRIVER_NOT_FOUND');
+        }
+        if (!current.kyc?.verified) {
+          throw new AppError(
+            400,
+            'Personal KYC must be verified before approving driver.',
+            'PERSONAL_KYC_NOT_VERIFIED',
+          );
+        }
+      }
 
       const driver = await prisma.driverProfile.update({
         where: { id },

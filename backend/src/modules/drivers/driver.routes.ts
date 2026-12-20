@@ -288,12 +288,8 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       }),
     ]);
 
-    if (profile?.onboardingStatus === 'approved') {
-      throw new AppError(403, 'Bank Account KYC has already been approved and cannot be edited.', 'BANK_LOCKED');
-    }
-
-    if (existing?.locked && profile?.onboardingStatus !== 'rejected') {
-      throw new AppError(403, 'Bank Account KYC has already been submitted and locked.', 'BANK_LOCKED');
+    if (existing?.locked && profile?.onboardingStatus === 'pending_verification') {
+      throw new AppError(403, 'Bank Account KYC is pending verification and cannot be edited.', 'BANK_LOCKED');
     }
 
     let resolvedAccountNumber = accountNumber;
@@ -375,10 +371,20 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 5);
     const vehicleData = buildVehicleData(req.body);
 
-    const existing = await prisma.driverVehicle.findFirst({
-      where: { driverId, category: vehicleData.category },
-      select: { id: true },
-    });
+    const [profile, existing] = await Promise.all([
+      prisma.driverProfile.findUnique({
+        where: { id: driverId },
+        select: { onboardingStatus: true },
+      }),
+      prisma.driverVehicle.findFirst({
+        where: { driverId, category: vehicleData.category },
+        select: { id: true },
+      }),
+    ]);
+
+    if (existing && profile?.onboardingStatus === 'approved') {
+      throw new AppError(403, 'Vehicle details have already been approved and cannot be edited.', 'VEHICLE_LOCKED');
+    }
 
     const vehicle = await prisma.$transaction(async (tx) => {
       const saved = existing
@@ -394,6 +400,13 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
       await onboardingProgressService.markStepCompleted(driverId, 5, tx);
       return saved;
     });
+
+    if (profile?.onboardingStatus === 'rejected') {
+      await prisma.driverProfile.update({
+        where: { id: driverId },
+        data: { onboardingStatus: 'pending_verification' },
+      });
+    }
 
     res.json({ vehicle });
   } catch (err) {
