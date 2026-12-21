@@ -4,15 +4,47 @@ import { ThemePalette, useTheme } from '../context/ThemeContext';
 
 type StyleMap = Record<string, ViewStyle | TextStyle>;
 
-const normalized = (value: unknown) =>
-  typeof value === 'string' ? value.toUpperCase() : '';
+const NEUTRAL_HEX = new Set([
+  '#444444',
+  '#555555',
+  '#666666',
+  '#777777',
+  '#888888',
+  '#999999',
+  '#AAAAAA',
+  '#BBBBBB',
+  '#C7C1C1',
+  '#CCCCCC',
+  '#CFCFCF',
+  '#DDDDDD',
+  '#E5E5E5',
+  '#EEEEEE',
+  '#EFEFEF',
+  '#F1F1F1',
+  '#F2F2F2',
+  '#F5F5F5',
+  '#F7F7F7',
+  '#FAFAFA',
+]);
+
+function expandHexColor(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim().toUpperCase();
+  if (trimmed === 'BLACK') return '#000000';
+  if (trimmed === 'WHITE') return '#FFFFFF';
+  const shortMatch = /^#([0-9A-F]{3})$/.exec(trimmed);
+  if (shortMatch) {
+    const [r, g, b] = shortMatch[1].split('');
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return trimmed;
+}
 
 function themedColor(property: string, value: unknown, palette: ThemePalette): unknown {
-  const color = normalized(value);
+  const color = expandHexColor(value);
   const isDarkInk = color === '#000000' || color === '#111111';
   const isWhite = color === '#FFFFFF';
-  const isNeutral = /^#(?:[0-9A-F]{6})$/.test(color) &&
-    new Set(['#444444', '#555555', '#666666', '#777777', '#888888', '#999999', '#AAAAAA', '#BBBBBB', '#CCCCCC', '#DDDDDD', '#E5E5E5', '#EEEEEE', '#F1F1F1', '#F2F2F2', '#F5F5F5']).has(color);
+  const isNeutral = /^#[0-9A-F]{6}$/.test(color) && NEUTRAL_HEX.has(color);
 
   if (property === 'backgroundColor') {
     if (isDarkInk) return palette.inverseBackground;
@@ -20,7 +52,7 @@ function themedColor(property: string, value: unknown, palette: ThemePalette): u
     if (isNeutral) return palette.subtleSurface;
   }
 
-  if (property === 'color') {
+  if (property === 'color' || property === 'textDecorationColor') {
     if (isDarkInk) return palette.text;
     if (isWhite) return palette.inverseText;
     if (isNeutral) return palette.mutedText;
@@ -28,6 +60,10 @@ function themedColor(property: string, value: unknown, palette: ThemePalette): u
 
   if (property.toLowerCase().includes('border') && property.toLowerCase().includes('color')) {
     if (isDarkInk || isWhite || isNeutral) return palette.border;
+  }
+
+  if (property === 'shadowColor' && (isDarkInk || isWhite)) {
+    return palette.text;
   }
 
   return value;

@@ -24,6 +24,7 @@ export type AuthStackParamList = {
   Home: undefined;
   Profile: undefined;
   Account: undefined;
+  Settings: undefined;
   KycHub: undefined;
   PersonalKycView: undefined;
   ManageVehicles: undefined;

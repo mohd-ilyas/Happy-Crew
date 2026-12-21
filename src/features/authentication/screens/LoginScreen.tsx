@@ -18,7 +18,6 @@ import { useNavigation } from '@react-navigation/native';
 import {
   AudioButton,
   PasswordVisibilityButton,
-  ThemeButton,
 } from '../../../components/icons/HeaderIcons';
 import { useLang } from '../../../context/LangContext';
 import { LANGUAGES } from '../../../localization';
@@ -42,7 +41,7 @@ const MUTED = '#777777';
 const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { lang, setLang, t } = useLang();
-  const { palette } = useTheme();
+  const { mode, palette } = useTheme();
   const {
     setForm,
     setCrewId,
@@ -216,18 +215,20 @@ const LoginScreen: React.FC = () => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
+          <View
+            style={[
+              styles.header,
+              { backgroundColor: '#000000' },
+              mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
+            ]}
+          >
             <Pressable
-              style={styles.languageButton}
+              style={[styles.languageButton, { backgroundColor: palette.surface }]}
               onPress={() => setShowLanguageModal(true)}
               accessibilityLabel={t('selectLanguageAccessibility')}
             >
-              <Text style={styles.languageText}>{languageLabel}</Text>
+              <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
             </Pressable>
-
-            <View style={styles.themeFrame}>
-              <ThemeButton />
-            </View>
 
             <View style={styles.headerSpacer} />
 
@@ -237,8 +238,13 @@ const LoginScreen: React.FC = () => {
           </View>
 
           <View style={styles.brandArea}>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoText}>Happy{`\n`}Crew</Text>
+            <View
+              style={[
+                styles.logoBox,
+                { backgroundColor: '#000000', borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.logoText, { color: '#FFFFFF' }]}>Happy{`\n`}Crew</Text>
             </View>
             <Text style={styles.tagline}>{t('tagline').toUpperCase()}</Text>
           </View>
@@ -271,7 +277,7 @@ const LoginScreen: React.FC = () => {
                 accessibilityState={{ disabled: !mobileIsReady || otpSending }}
               >
                 {otpSending ? (
-                  <ActivityIndicator color={WHITE} size="small" />
+                  <ActivityIndicator color={palette.inverseText} size="small" />
                 ) : (
                   <Text style={styles.otpButtonText}>{t('getOtp').toUpperCase()}</Text>
                 )}
@@ -457,11 +463,6 @@ const baseStyles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.4,
-  },
-  themeFrame: {
-    marginLeft: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   audioFrame: {
     alignItems: 'center',

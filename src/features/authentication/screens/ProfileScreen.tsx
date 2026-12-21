@@ -9,6 +9,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest } from '../../../services/api';
+import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Profile'>;
@@ -60,6 +61,7 @@ const BottomIcon: React.FC<{
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
+  const styles = useThemedStyles(baseStyles);
   const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank, setServiceOption, setServiceTier, setVehicleCategory, resetAllSignUp } = useSignUp();
   const [driverName, setDriverName] = useState(form.fullName);
   const [crewId, setCrewId] = useState(contextCrewId);
@@ -246,7 +248,7 @@ const ProfileScreen: React.FC = () => {
             key={item}
             style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
             onPress={() => {
-              if (item === 'Settings') navigation.navigate('Account');
+              if (item === 'Settings') navigation.navigate('Settings');
               else if (item === 'Help') navigation.navigate('Help');
               else if (item === 'Terms & Conditions') navigation.navigate('Terms');
               else if (item === 'KYC') navigation.navigate('KycHub');
@@ -306,7 +308,7 @@ const ProfileScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     paddingHorizontal: 16,

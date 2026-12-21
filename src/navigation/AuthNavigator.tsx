@@ -18,6 +18,7 @@ import ReferralDetailsScreen from '../features/authentication/screens/ReferralDe
 import HomeScreen from '../features/authentication/screens/HomeScreen';
 import ProfileScreen from '../features/authentication/screens/ProfileScreen';
 import AccountScreen from '../features/authentication/screens/AccountScreen';
+import SettingsScreen from '../features/authentication/screens/SettingsScreen';
 import KycHubScreen from '../features/authentication/screens/KycHubScreen';
 import PersonalKycViewScreen from '../features/authentication/screens/PersonalKycViewScreen';
 import ManageVehiclesScreen from '../features/authentication/screens/ManageVehiclesScreen';
@@ -45,6 +46,7 @@ const AuthNavigator: React.FC = () => (
     <Stack.Screen name="Home" component={HomeScreen} />
     <Stack.Screen name="Profile" component={ProfileScreen} />
     <Stack.Screen name="Account" component={AccountScreen} />
+    <Stack.Screen name="Settings" component={SettingsScreen} />
     <Stack.Screen name="KycHub" component={KycHubScreen} />
     <Stack.Screen name="PersonalKycView" component={PersonalKycViewScreen} />
     <Stack.Screen name="ManageVehicles" component={ManageVehiclesScreen} />

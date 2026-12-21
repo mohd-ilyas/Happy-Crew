@@ -203,7 +203,7 @@ const ForgotPasswordScreen: React.FC = () => {
             accessibilityState={{ disabled: sending }}
           >
             {sending ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={palette.inverseText} />
             ) : (
               <Text style={s.continueBtnText}>{t('continue').toUpperCase()}</Text>
             )}

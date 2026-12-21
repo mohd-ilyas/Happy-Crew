@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useLang } from '../../../context/LangContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -26,6 +27,7 @@ type DriverSummary = {
 const OnboardingSubmitScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
+  const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const [submitting, setSubmitting] = useState(false);
   const [loadingSummary, setLoadingSummary] = useState(true);
@@ -123,7 +125,7 @@ const OnboardingSubmitScreen: React.FC = () => {
           accessibilityRole="button"
         >
           {submitting ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.inverseText} />
           ) : (
             <Text style={styles.continueButtonText}>FINISH REGISTRATION</Text>
           )}

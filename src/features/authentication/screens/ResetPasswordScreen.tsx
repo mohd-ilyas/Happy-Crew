@@ -193,7 +193,7 @@ const ResetPasswordScreen: React.FC = () => {
           accessibilityState={{ disabled: updating }}
         >
           {updating ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.inverseText} />
           ) : (
             <Text style={s.submitBtnText}>UPDATE PASSWORD</Text>
           )}

@@ -612,7 +612,7 @@ const VehicleDetailsScreen: React.FC = () => {
             accessibilityRole="button"
           >
             {saving ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={palette.inverseText} />
             ) : (
               <Text style={styles.continueButtonText}>
                 {fromManage ? 'SUBMIT FOR APPROVAL' : t('continue').toUpperCase()}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AudioButton, ThemeButton } from '../icons/HeaderIcons';
+import { AudioButton } from '../icons/HeaderIcons';
 import { LANGUAGES } from '../../localization';
 import { useLang } from '../../context/LangContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -8,25 +8,27 @@ import { useThemedStyles } from '../../theme/useThemedStyles';
 
 const LanguageAudioHeader: React.FC = () => {
   const { lang, setLang, t } = useLang();
-  const { palette } = useTheme();
+  const { mode, palette } = useTheme();
   const themedStyles = useThemedStyles(styles);
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
   const abbreviation = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
 
   return (
     <>
-      <View style={themedStyles.header}>
+      <View
+        style={[
+          styles.header,
+          mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
+        ]}
+      >
         <Pressable
-          style={themedStyles.languageButton}
+          style={[themedStyles.languageButton, { backgroundColor: palette.surface }]}
           onPress={() => setLanguagePickerVisible(true)}
           accessibilityRole="button"
           accessibilityLabel={t('selectLanguageAccessibility')}
         >
           <Text style={[themedStyles.languageText, { color: palette.text }]}>{abbreviation}</Text>
         </Pressable>
-        <View style={themedStyles.themeButton}>
-          <ThemeButton />
-        </View>
         <View style={styles.spacer} />
         <View style={themedStyles.audioButton}>
           <AudioButton />
@@ -87,11 +89,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  themeButton: {
-    marginLeft: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

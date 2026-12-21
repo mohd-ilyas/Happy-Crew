@@ -212,7 +212,7 @@ const ServiceSelectionScreen: React.FC = () => {
           accessibilityRole="button"
         >
           {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.inverseText} />
           ) : (
             <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
           )}

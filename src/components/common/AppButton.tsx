@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 
 import colors from '../../theme/colors';
+import { useTheme } from '../../context/ThemeContext';
+import { useThemedStyles } from '../../theme/useThemedStyles';
 
 interface AppButtonProps {
   title: string;
@@ -22,21 +24,23 @@ const AppButton: React.FC<AppButtonProps> = ({
   loading = false,
   disabled = false,
 }) => {
+  const { palette } = useTheme();
+  const themedStyles = useThemedStyles(styles);
   return (
     <Pressable
       style={({ pressed }) => [
-        styles.button,
-        pressed && styles.pressed,
-        (disabled || loading) && styles.disabled,
+        themedStyles.button,
+        pressed && themedStyles.pressed,
+        (disabled || loading) && themedStyles.disabled,
       ]}
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
     >
       {loading ? (
-        <ActivityIndicator color={colors.white} />
+        <ActivityIndicator color={palette.inverseText} />
       ) : (
-        <Text style={styles.buttonText}>
+        <Text style={themedStyles.buttonText}>
           {title}
         </Text>
       )}

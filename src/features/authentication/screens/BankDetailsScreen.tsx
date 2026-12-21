@@ -4,6 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
 import { useLang } from '../../../context/LangContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -17,6 +18,7 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'BankDetails'>;
 const BankDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
+  const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const { bank, setBank, documents, renderDocumentPicker } = useSignUp();
   const [saving, setSaving] = useState(false);
@@ -142,7 +144,7 @@ const BankDetailsScreen: React.FC = () => {
           accessibilityState={{ disabled: saving }}
         >
           {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.inverseText} />
           ) : (
             <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
           )}

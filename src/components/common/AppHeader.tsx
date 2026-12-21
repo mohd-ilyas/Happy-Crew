@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import { AudioButton, BackButton } from '../icons/HeaderIcons';
+import { useTheme } from '../../context/ThemeContext';
 
 interface AppHeaderProps {
   title: string;
@@ -18,6 +19,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   showAudio = true,
 }) => {
   const navigation = useNavigation();
+  const { mode, palette } = useTheme();
 
   const handleBack = () => {
     if (onBack) {
@@ -30,7 +32,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   };
 
   return (
-    <View style={styles.header}>
+    <View
+      style={[
+        styles.header,
+        mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
+      ]}
+    >
       <View style={styles.left}>
         {showBack ? <BackButton onPress={handleBack} accessibilityLabel="Back" /> : null}
         <Text style={styles.title} numberOfLines={1}>

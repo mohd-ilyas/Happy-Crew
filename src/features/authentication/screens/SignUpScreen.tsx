@@ -686,7 +686,7 @@ const SignUpScreen: React.FC = () => {
               accessibilityState={{ disabled: !mobileHasTenDigits || otpSending || mobileVerified }}
             >
               {otpSending ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={palette.inverseText} size="small" />
               ) : (
                 <Text style={styles.otpButtonText}>
                   {mobileVerified ? t('phoneVerified').toUpperCase() : t('getOtp').toUpperCase()}
@@ -720,7 +720,7 @@ const SignUpScreen: React.FC = () => {
                 accessibilityState={{ disabled: otpVerifying || mobileVerified }}
               >
                 {otpVerifying ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={palette.inverseText} size="small" />
                 ) : (
                   <Text style={styles.otpVerifyText}>
                     {mobileVerified ? t('phoneVerified').toUpperCase() : t('verifyOtp').toUpperCase()}
@@ -753,7 +753,7 @@ const SignUpScreen: React.FC = () => {
               accessibilityState={{ disabled: !emailIsValid || emailOtpSending || emailVerified }}
             >
               {emailOtpSending ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={palette.inverseText} size="small" />
               ) : (
                 <Text style={styles.otpButtonText}>
                   {emailVerified ? t('emailVerified').toUpperCase() : t('getOtp').toUpperCase()}
@@ -814,7 +814,7 @@ const SignUpScreen: React.FC = () => {
               accessibilityState={{ disabled: emailOtpVerifying || emailVerified }}
             >
               {emailOtpVerifying ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={palette.inverseText} size="small" />
               ) : (
                 <Text style={styles.otpVerifyText}>
                   {emailVerified ? t('emailVerified').toUpperCase() : t('verifyOtp').toUpperCase()}
@@ -1048,7 +1048,7 @@ const SignUpScreen: React.FC = () => {
           accessibilityState={{ disabled: !canContinueFromPersonalDetails || saving }}
         >
           {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.inverseText} />
           ) : (
             <Text style={styles.continueButtonText}>{t('saveContinueStep2').toUpperCase()}</Text>
           )}

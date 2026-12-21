@@ -13,10 +13,11 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import ScreenContainer from '../../../components/layout/ScreenContainer';
-import { AudioButton, BackButton, ThemeButton } from '../../../components/icons/HeaderIcons';
+import { AudioButton, BackButton } from '../../../components/icons/HeaderIcons';
 import { LANGUAGES, TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
 import { useAudioScreen } from '../../../context/AudioContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -47,6 +48,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { lang, setLang, t } = useLang();
+  const { mode, palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
     form,
@@ -158,25 +160,26 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
         style={styles.keyboardArea}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: '#000000' },
+            mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
+          ]}
+        >
           <View style={styles.headerLeading}>
             <BackButton
               onPress={handleBack}
               accessibilityLabel={t('goBackAccessibility')}
             />
             {!manageMode ? (
-              <>
-                <Pressable
-                  style={styles.languageButton}
-                  onPress={() => setShowLanguageModal(true)}
-                  accessibilityLabel={t('selectLanguageAccessibility')}
-                >
-                  <Text style={styles.languageText}>{languageLabel}</Text>
-                </Pressable>
-                <View style={styles.themeFrame}>
-                  <ThemeButton />
-                </View>
-              </>
+              <Pressable
+                style={[styles.languageButton, { backgroundColor: palette.surface }]}
+                onPress={() => setShowLanguageModal(true)}
+                accessibilityLabel={t('selectLanguageAccessibility')}
+              >
+                <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
+              </Pressable>
             ) : null}
           </View>
 
@@ -190,7 +193,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={t('skip')}
               >
-                <Text style={styles.skipButtonText}>{t('skip')}</Text>
+                <Text style={[styles.skipButtonText, { color: '#FFFFFF' }]}>{t('skip')}</Text>
               </Pressable>
             ) : null}
             {!manageMode ? (
@@ -424,13 +427,16 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
             <Text style={styles.languageTitle}>Do you want to logout?</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <Pressable
-                style={[styles.continueButton, { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#000000' }]}
+                style={[
+                  styles.continueButton,
+                  { flex: 1, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border },
+                ]}
                 onPress={() => setShowLogoutModal(false)}
                 disabled={loggingOut}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
               >
-                <Text style={[styles.continueButtonText, { color: '#000000' }]}>CANCEL</Text>
+                <Text style={[styles.continueButtonText, { color: palette.text }]}>CANCEL</Text>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [

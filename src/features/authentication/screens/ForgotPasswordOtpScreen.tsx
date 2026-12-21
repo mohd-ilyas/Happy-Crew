@@ -15,6 +15,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import LanguageAudioHeader from '../../../components/common/LanguageAudioHeader';
 import { useAudioScreen } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -28,6 +29,7 @@ const ForgotPasswordOtpScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const { t } = useLang();
+  const { palette } = useTheme();
   const s = useThemedStyles(baseStyles);
 
   const { channel, contact, resendAfterSeconds = 60 } = route.params;
@@ -156,7 +158,7 @@ const ForgotPasswordOtpScreen: React.FC = () => {
           accessibilityState={{ disabled: !canVerify }}
         >
           {verifying ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.inverseText} />
           ) : (
             <Text style={s.verifyBtnText}>{t('verifyOtp').toUpperCase()}</Text>
           )}

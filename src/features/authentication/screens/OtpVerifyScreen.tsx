@@ -17,6 +17,7 @@ import LanguageAudioHeader from '../../../components/common/LanguageAudioHeader'
 import { useAudioScreen } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -33,6 +34,7 @@ const OtpVerifyScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const { t } = useLang();
+  const { palette } = useTheme();
   const s = useThemedStyles(baseStyles);
   const {
     setForm,
@@ -254,7 +256,7 @@ const OtpVerifyScreen: React.FC = () => {
             accessibilityState={{ disabled: !canVerify }}
           >
             {verifying ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={palette.inverseText} />
             ) : (
               <Text style={s.verifyBtnText}>Continue  →</Text>
             )}

@@ -12,6 +12,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, showAlert } from '../../../services/api';
+import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
@@ -79,7 +80,8 @@ const BottomIcon: React.FC<{
 
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { palette } = useTheme();
+  const { mode, palette } = useTheme();
+  const themedStyles = useThemedStyles(styles);
   const { t } = useLang();
   const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
   const [activeTab, setActiveTab] = useState<TabKey>('home');
@@ -239,37 +241,40 @@ const HomeScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
+      <View
+        style={[
+          styles.header,
+          mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
+        ]}
+      >
+        <View style={styles.headerSpacerLeft} />
+        <View style={styles.brandArea}>
+          <View style={styles.brandBox}>
+            <Text style={styles.brand}>Happy{'\n'}Crew</Text>
+          </View>
+          <Text style={styles.tagline}>
+            {t('tagline').toUpperCase()}
+          </Text>
+        </View>
+        <View style={styles.headerActions}>
+          <AudioButton />
+          <Pressable
+            style={[styles.bellFrame, { backgroundColor: palette.surface }]}
+            onPress={() => setShowNotificationsModal(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <BellIcon color={palette.text} />
+            <View style={[styles.bellDot, { backgroundColor: palette.text }]} />
+          </Pressable>
+        </View>
+      </View>
+
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <View style={styles.brandArea}>
-            <View style={[styles.brandBox, { borderColor: palette.border }]}>
-              <Text style={styles.brand}>Happy{'\n'}Crew</Text>
-            </View>
-            <Text style={[styles.tagline, { color: palette.text }]}>
-              {t('tagline').toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <View style={[styles.speakerFrame, { borderColor: palette.border }]}>
-              <View style={styles.speakerButton}>
-                <AudioButton />
-              </View>
-            </View>
-            <Pressable
-              style={[styles.bellFrame, { borderColor: palette.border }]}
-              onPress={() => setShowNotificationsModal(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-            >
-              <BellIcon color={palette.text} />
-              <View style={[styles.bellDot, { backgroundColor: palette.text }]} />
-            </Pressable>
-          </View>
-        </View>
 
         <View style={styles.welcomeRow}>
           <View style={styles.welcome}>
@@ -288,7 +293,7 @@ const HomeScreen: React.FC = () => {
             <Text
               style={[
                 styles.toggleLabel,
-                { color: isOnline ? palette.text : '#777777' },
+                { color: isOnline ? palette.text : palette.mutedText },
                 isOnline && styles.toggleLabelActive,
               ]}
             >
@@ -299,7 +304,7 @@ const HomeScreen: React.FC = () => {
                 styles.toggleTrack,
                 {
                   borderColor: palette.border,
-                  backgroundColor: isOnline ? palette.background : '#E5E5E5',
+                  backgroundColor: isOnline ? palette.background : palette.subtleSurface,
                 },
               ]}
               onPress={handleToggleOnline}
@@ -313,7 +318,7 @@ const HomeScreen: React.FC = () => {
                   styles.toggleThumb,
                   {
                     borderColor: palette.border,
-                    backgroundColor: isOnline ? palette.text : '#FFFFFF',
+                    backgroundColor: isOnline ? palette.text : palette.surface,
                   },
                   isOnline ? styles.toggleThumbLeft : styles.toggleThumbRight,
                 ]}
@@ -322,7 +327,7 @@ const HomeScreen: React.FC = () => {
             <Text
               style={[
                 styles.toggleLabel,
-                { color: !isOnline ? palette.text : '#777777' },
+                { color: !isOnline ? palette.text : palette.mutedText },
                 !isOnline && styles.toggleLabelActive,
               ]}
             >
@@ -332,7 +337,12 @@ const HomeScreen: React.FC = () => {
         </View>
 
         <View style={styles.messageContainer}>
-          <View style={[styles.statusCard, { borderColor: palette.border }]}>
+          <View
+            style={[
+              styles.statusCard,
+              { borderColor: palette.border, backgroundColor: palette.surface },
+            ]}
+          >
             {activeTab === 'history' ? (
               <>
                 <Text style={[styles.verificationTitle, { color: palette.text }]}>
@@ -439,11 +449,11 @@ const HomeScreen: React.FC = () => {
               </Text>
             </View>
             <Pressable
-              style={styles.notificationCloseButton}
+              style={themedStyles.notificationCloseButton}
               onPress={() => setShowNotificationsModal(false)}
               accessibilityRole="button"
             >
-              <Text style={styles.notificationCloseText}>CLOSE</Text>
+              <Text style={themedStyles.notificationCloseText}>CLOSE</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -455,31 +465,39 @@ const HomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingHorizontal: 16,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
+    paddingHorizontal: 16,
+    paddingTop: 18,
     paddingBottom: 16,
   },
   header: {
-    minHeight: 56,
-    marginTop: 12,
-    marginBottom: 20,
+    minHeight: 72,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#000000',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+    justifyContent: 'space-between',
+  },
+  headerSpacerLeft: {
+    width: 96,
   },
   brandArea: {
     alignItems: 'center',
   },
   brandBox: {
-    width: 76,
-    height: 46,
-    borderWidth: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    borderRadius: 6,
     backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
@@ -487,49 +505,38 @@ const styles = StyleSheet.create({
   brand: {
     color: '#FFFFFF',
     fontSize: 13,
-    lineHeight: 13,
+    lineHeight: 14,
     fontWeight: '800',
     textAlign: 'center',
   },
   tagline: {
-    width: 100,
     marginTop: 4,
-    fontSize: 6,
-    lineHeight: 7,
+    color: '#FFFFFF',
+    fontSize: 6.5,
+    lineHeight: 8,
     fontWeight: '700',
-    letterSpacing: 0.6,
+    letterSpacing: 0.7,
     textAlign: 'center',
   },
   headerActions: {
-    position: 'absolute',
-    right: 0,
+    width: 96,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 6,
-  },
-  speakerFrame: {
-    width: 38,
-    height: 38,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  speakerButton: {
-    transform: [{ scale: 0.72 }],
+    justifyContent: 'flex-end',
+    columnGap: 8,
   },
   bellFrame: {
-    width: 38,
-    height: 38,
-    borderWidth: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   bellDot: {
     position: 'absolute',
-    top: 6,
-    right: 7,
+    top: 9,
+    right: 10,
     width: 6,
     height: 6,
     borderRadius: 3,
@@ -609,6 +616,7 @@ const styles = StyleSheet.create({
     maxWidth: 250,
   },
   bottomArea: {
+    paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 6,
   },

@@ -17,11 +17,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
-import { ThemeButton } from '../../../components/icons/HeaderIcons';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest, requireSessionToken } from '../../../services/api';
+import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
 
@@ -52,19 +52,23 @@ const AccountField: React.FC<AccountFieldProps> = ({
   editable = false,
   placeholder = 'Not provided',
   onChangeText,
-}) => (
-  <View style={styles.field}>
-    <Text style={styles.label}>{label.toUpperCase()}</Text>
-    <TextInput
-      style={[styles.input, editable && styles.editableInput]}
-      value={value}
-      editable={editable}
-      onChangeText={onChangeText}
-      placeholder={editable ? placeholder : 'Not provided'}
-      placeholderTextColor="#777"
-    />
-  </View>
-);
+}) => {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(baseStyles);
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label.toUpperCase()}</Text>
+      <TextInput
+        style={[styles.input, editable && styles.editableInput]}
+        value={value}
+        editable={editable}
+        onChangeText={onChangeText}
+        placeholder={editable ? placeholder : 'Not provided'}
+        placeholderTextColor={palette.placeholder}
+      />
+    </View>
+  );
+};
 
 const AccountDateField: React.FC<{
   label: string;
@@ -72,6 +76,8 @@ const AccountDateField: React.FC<{
   editable: boolean;
   onChangeText: (value: string) => void;
 }> = ({ label, value, editable, onChangeText }) => {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(baseStyles);
   const [showCalendar, setShowCalendar] = useState(false);
   const parsedDate = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
   const baseDate = parsedDate
@@ -113,7 +119,7 @@ const AccountDateField: React.FC<{
             onChangeText(formatted);
           }}
           placeholder={editable ? 'dd/mm/yyyy' : 'Not provided'}
-          placeholderTextColor="#777"
+          placeholderTextColor={palette.placeholder}
           keyboardType="number-pad"
           maxLength={10}
           accessibilityLabel={label}
@@ -136,7 +142,7 @@ const AccountDateField: React.FC<{
           <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
             <Path
               d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
-              stroke="#000"
+              stroke={palette.text}
               strokeWidth={1.8}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -211,6 +217,7 @@ const AccountDateField: React.FC<{
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { palette } = useTheme();
+  const styles = useThemedStyles(baseStyles);
   const { form, setForm, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
   const [profile, setProfile] = useState<AccountProfile>({
     fullName: form.fullName,
@@ -294,7 +301,7 @@ const AccountScreen: React.FC = () => {
             .then((res) => {
               if (active) setProfilePhotoUrl(res.viewUrl);
             })
-            .catch(() => {});
+            .catch(() => { });
         }
         const dobDate = driver.dob ? new Date(driver.dob) : null;
         const formattedDob = dobDate
@@ -546,9 +553,9 @@ const AccountScreen: React.FC = () => {
             body: {
               ...(canEditIdentityFields
                 ? {
-                    fullName: profile.fullName.trim(),
-                    dob: profile.dateOfBirth.trim() || undefined,
-                  }
+                  fullName: profile.fullName.trim(),
+                  dob: profile.dateOfBirth.trim() || undefined,
+                }
                 : {}),
               languages: languages.length > 0 ? languages : undefined,
             },
@@ -557,9 +564,9 @@ const AccountScreen: React.FC = () => {
             ...prev,
             ...(canEditIdentityFields
               ? {
-                  fullName: profile.fullName.trim(),
-                  dob: profile.dateOfBirth.trim(),
-                }
+                fullName: profile.fullName.trim(),
+                dob: profile.dateOfBirth.trim(),
+              }
               : {}),
             languages: profile.languagesKnown,
           }));
@@ -628,17 +635,14 @@ const AccountScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable
-            style={styles.back}
-            onPress={() => navigation.goBack()}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <Text style={styles.backText}>←</Text>
-          </Pressable>
-          <ThemeButton />
-        </View>
+        <Pressable
+          style={styles.back}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Text style={styles.backText}>←</Text>
+        </Pressable>
         <Pressable
           style={styles.saveButton}
           onPress={handleEditSavePress}
@@ -699,7 +703,7 @@ const AccountScreen: React.FC = () => {
               value={profile.mobileNumber}
               editable={false}
               placeholder="Not provided"
-              placeholderTextColor="#777"
+              placeholderTextColor={palette.placeholder}
             />
             <Pressable
               style={styles.saveButton}
@@ -720,7 +724,7 @@ const AccountScreen: React.FC = () => {
               value={profile.email}
               editable={false}
               placeholder="Not provided"
-              placeholderTextColor="#777"
+              placeholderTextColor={palette.placeholder}
             />
             <Pressable
               style={styles.saveButton}
@@ -835,7 +839,7 @@ const AccountScreen: React.FC = () => {
               value={currentPassword}
               onChangeText={setCurrentPassword}
               placeholder="Enter current password"
-              placeholderTextColor="#777"
+              placeholderTextColor={palette.placeholder}
               secureTextEntry
               autoCapitalize="none"
             />
@@ -846,7 +850,7 @@ const AccountScreen: React.FC = () => {
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter new password"
-              placeholderTextColor="#777"
+              placeholderTextColor={palette.placeholder}
               secureTextEntry
               autoCapitalize="none"
             />
@@ -857,7 +861,7 @@ const AccountScreen: React.FC = () => {
               value={confirmNewPassword}
               onChangeText={setConfirmNewPassword}
               placeholder="Re-enter new password"
-              placeholderTextColor="#777"
+              placeholderTextColor={palette.placeholder}
               secureTextEntry
               autoCapitalize="none"
             />
@@ -925,7 +929,7 @@ const AccountScreen: React.FC = () => {
                 placeholder={
                   contactModalKind === 'mobile' ? '10-digit mobile number' : 'name@example.com'
                 }
-                placeholderTextColor="#777"
+                placeholderTextColor={palette.placeholder}
                 keyboardType={contactModalKind === 'mobile' ? 'phone-pad' : 'email-address'}
                 autoCapitalize="none"
                 maxLength={contactModalKind === 'mobile' ? 10 : 120}
@@ -940,7 +944,7 @@ const AccountScreen: React.FC = () => {
                 accessibilityRole="button"
               >
                 {contactSending ? (
-                  <ActivityIndicator color="#000000" size="small" />
+                  <ActivityIndicator color={palette.inverseText} size="small" />
                 ) : (
                   <Text style={styles.saveText}>
                     {contactVerified ? 'VERIFIED' : 'SEND OTP'}
@@ -961,7 +965,7 @@ const AccountScreen: React.FC = () => {
                       setContactError('');
                     }}
                     placeholder="6-digit OTP"
-                    placeholderTextColor="#777"
+                    placeholderTextColor={palette.placeholder}
                     keyboardType="number-pad"
                     maxLength={6}
                   />
@@ -979,7 +983,7 @@ const AccountScreen: React.FC = () => {
 
                 <View style={{ alignItems: 'flex-end', marginBottom: 8 }}>
                   {contactCountdown > 0 ? (
-                    <Text style={{ fontSize: 11, color: '#666666' }}>
+                    <Text style={{ fontSize: 11, color: palette.mutedText }}>
                       {`Resend OTP in ${contactCountdown}s`}
                     </Text>
                   ) : (
@@ -988,7 +992,7 @@ const AccountScreen: React.FC = () => {
                       disabled={contactSending}
                       accessibilityRole="button"
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: palette.text, textDecorationLine: 'underline' }}>
                         Resend OTP
                       </Text>
                     </Pressable>
@@ -1002,7 +1006,7 @@ const AccountScreen: React.FC = () => {
                 ✓ Verified
               </Text>
             ) : contactStatus ? (
-              <Text style={{ fontSize: 11, color: '#555555', marginBottom: 8 }}>
+              <Text style={{ fontSize: 11, color: palette.mutedText, marginBottom: 8 }}>
                 {contactStatus}
               </Text>
             ) : null}
@@ -1039,7 +1043,7 @@ const AccountScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF' },
   scrollView: { flex: 1 },
   topBar: {
