@@ -367,14 +367,22 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
         }),
         tx.driverKyc.findUnique({
           where: { driverId },
-          select: { aadhaarNumber: true, panNumber: true, verified: true },
+          select: { aadhaarNumber: true, panNumber: true, verified: true, kycStatus: true },
         }),
       ]);
 
-      if (profile?.onboardingStatus === 'approved' || existing?.verified) {
+      if (existing?.kycStatus === 'approved' || existing?.verified) {
         throw new AppError(
           403,
           'Personal KYC has already been approved and cannot be edited.',
+          'KYC_LOCKED',
+        );
+      }
+
+      if (existing?.kycStatus === 'pending' && profile?.onboardingStatus !== 'draft') {
+        throw new AppError(
+          403,
+          'Personal KYC is pending verification and cannot be edited.',
           'KYC_LOCKED',
         );
       }
@@ -403,14 +411,18 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
           aadhaarNumber: resolvedAadhaar,
           panNumber: resolvedPan,
           drivingLicenseNumber,
+          kycStatus: 'pending',
+          rejectionReason: null,
         },
         update: {
           aadhaarNumber: resolvedAadhaar,
           panNumber: resolvedPan,
           drivingLicenseNumber,
           verified: false,
+          kycStatus: 'pending',
+          rejectionReason: null,
         },
-        select: { id: true, drivingLicenseNumber: true, verified: true, updatedAt: true },
+        select: { id: true, drivingLicenseNumber: true, verified: true, kycStatus: true, updatedAt: true },
       });
 
       await onboardingProgressService.markStepCompleted(driverId, 2, tx);
@@ -449,11 +461,14 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       }),
       prisma.driverBankDetails.findUnique({
         where: { driverId },
-        select: { accountNumber: true, locked: true },
+        select: { accountNumber: true, locked: true, kycStatus: true },
       }),
     ]);
 
-    if (existing?.locked && profile?.onboardingStatus === 'pending_verification') {
+    if (
+      existing?.locked &&
+      (existing.kycStatus === 'pending' || profile?.onboardingStatus === 'pending_verification')
+    ) {
       throw new AppError(403, 'Bank Account KYC is pending verification and cannot be edited.', 'BANK_LOCKED');
     }
 
@@ -477,6 +492,8 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           bankName,
           branchName: branchName || null,
           locked: Boolean(lockAfterSubmit),
+          kycStatus: 'pending',
+          rejectionReason: null,
         },
         update: {
           upiId: upiId || null,
@@ -485,9 +502,11 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           ifscCode,
           bankName,
           branchName: branchName || null,
+          kycStatus: 'pending',
+          rejectionReason: null,
           ...(lockAfterSubmit ? { locked: true } : {}),
         },
-        select: { id: true, bankName: true, ifscCode: true, locked: true, updatedAt: true },
+        select: { id: true, bankName: true, ifscCode: true, locked: true, kycStatus: true, updatedAt: true },
       });
       await onboardingProgressService.markStepCompleted(driverId, 3, tx);
       return saved;
@@ -543,17 +562,14 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
       }),
       prisma.driverVehicle.findFirst({
         where: { driverId, category: vehicleData.category },
-        select: { id: true },
+        select: { id: true, kycStatus: true },
       }),
     ]);
 
-    if (
-      existing &&
-      (profile?.onboardingStatus === 'approved' || profile?.onboardingStatus === 'pending_verification')
-    ) {
+    if (existing && (existing.kycStatus === 'approved' || existing.kycStatus === 'pending')) {
       throw new AppError(
         403,
-        profile.onboardingStatus === 'approved'
+        existing.kycStatus === 'approved'
           ? 'Vehicle details have already been approved and cannot be edited.'
           : 'Vehicle details are pending verification and cannot be edited.',
         'VEHICLE_LOCKED',
@@ -564,12 +580,12 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
       const saved = existing
         ? await tx.driverVehicle.update({
             where: { id: existing.id },
-            data: vehicleData,
-            select: { id: true, category: true, ownershipType: true, updatedAt: true },
+            data: { ...vehicleData, kycStatus: 'pending', rejectionReason: null },
+            select: { id: true, category: true, ownershipType: true, kycStatus: true, updatedAt: true },
           })
         : await tx.driverVehicle.create({
-            data: { driverId, ...vehicleData },
-            select: { id: true, category: true, ownershipType: true, updatedAt: true },
+            data: { driverId, ...vehicleData, kycStatus: 'pending', rejectionReason: null },
+            select: { id: true, category: true, ownershipType: true, kycStatus: true, updatedAt: true },
           });
       await onboardingProgressService.markStepCompleted(driverId, 5, tx);
       return saved;

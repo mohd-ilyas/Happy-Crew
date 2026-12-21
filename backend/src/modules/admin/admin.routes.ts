@@ -9,7 +9,9 @@ import { validate } from '../../middleware/validate.js';
 import {
   driverIdParamSchema,
   listDriversQuerySchema,
+  sectionStatusSchema,
   updateStatusSchema,
+  vehicleActionParamsSchema,
   verifyDocumentParamsSchema,
   verifyDocumentSchema,
   verifyKycSchema,
@@ -100,7 +102,10 @@ adminRouter.get('/crew', async (_req, res, next) => {
       include: {
         kyc: true,
         bank: true,
-        vehicles: { orderBy: { createdAt: 'asc' } },
+        vehicles: {
+          where: { kycStatus: 'approved' },
+          orderBy: { createdAt: 'asc' },
+        },
         documents: {
           select: {
             id: true,
@@ -133,7 +138,10 @@ adminRouter.get('/drivers/:id', validate({ params: driverIdParamSchema }), async
       include: {
         kyc: true,
         bank: true,
-        vehicles: { orderBy: { createdAt: 'asc' } },
+        vehicles: {
+          where: { kycStatus: 'approved' },
+          orderBy: { createdAt: 'asc' },
+        },
         documents: {
           orderBy: { field: 'asc' },
           select: {
@@ -257,15 +265,92 @@ adminRouter.patch(
   async (req, res, next) => {
     try {
       const id = String(req.params.id);
-      const { verified } = req.body;
+      const { verified, status, rejectionReason } = req.body;
+      const nextStatus = status ?? (verified ? 'approved' : 'rejected');
+      const nextVerified = nextStatus === 'approved';
 
       const kyc = await prisma.driverKyc.update({
         where: { driverId: id },
-        data: { verified },
-        select: { id: true, driverId: true, verified: true, updatedAt: true },
+        data: {
+          verified: nextVerified,
+          kycStatus: nextStatus,
+          rejectionReason: nextStatus === 'rejected' ? rejectionReason ?? null : null,
+        },
+        select: { id: true, driverId: true, verified: true, kycStatus: true, updatedAt: true },
       });
 
+      if (nextStatus === 'rejected') {
+        await prisma.driverProfile.update({
+          where: { id },
+          data: { onboardingStatus: 'rejected' },
+        });
+      }
+
       res.json({ kyc });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/drivers/:id/bank',
+  validate({ params: driverIdParamSchema, body: sectionStatusSchema }),
+  async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const { status, rejectionReason } = req.body;
+
+      const bank = await prisma.driverBankDetails.update({
+        where: { driverId: id },
+        data: {
+          kycStatus: status,
+          rejectionReason: status === 'rejected' ? rejectionReason ?? null : null,
+        },
+        select: { id: true, driverId: true, kycStatus: true, updatedAt: true },
+      });
+
+      if (status === 'rejected') {
+        await prisma.driverProfile.update({
+          where: { id },
+          data: { onboardingStatus: 'rejected' },
+        });
+      }
+
+      res.json({ bank });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/drivers/:id/vehicles/:vehicleId',
+  validate({ params: vehicleActionParamsSchema, body: sectionStatusSchema }),
+  async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const vehicleId = String(req.params.vehicleId);
+      const { status, rejectionReason } = req.body;
+
+      const existing = await prisma.driverVehicle.findFirst({
+        where: { id: vehicleId, driverId: id },
+        select: { id: true },
+      });
+      if (!existing) {
+        throw new AppError(404, 'Vehicle not found', 'VEHICLE_NOT_FOUND');
+      }
+
+      const vehicle = await prisma.driverVehicle.update({
+        where: { id: vehicleId },
+        data: {
+          kycStatus: status,
+          rejectionReason: status === 'rejected' ? rejectionReason ?? null : null,
+        },
+        select: { id: true, driverId: true, category: true, kycStatus: true, updatedAt: true },
+      });
+
+      res.json({ vehicle });
     } catch (err) {
       next(err);
     }

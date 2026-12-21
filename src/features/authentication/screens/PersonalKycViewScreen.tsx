@@ -56,7 +56,7 @@ const PersonalKycViewScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [driverId, setDriverId] = useState<string | null>(null);
   const [hasSavedKyc, setHasSavedKyc] = useState(false);
-  const [kycVerified, setKycVerified] = useState(false);
+  const [kycStatus, setKycStatus] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -87,6 +87,26 @@ const PersonalKycViewScreen: React.FC = () => {
             if (nextStatus) {
               setOnboardingStatus(nextStatus);
               if (nextStatus === 'approved') {
+                setIsResubmitting(false);
+              }
+            }
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'driver_kyc',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          (payload) => {
+            if (!active) return;
+            const nextKycStatus = (payload.new as { kyc_status?: 'pending' | 'approved' | 'rejected' })
+              .kyc_status;
+            if (nextKycStatus) {
+              setKycStatus(nextKycStatus);
+              if (nextKycStatus === 'approved') {
                 setIsResubmitting(false);
               }
             }
@@ -130,6 +150,7 @@ const PersonalKycViewScreen: React.FC = () => {
                 panNumber: string;
                 drivingLicenseNumber: string;
                 verified?: boolean;
+                kycStatus?: 'pending' | 'approved' | 'rejected';
               } | null;
               documents: { field: string; fileName: string }[];
             };
@@ -145,7 +166,14 @@ const PersonalKycViewScreen: React.FC = () => {
 
           if (driver.kyc) {
             setHasSavedKyc(true);
-            setKycVerified(Boolean(driver.kyc.verified));
+            setKycStatus(
+              driver.kyc.kycStatus ??
+                (driver.kyc.verified || driver.onboardingStatus === 'approved'
+                  ? 'approved'
+                  : driver.onboardingStatus === 'rejected'
+                    ? 'rejected'
+                    : 'pending'),
+            );
             setIdentity({
               aadhaarNumber: driver.kyc.aadhaarNumber,
               panNumber: driver.kyc.panNumber,
@@ -153,7 +181,7 @@ const PersonalKycViewScreen: React.FC = () => {
             });
           } else {
             setHasSavedKyc(false);
-            setKycVerified(false);
+            setKycStatus('pending');
           }
         } catch {
           // Keep current state
@@ -184,8 +212,8 @@ const PersonalKycViewScreen: React.FC = () => {
     }
   };
 
-  const isApproved = onboardingStatus === 'approved';
-  const isRejected = onboardingStatus === 'rejected';
+  const isApproved = kycStatus === 'approved' || onboardingStatus === 'approved';
+  const isRejected = kycStatus === 'rejected' || (!isApproved && onboardingStatus === 'rejected');
   const isEditable = !hasSavedKyc || (isRejected && isResubmitting);
 
   const aadhaarIsValid =
@@ -233,6 +261,7 @@ const PersonalKycViewScreen: React.FC = () => {
       });
       setHasSavedKyc(true);
       setIsResubmitting(false);
+      setKycStatus('pending');
       setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {

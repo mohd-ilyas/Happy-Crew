@@ -54,6 +54,7 @@ type SavedVehicleItem = {
   rentalAgencyNumber?: string | null;
   rentalAgencyAddress?: string | null;
   agreementExpiryDate?: string | null;
+  kycStatus?: 'pending' | 'approved' | 'rejected';
 };
 
 function formatIsoToDdMmYyyy(iso?: string | null): string {
@@ -99,7 +100,6 @@ const ManageVehiclesScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [savedVehicles, setSavedVehicles] = useState<SavedVehicleItem[]>([]);
-  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
 
   useFocusEffect(
     useCallback(() => {
@@ -109,14 +109,12 @@ const ManageVehiclesScreen: React.FC = () => {
           const token = await requireSessionToken();
           const { driver } = await apiRequest<{
             driver: {
-              onboardingStatus: string;
               vehicles?: SavedVehicleItem[];
               vehicle?: SavedVehicleItem | null;
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
 
-          setOnboardingStatus(driver.onboardingStatus);
           const list = driver.vehicles ?? (driver.vehicle ? [driver.vehicle] : []);
           setSavedVehicles(list);
         } catch {
@@ -131,12 +129,10 @@ const ManageVehiclesScreen: React.FC = () => {
     }, []),
   );
 
-  const isApproved = onboardingStatus === 'approved';
-  const isRejected = onboardingStatus === 'rejected';
-  const isPending = onboardingStatus === 'pending_verification';
-  const isVehicleLocked = isApproved || isPending;
+  const rejectedVehicle = savedVehicles.find((v) => v.kycStatus === 'rejected');
 
   const openSavedVehicle = (item: SavedVehicleItem) => {
+    const isVehicleLocked = item.kycStatus !== 'rejected';
     resetVehicleDetails();
     const cat = CATEGORY_TO_FRONT[item.category] ?? 'twoWheeler';
     const own = OWNERSHIP_TO_FRONT[item.ownershipType] ?? 'own';
@@ -193,7 +189,10 @@ const ManageVehiclesScreen: React.FC = () => {
       if (formatted) updateVehicle(f, formatted);
     }
 
-    navigation.navigate('VehicleDetails', { fromManage: true, readOnly: isVehicleLocked });
+    navigation.navigate('VehicleDetails', {
+      fromManage: true,
+      readOnly: item.kycStatus !== 'rejected',
+    });
   };
 
   const handleAddVehicle = () => {
@@ -233,14 +232,14 @@ const ManageVehiclesScreen: React.FC = () => {
           </Text>
         )}
 
-        {isRejected && savedVehicles.length > 0 ? (
+        {rejectedVehicle ? (
           <Pressable
             style={({ pressed }) => [
               styles.addButton,
               { marginHorizontal: 0, borderColor: palette.border, backgroundColor: palette.text },
               pressed && styles.pressed,
             ]}
-            onPress={() => openSavedVehicle(savedVehicles[0])}
+            onPress={() => openSavedVehicle(rejectedVehicle)}
             accessibilityRole="button"
           >
             <Text style={[styles.addButtonText, { color: palette.background }]}>RESUBMIT</Text>

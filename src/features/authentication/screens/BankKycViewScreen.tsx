@@ -29,6 +29,7 @@ const BankKycViewScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [driverId, setDriverId] = useState<string | null>(null);
   const [hasSavedBank, setHasSavedBank] = useState(false);
+  const [bankStatus, setBankStatus] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,6 +61,23 @@ const BankKycViewScreen: React.FC = () => {
               if (nextStatus === 'approved') {
                 setIsResubmitting(false);
               }
+            }
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'driver_bank_details',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          (payload) => {
+            if (!active) return;
+            const nextBankStatus = (payload.new as { kyc_status?: 'pending' | 'approved' | 'rejected' })
+              .kyc_status;
+            if (nextBankStatus) {
+              setBankStatus(nextBankStatus);
             }
           },
         )
@@ -104,6 +122,7 @@ const BankKycViewScreen: React.FC = () => {
                 bankName: string;
                 branchName: string | null;
                 locked?: boolean;
+                kycStatus?: 'pending' | 'approved' | 'rejected';
               } | null;
             };
           }>('/api/drivers/me', { token });
@@ -112,6 +131,14 @@ const BankKycViewScreen: React.FC = () => {
           setOnboardingStatus(driver.onboardingStatus);
           if (driver.bank) {
             setHasSavedBank(true);
+            setBankStatus(
+              driver.bank.kycStatus ??
+                (driver.onboardingStatus === 'approved'
+                  ? 'approved'
+                  : driver.onboardingStatus === 'rejected'
+                    ? 'rejected'
+                    : 'pending'),
+            );
             setBank({
               upiId: driver.bank.upiId ?? '',
               bankAccountHolderName: driver.bank.accountHolderName,
@@ -140,8 +167,8 @@ const BankKycViewScreen: React.FC = () => {
     setErrorMessage('');
   };
 
-  const isApproved = onboardingStatus === 'approved';
-  const isRejected = onboardingStatus === 'rejected';
+  const isApproved = bankStatus === 'approved' || onboardingStatus === 'approved';
+  const isRejected = bankStatus === 'rejected' || (!isApproved && onboardingStatus === 'rejected');
   const canEditExisting = isRejected || isApproved;
   const isEditable = !hasSavedBank || (canEditExisting && isResubmitting);
 
@@ -180,6 +207,7 @@ const BankKycViewScreen: React.FC = () => {
       });
       setHasSavedBank(true);
       setIsResubmitting(false);
+      setBankStatus('pending');
       setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {
