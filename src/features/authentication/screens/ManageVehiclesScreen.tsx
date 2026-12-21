@@ -133,10 +133,17 @@ const ManageVehiclesScreen: React.FC = () => {
 
   const isApproved = onboardingStatus === 'approved';
   const isRejected = onboardingStatus === 'rejected';
+  const isPending = onboardingStatus === 'pending_verification';
+  const isVehicleLocked = isApproved || isPending;
 
   const openSavedVehicle = (item: SavedVehicleItem) => {
-    if (isApproved) {
-      showAlert('Vehicle Approved', 'Your vehicle details have been approved and cannot be edited.');
+    if (isVehicleLocked) {
+      showAlert(
+        isApproved ? 'Vehicle Approved' : 'Verification Pending',
+        isApproved
+          ? 'Your vehicle details have been approved and cannot be edited.'
+          : 'Your vehicle details are under verification and cannot be edited until reviewed.',
+      );
       return;
     }
     resetVehicleDetails();
@@ -216,6 +223,12 @@ const ManageVehiclesScreen: React.FC = () => {
               Vehicle KYC Approved — Vehicle details are locked and cannot be edited.
             </Text>
           </View>
+        ) : isPending ? (
+          <View style={[styles.vehicleCard, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+            <Text style={[styles.vehicleCardText, { color: palette.text, fontSize: 13 }]}>
+              Vehicle KYC Under Verification — Details are locked until reviewed.
+            </Text>
+          </View>
         ) : isRejected ? (
           <View style={[styles.vehicleCard, { borderColor: '#DC2626', backgroundColor: palette.surface }]}>
             <Text style={[styles.vehicleCardText, { color: '#DC2626', fontSize: 13 }]}>
@@ -233,14 +246,20 @@ const ManageVehiclesScreen: React.FC = () => {
               style={({ pressed }) => [
                 styles.vehicleCard,
                 { borderColor: palette.border, backgroundColor: palette.surface },
-                pressed && !isApproved && styles.pressed,
+                pressed && !isVehicleLocked && styles.pressed,
               ]}
               onPress={() => openSavedVehicle(item)}
               accessibilityRole="button"
             >
               <Text style={[styles.vehicleCardText, { color: palette.text }]}>
                 Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
-                {isRejected ? ' — Tap to Resubmit for KYC' : isApproved ? ' (Approved)' : ''}
+                {isRejected
+                  ? ' — Tap to Resubmit for KYC'
+                  : isApproved
+                    ? ' (Approved)'
+                    : isPending
+                      ? ' (Under Verification)'
+                      : ''}
               </Text>
             </Pressable>
           ))

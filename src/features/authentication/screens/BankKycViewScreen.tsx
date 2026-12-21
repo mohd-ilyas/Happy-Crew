@@ -77,7 +77,7 @@ const BankKycViewScreen: React.FC = () => {
       active = false;
       if (channel) {
         const channelToRemove = channel;
-        void supabase.removeChannel(channelToRemove).catch(() => {});
+        void supabase.removeChannel(channelToRemove).catch(() => { });
       }
     };
   }, [driverId]);

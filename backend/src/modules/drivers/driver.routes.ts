@@ -547,8 +547,17 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
       }),
     ]);
 
-    if (existing && profile?.onboardingStatus === 'approved') {
-      throw new AppError(403, 'Vehicle details have already been approved and cannot be edited.', 'VEHICLE_LOCKED');
+    if (
+      existing &&
+      (profile?.onboardingStatus === 'approved' || profile?.onboardingStatus === 'pending_verification')
+    ) {
+      throw new AppError(
+        403,
+        profile.onboardingStatus === 'approved'
+          ? 'Vehicle details have already been approved and cannot be edited.'
+          : 'Vehicle details are pending verification and cannot be edited.',
+        'VEHICLE_LOCKED',
+      );
     }
 
     const vehicle = await prisma.$transaction(async (tx) => {
