@@ -208,26 +208,6 @@ const ManageVehiclesScreen: React.FC = () => {
       <AppHeader title="Manage Vehicle & KYC" />
 
       <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 20 }}>
-        {isApproved ? (
-          <View style={[styles.vehicleCard, { borderColor: palette.border, backgroundColor: palette.surface }]}>
-            <Text style={[styles.vehicleCardText, { color: palette.text, fontSize: 13 }]}>
-              Vehicle KYC Approved — Vehicle details are locked and cannot be edited.
-            </Text>
-          </View>
-        ) : isPending ? (
-          <View style={[styles.vehicleCard, { borderColor: palette.border, backgroundColor: palette.surface }]}>
-            <Text style={[styles.vehicleCardText, { color: palette.text, fontSize: 13 }]}>
-              Vehicle KYC Under Verification — Details are locked until reviewed.
-            </Text>
-          </View>
-        ) : isRejected ? (
-          <View style={[styles.vehicleCard, { borderColor: '#DC2626', backgroundColor: palette.surface }]}>
-            <Text style={[styles.vehicleCardText, { color: '#DC2626', fontSize: 13 }]}>
-              Vehicle KYC Rejected — Tap a vehicle below to edit and resubmit for KYC.
-            </Text>
-          </View>
-        ) : null}
-
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : savedVehicles.length > 0 ? (
@@ -237,20 +217,13 @@ const ManageVehiclesScreen: React.FC = () => {
               style={({ pressed }) => [
                 styles.vehicleCard,
                 { borderColor: palette.border, backgroundColor: palette.surface },
-                pressed && !isVehicleLocked && styles.pressed,
+                pressed && styles.pressed,
               ]}
               onPress={() => openSavedVehicle(item)}
               accessibilityRole="button"
             >
               <Text style={[styles.vehicleCardText, { color: palette.text }]}>
                 Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
-                {isRejected
-                  ? ' — Tap to Resubmit for KYC'
-                  : isApproved
-                    ? ' (Approved)'
-                    : isPending
-                      ? ' (Under Verification)'
-                      : ''}
               </Text>
             </Pressable>
           ))
@@ -259,6 +232,20 @@ const ManageVehiclesScreen: React.FC = () => {
             No vehicle added yet. Tap Add Vehicle below to register your vehicle.
           </Text>
         )}
+
+        {isRejected && savedVehicles.length > 0 ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.addButton,
+              { marginHorizontal: 0, borderColor: palette.border, backgroundColor: palette.text },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => openSavedVehicle(savedVehicles[0])}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.addButtonText, { color: palette.background }]}>RESUBMIT</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       <Pressable

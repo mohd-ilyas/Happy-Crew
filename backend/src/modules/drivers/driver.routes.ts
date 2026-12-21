@@ -418,7 +418,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
     });
 
     await prisma.driverProfile.updateMany({
-      where: { id: driverId, onboardingStatus: 'rejected' },
+      where: { id: driverId, onboardingStatus: { in: ['rejected', 'approved'] } },
       data: { onboardingStatus: 'pending_verification' },
     });
 
@@ -575,7 +575,7 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
       return saved;
     });
 
-    if (profile?.onboardingStatus === 'rejected') {
+    if (profile?.onboardingStatus === 'rejected' || profile?.onboardingStatus === 'approved') {
       await prisma.driverProfile.update({
         where: { id: driverId },
         data: { onboardingStatus: 'pending_verification' },

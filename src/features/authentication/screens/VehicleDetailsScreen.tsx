@@ -614,7 +614,9 @@ const VehicleDetailsScreen: React.FC = () => {
             {saving ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+              <Text style={styles.continueButtonText}>
+                {fromManage ? 'SUBMIT FOR APPROVAL' : t('continue').toUpperCase()}
+              </Text>
             )}
           </Pressable>
         ) : null}
