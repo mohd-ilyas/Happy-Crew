@@ -89,29 +89,58 @@ function buildVehicleData(vehicle: VehicleInput) {
 
 driverRouter.get('/me', async (req, res, next) => {
   try {
-    const profile = await prisma.driverProfile.findUnique({
-      where: { id: req.user!.id },
-      include: {
-        kyc: true,
-        bank: true,
-        vehicles: { orderBy: { createdAt: 'asc' } },
-        onboardingProgress: true,
-        documents: {
-          select: {
-            id: true,
-            field: true,
-            fileName: true,
-            mimeType: true,
-            verified: true,
-            updatedAt: true,
+    const [profile, csReviewRows] = await Promise.all([
+      prisma.driverProfile.findUnique({
+        where: { id: req.user!.id },
+        include: {
+          kyc: true,
+          bank: true,
+          vehicles: { orderBy: { createdAt: 'asc' } },
+          onboardingProgress: true,
+          documents: {
+            select: {
+              id: true,
+              field: true,
+              fileName: true,
+              mimeType: true,
+              verified: true,
+              updatedAt: true,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
+        'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+        req.user!.id,
+      ).catch(() => []),
+    ]);
 
     if (!profile) {
       throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
     }
+
+    const csVehiclesMap =
+      (csReviewRows[0]?.rejection_details?.vehicles as
+        | Record<string, { status?: string; reason?: string }>
+        | undefined) ?? {};
+
+    const resolvedVehicles = profile.vehicles.map((v) => {
+      const csEntry = csVehiclesMap[v.id];
+      const csStatus = csEntry?.status?.toUpperCase();
+      const mappedCsStatus =
+        csStatus === 'APPROVED'
+          ? 'approved'
+          : csStatus === 'REJECTED'
+            ? 'rejected'
+            : csStatus === 'PENDING'
+              ? 'pending'
+              : undefined;
+      return {
+        ...v,
+        kycStatus: v.kycStatus === 'pending' && mappedCsStatus ? mappedCsStatus : v.kycStatus,
+        rejectionReason: v.rejectionReason ?? csEntry?.reason ?? null,
+      };
+    });
 
     const onboardingProgress = buildOnboardingProgressSummary(profile);
 
@@ -128,7 +157,8 @@ driverRouter.get('/me', async (req, res, next) => {
         ...profile,
         email: profile.email?.endsWith('@drivers.happycrew.in') ? null : profile.email,
         onboardingProgress,
-        vehicle: profile.vehicles[0] ?? null,
+        vehicles: resolvedVehicles,
+        vehicle: resolvedVehicles[0] ?? null,
         kyc: profile.kyc
           ? {
               ...profile.kyc,
@@ -578,7 +608,7 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 5);
     const vehicleData = buildVehicleData(req.body);
 
-    const [profile, existing] = await Promise.all([
+    const [profile, existing, csReviewRows] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
         select: { onboardingStatus: true },
@@ -587,12 +617,30 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
         where: { driverId, category: vehicleData.category },
         select: { id: true, kycStatus: true },
       }),
+      prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
+        'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+        driverId,
+      ).catch(() => []),
     ]);
 
-    if (existing && (existing.kycStatus === 'approved' || existing.kycStatus === 'pending')) {
+    const csVehiclesMap =
+      (csReviewRows[0]?.rejection_details?.vehicles as
+        | Record<string, { status?: string }>
+        | undefined) ?? {};
+    const csStatus = existing ? csVehiclesMap[existing.id]?.status?.toUpperCase() : undefined;
+    const effectiveVehicleStatus =
+      existing?.kycStatus === 'pending' && csStatus
+        ? csStatus === 'APPROVED'
+          ? 'approved'
+          : csStatus === 'REJECTED'
+            ? 'rejected'
+            : 'pending'
+        : existing?.kycStatus;
+
+    if (existing && (effectiveVehicleStatus === 'approved' || effectiveVehicleStatus === 'pending')) {
       throw new AppError(
         403,
-        existing.kycStatus === 'approved'
+        effectiveVehicleStatus === 'approved'
           ? 'Vehicle details have already been approved and cannot be edited.'
           : 'Vehicle details are pending verification and cannot be edited.',
         'VEHICLE_LOCKED',

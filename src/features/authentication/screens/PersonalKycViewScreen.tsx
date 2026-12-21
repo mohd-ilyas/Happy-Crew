@@ -212,8 +212,8 @@ const PersonalKycViewScreen: React.FC = () => {
     }
   };
 
-  const isApproved = kycStatus === 'approved' || onboardingStatus === 'approved';
-  const isRejected = kycStatus === 'rejected' || (!isApproved && onboardingStatus === 'rejected');
+  const isApproved = kycStatus === 'approved';
+  const isRejected = kycStatus === 'rejected';
   const isEditable = !hasSavedKyc || (isRejected && isResubmitting);
 
   const aadhaarIsValid =

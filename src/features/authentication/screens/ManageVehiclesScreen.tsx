@@ -129,8 +129,6 @@ const ManageVehiclesScreen: React.FC = () => {
     }, []),
   );
 
-  const rejectedVehicle = savedVehicles.find((v) => v.kycStatus === 'rejected');
-
   const openSavedVehicle = (item: SavedVehicleItem) => {
     const isVehicleLocked = item.kycStatus !== 'rejected';
     resetVehicleDetails();
@@ -210,41 +208,46 @@ const ManageVehiclesScreen: React.FC = () => {
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : savedVehicles.length > 0 ? (
-          savedVehicles.map((item, idx) => (
-            <Pressable
-              key={item.id}
-              style={({ pressed }) => [
-                styles.vehicleCard,
-                { borderColor: palette.border, backgroundColor: palette.surface },
-                pressed && styles.pressed,
-              ]}
-              onPress={() => openSavedVehicle(item)}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.vehicleCardText, { color: palette.text }]}>
-                Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
-              </Text>
-            </Pressable>
-          ))
+          savedVehicles.map((item, idx) => {
+            const status = item.kycStatus ?? 'pending';
+            const statusLabel =
+              status === 'approved'
+                ? 'APPROVED'
+                : status === 'rejected'
+                  ? 'REJECTED — TAP TO RESUBMIT'
+                  : 'PENDING';
+            const statusColor =
+              status === 'approved'
+                ? '#16A34A'
+                : status === 'rejected'
+                  ? '#DC2626'
+                  : palette.mutedText;
+
+            return (
+              <Pressable
+                key={item.id}
+                style={({ pressed }) => [
+                  styles.vehicleCard,
+                  { borderColor: status === 'rejected' ? '#DC2626' : palette.border, backgroundColor: palette.surface },
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => openSavedVehicle(item)}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.vehicleCardText, { color: palette.text }]}>
+                  Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
+                </Text>
+                <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                  {statusLabel}
+                </Text>
+              </Pressable>
+            );
+          })
         ) : (
           <Text style={[styles.emptyText, { color: palette.mutedText }]}>
             No vehicle added yet. Tap Add Vehicle below to register your vehicle.
           </Text>
         )}
-
-        {rejectedVehicle ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.addButton,
-              { marginHorizontal: 0, borderColor: palette.border, backgroundColor: palette.text },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => openSavedVehicle(rejectedVehicle)}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.addButtonText, { color: palette.background }]}>RESUBMIT</Text>
-          </Pressable>
-        ) : null}
       </ScrollView>
 
       <Pressable
@@ -293,6 +296,11 @@ const baseStyles = StyleSheet.create({
   vehicleCardText: {
     fontSize: 15,
     fontWeight: '700',
+  },
+  statusBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 6,
   },
   emptyText: {
     fontSize: 14,

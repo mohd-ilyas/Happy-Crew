@@ -167,8 +167,8 @@ const BankKycViewScreen: React.FC = () => {
     setErrorMessage('');
   };
 
-  const isApproved = bankStatus === 'approved' || onboardingStatus === 'approved';
-  const isRejected = bankStatus === 'rejected' || (!isApproved && onboardingStatus === 'rejected');
+  const isApproved = bankStatus === 'approved';
+  const isRejected = bankStatus === 'rejected';
   const canEditExisting = isRejected || isApproved;
   const isEditable = !hasSavedBank || (canEditExisting && isResubmitting);
 
