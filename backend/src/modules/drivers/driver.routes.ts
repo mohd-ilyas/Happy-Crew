@@ -119,8 +119,9 @@ driverRouter.get('/me', async (req, res, next) => {
       throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
     }
 
+    const csRejectionDetails = csReviewRows[0]?.rejection_details ?? {};
     const csVehiclesMap =
-      (csReviewRows[0]?.rejection_details?.vehicles as
+      (csRejectionDetails.vehicles as
         | Record<string, { status?: string; reason?: string }>
         | undefined) ?? {};
 
@@ -147,8 +148,11 @@ driverRouter.get('/me', async (req, res, next) => {
     const profilePhotoVerified = Boolean(
       profile.documents.find((d) => d.field === 'profile_photo')?.verified,
     );
+    const hasCsBankApproval =
+      Boolean(csRejectionDetails.bankReviewedAt) && !csRejectionDetails.bank;
     const resolvedBankStatus =
-      profile.bank?.kycStatus === 'pending' && profilePhotoVerified
+      profile.bank?.kycStatus === 'pending' &&
+      (profilePhotoVerified || hasCsBankApproval || profile.onboardingStatus === 'approved')
         ? 'approved'
         : profile.bank?.kycStatus;
 
@@ -493,7 +497,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       lockAfterSubmit,
     } = req.body;
 
-    const [profile, existing, profilePhotoDoc] = await Promise.all([
+    const [profile, existing, profilePhotoDoc, csBankRows] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
         select: { onboardingStatus: true },
@@ -506,10 +510,17 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
         where: { driverId_field: { driverId, field: 'profile_photo' } },
         select: { verified: true },
       }),
+      prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
+        'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+        driverId,
+      ).catch(() => []),
     ]);
 
+    const csBankDetails = csBankRows[0]?.rejection_details ?? {};
+    const hasCsBankApproval = Boolean(csBankDetails.bankReviewedAt) && !csBankDetails.bank;
     const effectiveBankStatus =
-      existing?.kycStatus === 'pending' && profilePhotoDoc?.verified
+      existing?.kycStatus === 'pending' &&
+      (profilePhotoDoc?.verified || hasCsBankApproval || profile?.onboardingStatus === 'approved')
         ? 'approved'
         : existing?.kycStatus;
 
@@ -561,6 +572,12 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
         where: { driverId, field: 'profile_photo' },
         data: { verified: false },
       });
+      await tx.$executeRawUnsafe(
+        `UPDATE public.cs_kyc_reviews
+         SET rejection_details = COALESCE(rejection_details, '{}'::jsonb) - 'bankReviewedAt' - 'bank'
+         WHERE driver_id = $1`,
+        driverId,
+      ).catch(() => {});
       await onboardingProgressService.markStepCompleted(driverId, 3, tx);
       return saved;
     });
