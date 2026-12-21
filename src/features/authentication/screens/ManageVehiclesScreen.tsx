@@ -8,7 +8,7 @@ import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
-import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
+import { apiRequest, requireSessionToken } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { OwnershipType, VehicleCategory, VehicleField } from '../components/signUpShared';
 
@@ -137,15 +137,6 @@ const ManageVehiclesScreen: React.FC = () => {
   const isVehicleLocked = isApproved || isPending;
 
   const openSavedVehicle = (item: SavedVehicleItem) => {
-    if (isVehicleLocked) {
-      showAlert(
-        isApproved ? 'Vehicle Approved' : 'Verification Pending',
-        isApproved
-          ? 'Your vehicle details have been approved and cannot be edited.'
-          : 'Your vehicle details are under verification and cannot be edited until reviewed.',
-      );
-      return;
-    }
     resetVehicleDetails();
     const cat = CATEGORY_TO_FRONT[item.category] ?? 'twoWheeler';
     const own = OWNERSHIP_TO_FRONT[item.ownershipType] ?? 'own';
@@ -202,7 +193,7 @@ const ManageVehiclesScreen: React.FC = () => {
       if (formatted) updateVehicle(f, formatted);
     }
 
-    navigation.navigate('VehicleDetails', { fromManage: true });
+    navigation.navigate('VehicleDetails', { fromManage: true, readOnly: isVehicleLocked });
   };
 
   const handleAddVehicle = () => {

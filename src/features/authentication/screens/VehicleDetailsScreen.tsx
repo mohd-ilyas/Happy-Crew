@@ -31,6 +31,7 @@ const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<AuthStackParamList, 'VehicleDetails'>>();
   const fromManage = Boolean(route.params?.fromManage);
+  const readOnly = Boolean(route.params?.readOnly);
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -217,6 +218,14 @@ const VehicleDetailsScreen: React.FC = () => {
     <SignUpShell step={5} showSkip manageMode={fromManage}>
       <View style={styles.form}>
         <Text style={styles.screenTitle}>{t('vehicleDetails')}</Text>
+        {readOnly ? (
+          <View style={styles.infoBlock}>
+            <Text style={[styles.infoText, { fontWeight: '700' }]}>
+              Vehicle details are locked and read-only.
+            </Text>
+          </View>
+        ) : null}
+        <View pointerEvents={readOnly ? 'none' : 'auto'}>
         {!vehicleCategory ? (
           <>
             <Text style={styles.fieldLabel}>{t('vehicleCategory').toUpperCase()}</Text>
@@ -591,21 +600,24 @@ const VehicleDetailsScreen: React.FC = () => {
           <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
         ) : null}
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
-        <Pressable
-          style={({ pressed }) => [
-            styles.continueButton,
-            (pressed || saving) && styles.pressed,
-          ]}
-          onPress={continueFromVehicleDetails}
-          disabled={saving}
-          accessibilityRole="button"
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
-          )}
-        </Pressable>
+        </View>
+        {!readOnly ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.continueButton,
+              (pressed || saving) && styles.pressed,
+            ]}
+            onPress={continueFromVehicleDetails}
+            disabled={saving}
+            accessibilityRole="button"
+          >
+            {saving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.continueButtonText}>{t('continue').toUpperCase()}</Text>
+            )}
+          </Pressable>
+        ) : null}
       </View>
 
       <Modal
