@@ -115,6 +115,14 @@ driverRouter.get('/me', async (req, res, next) => {
 
     const onboardingProgress = buildOnboardingProgressSummary(profile);
 
+    const profilePhotoVerified = Boolean(
+      profile.documents.find((d) => d.field === 'profile_photo')?.verified,
+    );
+    const resolvedBankStatus =
+      profile.bank?.kycStatus === 'pending' && profilePhotoVerified
+        ? 'approved'
+        : profile.bank?.kycStatus;
+
     res.json({
       driver: {
         ...profile,
@@ -131,6 +139,7 @@ driverRouter.get('/me', async (req, res, next) => {
         bank: profile.bank
           ? {
               ...profile.bank,
+              kycStatus: resolvedBankStatus,
               accountNumber: maskTail(profile.bank.accountNumber),
             }
           : null,
@@ -454,7 +463,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       lockAfterSubmit,
     } = req.body;
 
-    const [profile, existing] = await Promise.all([
+    const [profile, existing, profilePhotoDoc] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
         select: { onboardingStatus: true },
@@ -463,11 +472,21 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
         where: { driverId },
         select: { accountNumber: true, locked: true, kycStatus: true },
       }),
+      prisma.driverDocument.findUnique({
+        where: { driverId_field: { driverId, field: 'profile_photo' } },
+        select: { verified: true },
+      }),
     ]);
+
+    const effectiveBankStatus =
+      existing?.kycStatus === 'pending' && profilePhotoDoc?.verified
+        ? 'approved'
+        : existing?.kycStatus;
 
     if (
       existing?.locked &&
-      (existing.kycStatus === 'pending' || profile?.onboardingStatus === 'pending_verification')
+      effectiveBankStatus === 'pending' &&
+      profile?.onboardingStatus === 'pending_verification'
     ) {
       throw new AppError(403, 'Bank Account KYC is pending verification and cannot be edited.', 'BANK_LOCKED');
     }
@@ -507,6 +526,10 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           ...(lockAfterSubmit ? { locked: true } : {}),
         },
         select: { id: true, bankName: true, ifscCode: true, locked: true, kycStatus: true, updatedAt: true },
+      });
+      await tx.driverDocument.updateMany({
+        where: { driverId, field: 'profile_photo' },
+        data: { verified: false },
       });
       await onboardingProgressService.markStepCompleted(driverId, 3, tx);
       return saved;
