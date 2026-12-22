@@ -31,6 +31,7 @@ const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<AuthStackParamList, 'VehicleDetails'>>();
   const fromManage = Boolean(route.params?.fromManage);
+  const editingVehicleId = route.params?.vehicleId;
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -136,6 +137,7 @@ const VehicleDetailsScreen: React.FC = () => {
         method: 'PUT',
         token,
         body: {
+          ...(editingVehicleId ? { vehicleId: editingVehicleId } : {}),
           category: vehicleCategory,
           ownershipType,
           ownerConsent,

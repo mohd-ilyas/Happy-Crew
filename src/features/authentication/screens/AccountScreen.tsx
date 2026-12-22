@@ -226,6 +226,8 @@ const AccountScreen: React.FC = () => {
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [driverId, setDriverId] = useState<string | null>(null);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveNoticeText, setSaveNoticeText] = useState('');
@@ -278,6 +280,8 @@ const AccountScreen: React.FC = () => {
             languages: string[];
             referralCode: string | null;
             onboardingStatus?: string;
+            isBlocked?: boolean;
+            blockReason?: string | null;
             documents?: { field: string }[];
           };
         }>('/api/drivers/me', { token });
@@ -286,6 +290,8 @@ const AccountScreen: React.FC = () => {
         if (driver.onboardingStatus) {
           setOnboardingStatus(driver.onboardingStatus);
         }
+        setIsBlocked(Boolean(driver.isBlocked));
+        setBlockReason(driver.blockReason ?? '');
         const nextCrewId = driver.crewId ?? '';
         setCrewId(nextCrewId);
         if (nextCrewId) setContextCrewId(nextCrewId);
@@ -517,6 +523,10 @@ const AccountScreen: React.FC = () => {
   const canEditIdentityFields = onboardingStatus === 'rejected';
 
   const handleEditSavePress = async () => {
+    if (isBlocked) {
+      showNotice('Account Blocked', blockReason || 'Your account is blocked. Profile editing is disabled.');
+      return;
+    }
     if (savingProfile) return;
     if (isEditing) {
       if (canEditIdentityFields) {
@@ -640,8 +650,9 @@ const AccountScreen: React.FC = () => {
           <ThemeButton />
         </View>
         <Pressable
-          style={styles.saveButton}
+          style={[styles.saveButton, isBlocked && { opacity: 0.45 }]}
           onPress={handleEditSavePress}
+          disabled={isBlocked}
           accessibilityRole="button"
           accessibilityLabel={isEditing ? 'Save profile changes' : 'Edit profile'}
         >
@@ -650,6 +661,14 @@ const AccountScreen: React.FC = () => {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+        {isBlocked ? (
+          <View style={{ backgroundColor: '#FEF2F2', borderColor: '#DC2626', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 14 }}>
+            <Text style={{ color: '#991B1B', fontWeight: '800', fontSize: 13 }}>ACCOUNT BLOCKED</Text>
+            <Text style={{ color: '#7F1D1D', fontSize: 12, marginTop: 4 }}>
+              {blockReason || 'Your account is currently blocked by Customer Support. Profile and contact edits are disabled.'}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.profileCard}>
           <View style={[styles.profileIcon, { overflow: 'hidden' }]}>
             {profilePhotoUrl ? (
@@ -702,8 +721,9 @@ const AccountScreen: React.FC = () => {
               placeholderTextColor="#777"
             />
             <Pressable
-              style={styles.saveButton}
+              style={[styles.saveButton, isBlocked && { opacity: 0.45 }]}
               onPress={() => openContactModal('mobile')}
+              disabled={isBlocked}
               accessibilityRole="button"
               accessibilityLabel="Edit registered mobile number"
             >
@@ -723,8 +743,9 @@ const AccountScreen: React.FC = () => {
               placeholderTextColor="#777"
             />
             <Pressable
-              style={styles.saveButton}
+              style={[styles.saveButton, isBlocked && { opacity: 0.45 }]}
               onPress={() => openContactModal('email')}
+              disabled={isBlocked}
               accessibilityRole="button"
               accessibilityLabel="Edit registered email address"
             >
@@ -735,7 +756,7 @@ const AccountScreen: React.FC = () => {
         <AccountField
           label="Username"
           value={profile.username}
-          editable={isEditing}
+          editable={isEditing && !isBlocked}
           placeholder="Enter username"
           onChangeText={(value) => updateProfile('username', value)}
         />
@@ -743,11 +764,12 @@ const AccountScreen: React.FC = () => {
         <View style={styles.field}>
           <Text style={styles.label}>PASSWORD</Text>
           <Pressable
-            style={styles.changePasswordButton}
+            style={[styles.changePasswordButton, isBlocked && { opacity: 0.45 }]}
             onPress={() => {
               setPasswordError('');
               setShowChangePasswordModal(true);
             }}
+            disabled={isBlocked}
             accessibilityRole="button"
             accessibilityLabel="Change Password"
           >

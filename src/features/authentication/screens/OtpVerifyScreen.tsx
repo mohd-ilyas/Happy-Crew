@@ -18,9 +18,12 @@ import { useAudioScreen } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { AuthStackParamList } from '../../../navigation/types';
-import { apiRequest } from '../../../services/api';
+import { apiRequest, showAlert } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
-import { hydrateDriverFromSession } from '../components/hydrateDriverProfile';
+import {
+  BlockedAccountError,
+  hydrateDriverFromSession,
+} from '../components/hydrateDriverProfile';
 import { supabase } from './supabase';
 
 type Nav = NativeStackNavigationProp<AuthStackParamList, 'OtpVerify'>;
@@ -120,6 +123,12 @@ const OtpVerifyScreen: React.FC = () => {
         routes: [{ name: targetRoute }],
       });
     } catch (err) {
+      if (err instanceof BlockedAccountError) {
+        await supabase.auth.signOut().catch(() => {});
+        showAlert('Account Blocked', err.reason);
+        navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Invalid or expired OTP.';
       setError(msg);
     } finally {

@@ -28,7 +28,10 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { apiRequest, showAlert } from '../../../services/api';
-import { hydrateDriverFromSession } from '../components/hydrateDriverProfile';
+import {
+  BlockedAccountError,
+  hydrateDriverFromSession,
+} from '../components/hydrateDriverProfile';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
@@ -198,6 +201,11 @@ const LoginScreen: React.FC = () => {
         routes: [{ name: targetRoute }],
       });
     } catch (error: any) {
+      if (error instanceof BlockedAccountError) {
+        await supabase.auth.signOut().catch(() => {});
+        showAlert('Account Blocked', error.reason);
+        return;
+      }
       showAlert('Login Failed', error?.message ?? 'Incorrect username or password');
     } finally {
       setLoading(false);

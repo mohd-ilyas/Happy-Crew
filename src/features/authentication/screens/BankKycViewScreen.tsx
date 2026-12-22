@@ -30,6 +30,10 @@ const BankKycViewScreen: React.FC = () => {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [hasSavedBank, setHasSavedBank] = useState(false);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [bankStatus, setBankStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | null>(null);
+  const [bankReason, setBankReason] = useState<string | null>(null);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState<string | null>(null);
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -96,6 +100,10 @@ const BankKycViewScreen: React.FC = () => {
           const { driver } = await apiRequest<{
             driver: {
               onboardingStatus: string;
+              isBlocked?: boolean;
+              blockReason?: string | null;
+              bankStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+              bankReason?: string | null;
               bank: {
                 upiId: string | null;
                 accountHolderName: string;
@@ -110,6 +118,10 @@ const BankKycViewScreen: React.FC = () => {
 
           if (!active) return;
           setOnboardingStatus(driver.onboardingStatus);
+          setIsBlocked(Boolean(driver.isBlocked));
+          setBlockReason(driver.blockReason ?? null);
+          setBankStatus(driver.bankStatus ?? null);
+          setBankReason(driver.bankReason ?? null);
           if (driver.bank) {
             setHasSavedBank(true);
             setBank({
@@ -140,10 +152,14 @@ const BankKycViewScreen: React.FC = () => {
     setErrorMessage('');
   };
 
-  const isApproved = onboardingStatus === 'approved';
-  const isRejected = onboardingStatus === 'rejected';
-  const canEditExisting = isRejected || isApproved;
-  const isEditable = !hasSavedBank || (canEditExisting && isResubmitting);
+  const effectiveStatus =
+    bankStatus ??
+    (onboardingStatus === 'approved' ? 'APPROVED' : onboardingStatus === 'rejected' ? 'REJECTED' : hasSavedBank ? 'PENDING' : null);
+  const isApproved = effectiveStatus === 'APPROVED';
+  const isRejected = effectiveStatus === 'REJECTED';
+  const isPending = effectiveStatus === 'PENDING';
+  const canEditExisting = !isBlocked && (isRejected || isApproved);
+  const isEditable = !isBlocked && (!hasSavedBank || (canEditExisting && isResubmitting));
 
   const ifscIsValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifscCode.trim());
   const accountNumberIsValid =
@@ -180,6 +196,8 @@ const BankKycViewScreen: React.FC = () => {
       });
       setHasSavedBank(true);
       setIsResubmitting(false);
+      setBankStatus('PENDING');
+      setBankReason(null);
       setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {
@@ -198,16 +216,29 @@ const BankKycViewScreen: React.FC = () => {
           <ActivityIndicator style={{ marginTop: 32 }} />
         ) : (
           <View style={styles.form}>
+            {isBlocked ? (
+              <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
+                <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
+                  ACCOUNT BLOCKED{blockReason ? ` — ${blockReason}` : ''}
+                </Text>
+              </View>
+            ) : null}
             {isRejected && !isResubmitting ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
-                  Bank KYC Rejected — Tap Resubmit below to update your bank details.
+                  Bank KYC Rejected{bankReason ? `: ${bankReason}` : ''} — Tap Resubmit below to update your bank details.
                 </Text>
               </View>
             ) : isApproved && !isResubmitting ? (
               <View style={styles.infoBlock}>
                 <Text style={[styles.infoText, { fontWeight: '700' }]}>
-                  Bank KYC Approved — You can still edit your bank details if needed.
+                  Bank KYC Approved — You can still edit and resubmit your bank details if needed.
+                </Text>
+              </View>
+            ) : isPending ? (
+              <View style={styles.infoBlock}>
+                <Text style={[styles.infoText, { fontWeight: '700' }]}>
+                  Bank KYC Pending Review — Details are locked until CS review completes.
                 </Text>
               </View>
             ) : null}

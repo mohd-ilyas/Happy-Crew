@@ -14,6 +14,15 @@ import {
 
 export type OnboardingStepNumber = 1 | 2 | 3 | 4 | 5 | 6;
 
+export class BlockedAccountError extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'BlockedAccountError';
+    this.reason = reason;
+  }
+}
+
 export interface OnboardingProgressSummary {
   currentStep: OnboardingStepNumber;
   completedSteps: {
@@ -96,6 +105,8 @@ interface DriverMeResponse {
     serviceOption: 'two_wheeler' | 'three_wheeler' | 'four_wheeler' | null;
     serviceTier: 'commercial_vehicle' | 'private_vehicle' | null;
     onboardingStatus: 'draft' | 'pending_verification' | 'approved' | 'rejected';
+    isBlocked?: boolean;
+    blockReason?: string | null;
     onboardingProgress?: OnboardingProgressSummary;
     kyc: {
       aadhaarNumber: string;
@@ -192,6 +203,12 @@ export async function hydrateDriverFromSession(
   const { driver } = await apiRequest<DriverMeResponse>('/api/drivers/me', {
     token: accessToken,
   });
+
+  if (driver.isBlocked) {
+    throw new BlockedAccountError(
+      driver.blockReason?.trim() || 'Your account has been blocked by an administrator.',
+    );
+  }
 
   const formattedDob = formatApiDate(driver.dob);
   setters.setForm((prev) => ({

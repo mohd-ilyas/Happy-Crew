@@ -27,6 +27,12 @@ import {
 } from './driver.schema.js';
 import { contactChangeService } from './contactChange.service.js';
 import {
+  assertDriverNotBlocked,
+  computeDriverKycState,
+  getCsReviewByDriverId,
+  updateCsReviewDetails,
+} from './csReview.service.js';
+import {
   buildOnboardingProgressSummary,
   onboardingProgressService,
 } from './onboardingProgress.service.js';
@@ -113,14 +119,51 @@ driverRouter.get('/me', async (req, res, next) => {
       throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
     }
 
-    const onboardingProgress = buildOnboardingProgressSummary(profile);
+    const [onboardingProgress, review] = await Promise.all([
+      Promise.resolve(buildOnboardingProgressSummary(profile)),
+      getCsReviewByDriverId(profile.id),
+    ]);
+
+    const kycState = computeDriverKycState(profile, review);
+
+    if (profile.isOnline && !kycState.canGoOnline) {
+      await prisma.driverProfile
+        .update({
+          where: { id: profile.id },
+          data: { isOnline: false },
+        })
+        .catch(() => {});
+    }
+
+    const vehiclesWithStatus = profile.vehicles.map((v) => ({
+      ...v,
+      status: kycState.vehicleStatuses[v.id]?.status ?? 'PENDING',
+      reason: kycState.vehicleStatuses[v.id]?.reason ?? '',
+    }));
 
     res.json({
       driver: {
         ...profile,
+        isOnline: kycState.canGoOnline ? profile.isOnline : false,
         email: profile.email?.endsWith('@drivers.happycrew.in') ? null : profile.email,
         onboardingProgress,
-        vehicle: profile.vehicles[0] ?? null,
+        accountStatus: kycState.accountStatus,
+        isBlocked: kycState.isBlocked,
+        blockReason: kycState.blockReason,
+        blockedAt: kycState.blockedAt,
+        blockedBy: kycState.blockedBy,
+        personalStatus: kycState.personalStatus,
+        personalReason: kycState.personalReason,
+        bankStatus: kycState.bankStatus,
+        bankReason: kycState.bankReason,
+        vehicleStatus: kycState.vehicleStatus,
+        vehicleStatuses: kycState.vehicleStatuses,
+        canGoOnline: kycState.canGoOnline,
+        allKycApproved: kycState.allKycApproved,
+        rejectionReason: kycState.rejectionReason,
+        rejectionDetails: kycState.rejectionDetails,
+        vehicles: vehiclesWithStatus,
+        vehicle: vehiclesWithStatus[0] ?? null,
         kyc: profile.kyc
           ? {
               ...profile.kyc,
@@ -143,6 +186,9 @@ driverRouter.get('/me', async (req, res, next) => {
 
 driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, res, next) => {
   try {
+    const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
+
     const { fullName, mobile, email, dob, gender, languages, isOnline } = req.body;
     if (mobile !== undefined) {
       throw new AppError(
@@ -150,6 +196,32 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
         'Mobile number can only be changed via OTP verification',
         'UNVERIFIED_CONTACT_CHANGE',
       );
+    }
+
+    if (isOnline === true) {
+      const [currentProfile, review] = await Promise.all([
+        prisma.driverProfile.findUnique({
+          where: { id: driverId },
+          include: {
+            kyc: { select: { verified: true, updatedAt: true } },
+            bank: { select: { locked: true, updatedAt: true } },
+            vehicles: { select: { id: true, updatedAt: true } },
+            documents: { select: { field: true, verified: true } },
+          },
+        }),
+        getCsReviewByDriverId(driverId),
+      ]);
+      if (!currentProfile) {
+        throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
+      }
+      const kycState = computeDriverKycState(currentProfile, review);
+      if (!kycState.canGoOnline) {
+        throw new AppError(
+          403,
+          'Personal KYC, Bank KYC, and at least one Vehicle KYC must be approved before going online.',
+          'NOT_ELIGIBLE_FOR_ONLINE',
+        );
+      }
     }
 
     if (fullName !== undefined || dob !== undefined) {
@@ -210,6 +282,7 @@ driverRouter.post(
   validate({ body: contactMobileSendSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.sendMobileChangeOtp(req.user!.id, req.body.mobile);
       res.json(result);
     } catch (err) {
@@ -223,6 +296,7 @@ driverRouter.post(
   validate({ body: contactMobileSendSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.resendMobileChangeOtp(
         req.user!.id,
         req.body.mobile,
@@ -239,6 +313,7 @@ driverRouter.post(
   validate({ body: contactMobileVerifySchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.verifyMobileChangeOtp(
         req.user!.id,
         req.body.mobile,
@@ -256,6 +331,7 @@ driverRouter.post(
   validate({ body: contactMobileConfirmSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.confirmMobileChange(
         req.user!.id,
         req.body.mobile,
@@ -273,6 +349,7 @@ driverRouter.post(
   validate({ body: contactEmailSendSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.sendEmailChangeOtp(req.user!.id, req.body.email);
       res.json(result);
     } catch (err) {
@@ -286,6 +363,7 @@ driverRouter.post(
   validate({ body: contactEmailSendSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.resendEmailChangeOtp(req.user!.id, req.body.email);
       res.json(result);
     } catch (err) {
@@ -299,6 +377,7 @@ driverRouter.post(
   validate({ body: contactEmailVerifySchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.verifyEmailChangeOtp(
         req.user!.id,
         req.body.email,
@@ -316,6 +395,7 @@ driverRouter.post(
   validate({ body: contactEmailConfirmSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const result = await contactChangeService.confirmEmailChange(
         req.user!.id,
         req.body.email,
@@ -342,6 +422,7 @@ driverRouter.patch(
   validate({ body: onboardingDraftSchema }),
   async (req, res, next) => {
     try {
+      await assertDriverNotBlocked(req.user!.id);
       const progress = await onboardingProgressService.saveDraft(
         req.user!.id,
         req.body.step,
@@ -357,27 +438,43 @@ driverRouter.patch(
 driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 2);
 
-    const kyc = await prisma.$transaction(async (tx) => {
-      const [profile, existing] = await Promise.all([
-        tx.driverProfile.findUnique({
-          where: { id: driverId },
-          select: { onboardingStatus: true },
-        }),
-        tx.driverKyc.findUnique({
-          where: { driverId },
-          select: { aadhaarNumber: true, panNumber: true, verified: true },
-        }),
-      ]);
+    const [profileForState, review] = await Promise.all([
+      prisma.driverProfile.findUnique({
+        where: { id: driverId },
+        include: {
+          kyc: { select: { verified: true, updatedAt: true } },
+          bank: { select: { locked: true, updatedAt: true } },
+          vehicles: { select: { id: true, updatedAt: true } },
+          documents: { select: { field: true, verified: true } },
+        },
+      }),
+      getCsReviewByDriverId(driverId),
+    ]);
 
-      if (profile?.onboardingStatus === 'approved' || existing?.verified) {
-        throw new AppError(
-          403,
-          'Personal KYC has already been approved and cannot be edited.',
-          'KYC_LOCKED',
-        );
-      }
+    if (!profileForState) {
+      throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
+    }
+
+    const kycState = computeDriverKycState(profileForState, review);
+    if (
+      kycState.personalStatus === 'APPROVED' ||
+      (kycState.personalStatus === 'PENDING' && profileForState.onboardingStatus !== 'draft')
+    ) {
+      throw new AppError(
+        403,
+        'Personal KYC cannot be edited while pending review or approved.',
+        'KYC_LOCKED',
+      );
+    }
+
+    const kyc = await prisma.$transaction(async (tx) => {
+      const existing = await tx.driverKyc.findUnique({
+        where: { driverId },
+        select: { aadhaarNumber: true, panNumber: true },
+      });
 
       const { aadhaarNumber, panNumber, drivingLicenseNumber } = req.body;
       let resolvedAadhaar = aadhaarNumber;
@@ -403,6 +500,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
           aadhaarNumber: resolvedAadhaar,
           panNumber: resolvedPan,
           drivingLicenseNumber,
+          verified: false,
         },
         update: {
           aadhaarNumber: resolvedAadhaar,
@@ -417,10 +515,16 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
       return saved;
     });
 
-    await prisma.driverProfile.updateMany({
-      where: { id: driverId, onboardingStatus: 'rejected' },
-      data: { onboardingStatus: 'pending_verification' },
-    });
+    await Promise.all([
+      prisma.driverProfile.updateMany({
+        where: { id: driverId, onboardingStatus: 'rejected' },
+        data: { onboardingStatus: 'pending_verification' },
+      }),
+      updateCsReviewDetails(driverId, (details) => {
+        delete details.personal;
+        return details;
+      }),
+    ]);
 
     res.json({ kyc });
   } catch (err) {
@@ -431,6 +535,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
 driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 3);
     const {
       upiId,
@@ -439,22 +544,36 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       ifscCode,
       bankName,
       branchName,
-      lockAfterSubmit,
     } = req.body;
 
-    const [profile, existing] = await Promise.all([
+    const [profile, existing, review] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
-        select: { onboardingStatus: true },
+        include: {
+          kyc: { select: { verified: true, updatedAt: true } },
+          bank: { select: { locked: true, updatedAt: true } },
+          vehicles: { select: { id: true, updatedAt: true } },
+          documents: { select: { field: true, verified: true } },
+        },
       }),
       prisma.driverBankDetails.findUnique({
         where: { driverId },
         select: { accountNumber: true, locked: true },
       }),
+      getCsReviewByDriverId(driverId),
     ]);
 
-    if (existing?.locked && profile?.onboardingStatus === 'pending_verification') {
-      throw new AppError(403, 'Bank Account KYC is pending verification and cannot be edited.', 'BANK_LOCKED');
+    if (!profile) {
+      throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
+    }
+
+    const kycState = computeDriverKycState(profile, review);
+    if (kycState.bankStatus === 'PENDING' && profile.onboardingStatus !== 'draft') {
+      throw new AppError(
+        403,
+        'Bank Account KYC is pending verification and cannot be edited.',
+        'BANK_LOCKED',
+      );
     }
 
     let resolvedAccountNumber = accountNumber;
@@ -476,7 +595,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           ifscCode,
           bankName,
           branchName: branchName || null,
-          locked: Boolean(lockAfterSubmit),
+          locked: false,
         },
         update: {
           upiId: upiId || null,
@@ -485,7 +604,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           ifscCode,
           bankName,
           branchName: branchName || null,
-          ...(lockAfterSubmit ? { locked: true } : {}),
+          locked: false,
         },
         select: { id: true, bankName: true, ifscCode: true, locked: true, updatedAt: true },
       });
@@ -493,10 +612,21 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       return saved;
     });
 
-    await prisma.driverProfile.updateMany({
-      where: { id: driverId, onboardingStatus: { in: ['draft', 'rejected', 'approved'] } },
-      data: { onboardingStatus: 'pending_verification' },
-    });
+    await Promise.all([
+      prisma.driverProfile.update({
+        where: { id: driverId },
+        data: {
+          isOnline: false,
+          ...(profile.onboardingStatus !== 'draft'
+            ? { onboardingStatus: 'pending_verification' }
+            : {}),
+        },
+      }),
+      updateCsReviewDetails(driverId, (details) => {
+        delete details.bank;
+        return details;
+      }),
+    ]);
 
     res.json({ bank });
   } catch (err) {
@@ -507,6 +637,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
 driverRouter.put('/service', validate({ body: serviceSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 4);
     const { serviceOption, serviceTier } = req.body;
     const driver = await prisma.$transaction(async (tx) => {
@@ -533,28 +664,52 @@ driverRouter.put('/service', validate({ body: serviceSchema }), async (req, res,
 driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 5);
+    const { vehicleId } = req.body;
     const vehicleData = buildVehicleData(req.body);
 
-    const [profile, existing] = await Promise.all([
+    const [profile, review] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
-        select: { onboardingStatus: true },
+        include: {
+          kyc: { select: { verified: true, updatedAt: true } },
+          bank: { select: { locked: true, updatedAt: true } },
+          vehicles: { select: { id: true, updatedAt: true } },
+          documents: { select: { field: true, verified: true } },
+        },
       }),
-      prisma.driverVehicle.findFirst({
-        where: { driverId, category: vehicleData.category },
-        select: { id: true },
-      }),
+      getCsReviewByDriverId(driverId),
     ]);
 
-    if (existing && profile?.onboardingStatus === 'approved') {
-      throw new AppError(403, 'Vehicle details have already been approved and cannot be edited.', 'VEHICLE_LOCKED');
+    if (!profile) {
+      throw new AppError(404, 'Driver profile not found', 'PROFILE_NOT_FOUND');
+    }
+
+    const kycState = computeDriverKycState(profile, review);
+
+    if (vehicleId) {
+      const ownsVehicle = profile.vehicles.some((v) => v.id === vehicleId);
+      if (!ownsVehicle) {
+        throw new AppError(404, 'Vehicle not found', 'VEHICLE_NOT_FOUND');
+      }
+      const existingStatus = kycState.vehicleStatuses[vehicleId]?.status;
+      if (
+        (existingStatus === 'APPROVED' || existingStatus === 'PENDING') &&
+        profile.onboardingStatus !== 'draft'
+      ) {
+        throw new AppError(
+          403,
+          'Vehicle details are pending review or approved and cannot be edited.',
+          'VEHICLE_LOCKED',
+        );
+      }
     }
 
     const vehicle = await prisma.$transaction(async (tx) => {
-      const saved = existing
+      const saved = vehicleId
         ? await tx.driverVehicle.update({
-            where: { id: existing.id },
+            where: { id: vehicleId },
             data: vehicleData,
             select: { id: true, category: true, ownershipType: true, updatedAt: true },
           })
@@ -566,12 +721,21 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
       return saved;
     });
 
-    if (profile?.onboardingStatus === 'rejected') {
-      await prisma.driverProfile.update({
-        where: { id: driverId },
-        data: { onboardingStatus: 'pending_verification' },
-      });
-    }
+    await Promise.all([
+      profile.onboardingStatus === 'rejected'
+        ? prisma.driverProfile.update({
+            where: { id: driverId },
+            data: { onboardingStatus: 'pending_verification' },
+          })
+        : Promise.resolve(),
+      updateCsReviewDetails(driverId, (details) => {
+        const vehicles = { ...(details.vehicles ?? {}) };
+        vehicles[vehicle.id] = { status: 'PENDING', reason: '' };
+        details.vehicles = vehicles;
+        delete details.vehicle;
+        return details;
+      }),
+    ]);
 
     res.json({ vehicle });
   } catch (err) {
@@ -582,6 +746,7 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
 driverRouter.post('/submit', async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 6);
     const profile = await prisma.driverProfile.findUnique({
       where: { id: driverId },

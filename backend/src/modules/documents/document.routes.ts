@@ -6,6 +6,7 @@ import { prisma } from '../../lib/prisma.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { assertDriverNotBlocked } from '../drivers/csReview.service.js';
 import {
   ALLOWED_MIME_TYPES,
   DOCUMENT_FIELD_MAP,
@@ -36,6 +37,7 @@ async function ensureStorageBucket() {
 documentRouter.post('/upload-url', validate({ body: uploadUrlSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertDriverNotBlocked(driverId);
     const { field, fileName, mimeType, sizeBytes } = req.body;
     const prismaField = DOCUMENT_FIELD_MAP[field];
     if (!prismaField) {
