@@ -1,5 +1,13 @@
+
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -16,12 +24,19 @@ import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
+
 type TabKey = 'home' | 'history' | 'profile';
+
+type KycStatus = 'pending' | 'approved' | 'rejected' | null;
 
 let homeChannelSeq = 0;
 
 const AUDIO_ANNOUNCEMENT =
   'Happy Crew. Welcome back. Your profile is under verification. We will let you know once your verification is completed.';
+
+// ------------------------------------------------------
+// Notification Icon
+// ------------------------------------------------------
 
 const BellIcon: React.FC<{ color: string }> = ({ color }) => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -34,6 +49,10 @@ const BellIcon: React.FC<{ color: string }> = ({ color }) => (
     />
   </Svg>
 );
+
+// ------------------------------------------------------
+// Bottom Navigation Icons
+// ------------------------------------------------------
 
 const BottomIcon: React.FC<{
   type: TabKey;
@@ -78,32 +97,193 @@ const BottomIcon: React.FC<{
   );
 };
 
+// ------------------------------------------------------
+// Home Screen
+// ------------------------------------------------------
+
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+
   const { palette } = useTheme();
   const themedStyles = useThemedStyles(styles);
   const { t } = useLang();
-  const { form, setForm, setCrewId: setContextCrewId } = useSignUp();
+
+  const {
+    form,
+    setForm,
+    setCrewId: setContextCrewId,
+  } = useSignUp();
+
+  // ----------------------------------------------------
+  // State Management
+  // ----------------------------------------------------
+
   const [activeTab, setActiveTab] = useState<TabKey>('home');
+
   const [isOnline, setIsOnline] = useState(true);
-  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
-  const [driverId, setDriverId] = useState<string | null>(null);
-  const [driverName, setDriverName] = useState(form.fullName || '');
-  const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
-  const [allKycReady, setAllKycReady] = useState(false);
   const [isTogglingOnline, setIsTogglingOnline] = useState(false);
 
+  const [showNotificationsModal, setShowNotificationsModal] =
+    useState(false);
+
+  const [driverId, setDriverId] = useState<string | null>(null);
+  const [driverName, setDriverName] = useState(form.fullName || '');
+
+  const [onboardingStatus, setOnboardingStatus] = useState<string>(
+    'pending_verification'
+  );
+
+  const [allKycReady, setAllKycReady] = useState(false);
+
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState('');
+
+  const [personalStatus, setPersonalStatus] =
+    useState<KycStatus>(null);
+
+  const [bankStatus, setBankStatus] =
+    useState<KycStatus>(null);
+
+  const [hasRejectedVehicle, setHasRejectedVehicle] =
+    useState(false);
+
   useAudioScreen(AUDIO_ANNOUNCEMENT);
+
+  // ----------------------------------------------------
+  // Synchronize Driver Information
+  // ----------------------------------------------------
+
+  const syncDriverSummary = useCallback(async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+
+    const token = sessionData.session?.access_token;
+
+    const userId = sessionData.session?.user?.id ?? null;
+
+    if (userId) {
+      setDriverId(userId);
+    }
+
+    if (!token) return;
+
+    const { driver } = await apiRequest<{
+      driver: {
+        fullName: string;
+        crewId: string | null;
+        onboardingStatus: string;
+        isOnline: boolean;
+        isBlocked?: boolean;
+        blockReason?: string;
+
+        kyc?: {
+          verified?: boolean;
+          kycStatus?: KycStatus;
+        } | null;
+
+        bank?: {
+          id: string;
+          kycStatus?: KycStatus;
+        } | null;
+
+        vehicles?: {
+          id: string;
+          kycStatus?: Exclude<KycStatus, null>;
+        }[];
+
+        vehicle?: {
+          id: string;
+          kycStatus?: Exclude<KycStatus, null>;
+        } | null;
+      };
+    }>('/api/drivers/me', { token });
+
+    // Driver name
+    if (driver.fullName) {
+      setDriverName(driver.fullName);
+
+      setForm((prev) => ({
+        ...prev,
+        fullName: driver.fullName,
+      }));
+    }
+
+    // Crew ID
+    if (driver.crewId) {
+      setContextCrewId(driver.crewId);
+    }
+
+    // Onboarding status
+    setOnboardingStatus(driver.onboardingStatus);
+
+    // Account blocking
+    setIsBlocked(Boolean(driver.isBlocked));
+
+    setBlockReason(driver.blockReason ?? '');
+
+    // Personal KYC status
+    const pStatus: KycStatus =
+      driver.kyc?.kycStatus ??
+      (driver.kyc?.verified
+        ? 'approved'
+        : driver.kyc
+          ? 'pending'
+          : null);
+
+    // Bank KYC status
+    const bStatus: KycStatus =
+      driver.bank?.kycStatus ??
+      (driver.bank ? 'pending' : null);
+
+    // Vehicle KYC status
+    const vehicleList =
+      driver.vehicles ??
+      (driver.vehicle ? [driver.vehicle] : []);
+
+    const approvedVehicle = vehicleList.some(
+      (vehicle) => vehicle.kycStatus === 'approved'
+    );
+
+    const rejectedVehicle = vehicleList.some(
+      (vehicle) => vehicle.kycStatus === 'rejected'
+    );
+
+    // Update KYC states
+    setPersonalStatus(pStatus);
+
+    setBankStatus(bStatus);
+
+    setHasRejectedVehicle(rejectedVehicle);
+
+    // Check whether all KYC requirements are completed
+    setAllKycReady(
+      !driver.isBlocked &&
+        pStatus === 'approved' &&
+        bStatus === 'approved' &&
+        approvedVehicle
+    );
+
+    // Online status
+    setIsOnline(Boolean(driver.isOnline) && !driver.isBlocked);
+  }, [setContextCrewId, setForm]);
+
+  // ----------------------------------------------------
+  // Supabase Realtime Subscription
+  // ----------------------------------------------------
 
   useEffect(() => {
     if (!driverId) return;
 
     let active = true;
-    const channelName = `driver-profile-${driverId}-${++homeChannelSeq}`;
+
+    const channelName =
+      `driver-profile-${driverId}-${++homeChannelSeq}`;
+
     let channel: ReturnType<typeof supabase.channel> | null = null;
 
     try {
       channel = supabase.channel(channelName);
+
+      // Driver profile updates
       channel
         .on(
           'postgres_changes',
@@ -115,194 +295,347 @@ const HomeScreen: React.FC = () => {
           },
           (payload) => {
             if (!active) return;
+
             const updated = payload.new as {
               full_name?: string;
               crew_id?: string | null;
               onboarding_status?: string;
               is_online?: boolean;
+              is_blocked?: boolean;
+              block_reason?: string | null;
             };
+
+            // Update driver name
             if (updated.full_name) {
               setDriverName(updated.full_name);
-              setForm((prev) => ({ ...prev, fullName: updated.full_name! }));
+
+              setForm((prev) => ({
+                ...prev,
+                fullName: updated.full_name!,
+              }));
             }
+
+            // Update crew ID
             if (updated.crew_id) {
               setContextCrewId(updated.crew_id);
             }
+
+            // Update onboarding status
             if (updated.onboarding_status) {
               setOnboardingStatus(updated.onboarding_status);
             }
-            if (typeof updated.is_online === 'boolean') {
-              setIsOnline(updated.is_online);
+
+            // Update blocked status
+            if (typeof updated.is_blocked === 'boolean') {
+              setIsBlocked(updated.is_blocked);
+
+              if (updated.is_blocked) {
+                setIsOnline(false);
+              }
             }
-          },
+
+            if (typeof updated.block_reason === 'string') {
+              setBlockReason(updated.block_reason);
+            }
+
+            // Update online status
+            if (typeof updated.is_online === 'boolean') {
+              setIsOnline(
+                updated.is_online &&
+                  !Boolean(updated.is_blocked)
+              );
+            }
+
+            // Refresh complete driver summary
+            void syncDriverSummary().catch(() => {});
+          }
         )
+
+        // KYC review updates
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'cs_kyc_reviews',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          () => {
+            if (!active) return;
+
+            void syncDriverSummary().catch(() => {});
+          }
+        )
+
         .subscribe((status, err) => {
           if (!active) return;
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.warn('[Realtime] Driver profile subscription issue:', status, err?.message ?? '');
+
+          if (
+            status === 'CHANNEL_ERROR' ||
+            status === 'TIMED_OUT'
+          ) {
+            console.warn(
+              '[Realtime] Driver profile subscription issue:',
+              status,
+              err?.message ?? ''
+            );
           }
         });
     } catch (err) {
-      console.warn('[Realtime] Failed to subscribe to driver profile updates:', err);
+      console.warn(
+        '[Realtime] Failed to subscribe to driver profile updates:',
+        err
+      );
     }
 
+    // Cleanup subscription
     return () => {
       active = false;
+
       if (channel) {
         const channelToRemove = channel;
-        void supabase.removeChannel(channelToRemove).catch(() => {});
+
+        void supabase
+          .removeChannel(channelToRemove)
+          .catch(() => {});
       }
     };
-  }, [driverId, setContextCrewId, setForm]);
+  }, [
+    driverId,
+    setContextCrewId,
+    setForm,
+    syncDriverSummary,
+  ]);
+
+  // ----------------------------------------------------
+  // Online / Offline Toggle
+  // ----------------------------------------------------
 
   const handleToggleOnline = async () => {
-    if (isTogglingOnline) return;
+    if (isTogglingOnline || isBlocked) return;
+
     const nextOnline = !isOnline;
+
+    // Optimistic UI update
     setIsOnline(nextOnline);
+
     setIsTogglingOnline(true);
+
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
+      const { data: sessionData } =
+        await supabase.auth.getSession();
+
       const token = sessionData.session?.access_token;
+
       if (!token) {
-        throw new Error('Session expired. Please log in again.');
+        throw new Error(
+          'Session expired. Please log in again.'
+        );
       }
+
       await apiRequest('/api/drivers/me', {
         method: 'PATCH',
         token,
-        body: { isOnline: nextOnline },
+        body: {
+          isOnline: nextOnline,
+        },
       });
     } catch (error) {
+      // Revert UI if API request fails
       setIsOnline(!nextOnline);
-      const message = error instanceof Error ? error.message : 'Could not update online status';
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Could not update online status';
+
       showAlert('Status Update Failed', message);
     } finally {
       setIsTogglingOnline(false);
     }
   };
 
+  // ----------------------------------------------------
+  // Refresh Driver Information on Screen Focus
+  // ----------------------------------------------------
+
   useFocusEffect(
     useCallback(() => {
       setActiveTab('home');
+
       let active = true;
-      (async () => {
+
+      const refreshDriverSummary = async () => {
         try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const token = sessionData.session?.access_token;
-          const userId = sessionData.session?.user?.id ?? null;
-          if (userId) setDriverId(userId);
-          if (!token) return;
-          const { driver } = await apiRequest<{
-            driver: {
-              fullName: string;
-              crewId: string | null;
-              onboardingStatus: string;
-              isOnline: boolean;
-              kyc?: { verified?: boolean } | null;
-              bank?: { id: string } | null;
-              vehicles?: { id: string }[];
-              vehicle?: { id: string } | null;
-            };
-          }>('/api/drivers/me', { token });
           if (!active) return;
-          if (driver.fullName) {
-            setDriverName(driver.fullName);
-            setForm((prev) => ({ ...prev, fullName: driver.fullName }));
-          }
-          if (driver.crewId) {
-            setContextCrewId(driver.crewId);
-          }
-          setOnboardingStatus(driver.onboardingStatus);
-          const hasKycVerified = Boolean(driver.kyc?.verified);
-          const hasBank = Boolean(driver.bank);
-          const hasVehicle =
-            (driver.vehicles && driver.vehicles.length > 0) || Boolean(driver.vehicle);
-          setAllKycReady(hasKycVerified && hasBank && hasVehicle);
-          setIsOnline(driver.isOnline);
-        } catch {
-          // Keep context values if offline
+
+          await syncDriverSummary();
+        } catch (error) {
+          console.warn(
+            '[HomeScreen] Failed to refresh driver summary:',
+            error
+          );
         }
-      })();
+      };
+
+      void refreshDriverSummary();
+
       return () => {
         active = false;
       };
-    }, [setContextCrewId, setForm])
+    }, [syncDriverSummary])
   );
+
+  // ----------------------------------------------------
+  // Bottom Navigation
+  // ----------------------------------------------------
 
   const handleTabPress = (tab: TabKey) => {
     if (tab === 'profile') {
       navigation.navigate('Profile');
       return;
     }
+
     setActiveTab(tab);
   };
 
+  // ----------------------------------------------------
+  // Render UI
+  // ----------------------------------------------------
+
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
-      <View style={[styles.header, { backgroundColor: palette.inverseBackground }]}>
+    <SafeAreaView
+      style={[
+        styles.screen,
+        { backgroundColor: palette.background },
+      ]}
+    >
+      {/* Header */}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.inverseBackground },
+        ]}
+      >
         <View style={styles.headerSpacerLeft} />
+
         <View style={styles.brandArea}>
           <View
             style={[
               styles.brandBox,
-              { backgroundColor: palette.inverseBackground, borderColor: palette.inverseText },
+              {
+                backgroundColor: palette.inverseBackground,
+                borderColor: palette.inverseText,
+              },
             ]}
           >
-            <Text style={[styles.brand, { color: palette.inverseText }]}>Happy{'\n'}Crew</Text>
+            <Text
+              style={[
+                styles.brand,
+                { color: palette.inverseText },
+              ]}
+            >
+              Happy{'\n'}Crew
+            </Text>
           </View>
-          <Text style={[styles.tagline, { color: palette.inverseText }]}>
+
+          <Text
+            style={[
+              styles.tagline,
+              { color: palette.inverseText },
+            ]}
+          >
             {t('tagline').toUpperCase()}
           </Text>
         </View>
+
         <View style={styles.headerActions}>
           <AudioButton />
+
           <Pressable
-            style={[styles.bellFrame, { backgroundColor: palette.surface }]}
+            style={[
+              styles.bellFrame,
+              { backgroundColor: palette.surface },
+            ]}
             onPress={() => setShowNotificationsModal(true)}
             accessibilityRole="button"
             accessibilityLabel="Notifications"
           >
             <BellIcon color={palette.text} />
-            <View style={[styles.bellDot, { backgroundColor: palette.text }]} />
+
+            <View
+              style={[
+                styles.bellDot,
+                { backgroundColor: palette.text },
+              ]}
+            />
           </Pressable>
         </View>
       </View>
 
+      {/* Main Content */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-
+        {/* Welcome Section */}
         <View style={styles.welcomeRow}>
           <View style={styles.welcome}>
-            <Text style={[styles.greeting, { color: palette.text }]}>
-              {driverName ? `Hey ${driverName.split(' ')[0]}!` : 'Welcome!'}
+            <Text
+              style={[
+                styles.greeting,
+                { color: palette.text },
+              ]}
+            >
+              {driverName
+                ? `Hey ${driverName.split(' ')[0]}!`
+                : 'Welcome!'}
             </Text>
-            <Text style={[styles.greeting, { color: palette.text }]}>Welcome Back</Text>
+
+            <Text
+              style={[
+                styles.greeting,
+                { color: palette.text },
+              ]}
+            >
+              Welcome Back
+            </Text>
           </View>
 
+          {/* Online / Offline Toggle */}
           <View style={styles.toggleRow}>
             <Text
               style={[
                 styles.toggleLabel,
-                { color: isOnline ? palette.text : palette.mutedText },
+                {
+                  color: isOnline
+                    ? palette.text
+                    : palette.mutedText,
+                },
                 isOnline && styles.toggleLabelActive,
               ]}
             >
               Online
             </Text>
+
             <Pressable
               style={[
                 styles.toggleTrack,
                 {
                   borderColor: palette.border,
-                  backgroundColor: isOnline ? palette.background : palette.subtleSurface,
+                  backgroundColor: isOnline
+                    ? palette.background
+                    : palette.subtleSurface,
                 },
               ]}
               onPress={handleToggleOnline}
-              disabled={isTogglingOnline}
+              disabled={isTogglingOnline || isBlocked}
               accessibilityRole="switch"
-              accessibilityState={{ checked: isOnline }}
+              accessibilityState={{
+                checked: isOnline,
+                disabled: isTogglingOnline || isBlocked,
+              }}
               accessibilityLabel="Online or Offline status"
             >
               <View
@@ -310,16 +643,25 @@ const HomeScreen: React.FC = () => {
                   styles.toggleThumb,
                   {
                     borderColor: palette.border,
-                    backgroundColor: isOnline ? palette.text : palette.surface,
+                    backgroundColor: isOnline
+                      ? palette.text
+                      : palette.surface,
                   },
-                  isOnline ? styles.toggleThumbLeft : styles.toggleThumbRight,
+                  isOnline
+                    ? styles.toggleThumbLeft
+                    : styles.toggleThumbRight,
                 ]}
               />
             </Pressable>
+
             <Text
               style={[
                 styles.toggleLabel,
-                { color: !isOnline ? palette.text : palette.mutedText },
+                {
+                  color: !isOnline
+                    ? palette.text
+                    : palette.mutedText,
+                },
                 !isOnline && styles.toggleLabelActive,
               ]}
             >
@@ -328,37 +670,149 @@ const HomeScreen: React.FC = () => {
           </View>
         </View>
 
+        {/* Status / Verification Card */}
         <View style={styles.messageContainer}>
           <View
             style={[
               styles.statusCard,
-              { borderColor: palette.border, backgroundColor: palette.surface },
+              {
+                borderColor: palette.border,
+                backgroundColor: palette.surface,
+              },
             ]}
           >
+            {/* History Tab */}
             {activeTab === 'history' ? (
               <>
-                <Text style={[styles.verificationTitle, { color: palette.text }]}>
+                <Text
+                  style={[
+                    styles.verificationTitle,
+                    { color: palette.text },
+                  ]}
+                >
                   No ride history yet
                 </Text>
-                <Text style={[styles.verificationSubtext, { color: palette.text }]}>
-                  Your completed trips will appear here once verification finishes
+
+                <Text
+                  style={[
+                    styles.verificationSubtext,
+                    { color: palette.text },
+                  ]}
+                >
+                  Your completed trips will appear here once
+                  verification finishes
+                </Text>
+              </>
+            ) : isBlocked ? (
+              /* Blocked Account */
+              <>
+                <Text
+                  style={[
+                    styles.verificationTitle,
+                    { color: '#DC2626' },
+                  ]}
+                >
+                  Your Account is Blocked
+                </Text>
+
+                <Text
+                  style={[
+                    styles.verificationSubtext,
+                    { color: palette.text },
+                  ]}
+                >
+                  {blockReason
+                    ? `Reason: ${blockReason}\n\nAll profile, vehicle, and KYC activities are paused. You can still change theme, language, or logout.`
+                    : 'All profile, vehicle, and KYC activities are paused. You can still change theme, language, or logout.'}
+                </Text>
+              </>
+            ) : allKycReady ? (
+              /* All KYC Approved */
+              <>
+                <Text
+                  style={[
+                    styles.verificationTitle,
+                    { color: palette.text },
+                  ]}
+                >
+                  You're all set for your first ride in Happy Crew
+                </Text>
+
+                {!isOnline ? (
+                  <Text
+                    style={[
+                      styles.verificationSubtext,
+                      { color: palette.text },
+                    ]}
+                  >
+                    Go online to get ride requests
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              personalStatus === 'rejected' ||
+              bankStatus === 'rejected' ||
+              hasRejectedVehicle ||
+              onboardingStatus === 'rejected'
+            ) ? (
+              /* Rejected KYC */
+              <>
+                <Text
+                  style={[
+                    styles.verificationTitle,
+                    { color: '#DC2626' },
+                  ]}
+                >
+                  {[
+                    personalStatus === 'rejected'
+                      ? 'Personal KYC Rejected'
+                      : null,
+
+                    bankStatus === 'rejected'
+                      ? 'Bank KYC Rejected'
+                      : null,
+
+                    hasRejectedVehicle
+                      ? 'Vehicle KYC Rejected'
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ') || 'Your Profile Needs Attention'}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.verificationSubtext,
+                    { color: palette.text },
+                  ]}
+                >
+                  Please open Profile → KYC to edit the
+                  rejected details and resubmit.
                 </Text>
               </>
             ) : (
+              /* Pending Verification */
               <>
-                <Text style={[styles.verificationTitle, { color: palette.text }]}>
-                  {onboardingStatus === 'approved' && allKycReady
-                    ? 'Your Profile is Verified'
-                    : onboardingStatus === 'rejected'
-                      ? 'Your Profile Needs Attention'
-                      : 'Your Profile is under verification'}
+                <Text
+                  style={[
+                    styles.verificationTitle,
+                    { color: palette.text },
+                  ]}
+                >
+                  {personalStatus === 'approved'
+                    ? 'Personal KYC Approved'
+                    : 'Your Profile is under verification'}
                 </Text>
-                <Text style={[styles.verificationSubtext, { color: palette.text }]}>
-                  {onboardingStatus === 'approved' && allKycReady
-                    ? 'You are ready to accept rides'
-                    : onboardingStatus === 'rejected'
-                      ? 'Please review your KYC and vehicle documents and resubmit'
-                      : 'We will let you know once your verification is completed'}
+
+                <Text
+                  style={[
+                    styles.verificationSubtext,
+                    { color: palette.text },
+                  ]}
+                >
+                  {personalStatus === 'approved'
+                    ? 'Your Bank or Vehicle KYC is still under verification.'
+                    : 'We will let you know once your verification is completed'}
                 </Text>
               </>
             )}
@@ -366,14 +820,28 @@ const HomeScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      <View style={[styles.bottomArea, { backgroundColor: palette.background }]}>
-        <View style={[styles.bottomNav, { borderColor: palette.border }]}>
+      {/* Bottom Navigation */}
+      <View
+        style={[
+          styles.bottomArea,
+          { backgroundColor: palette.background },
+        ]}
+      >
+        <View
+          style={[
+            styles.bottomNav,
+            { borderColor: palette.border },
+          ]}
+        >
+          {/* Home */}
           <Pressable
             style={styles.navItem}
             onPress={() => handleTabPress('home')}
             accessibilityRole="button"
             accessibilityLabel="Home"
-            accessibilityState={{ selected: activeTab === 'home' }}
+            accessibilityState={{
+              selected: activeTab === 'home',
+            }}
           >
             <BottomIcon
               type="home"
@@ -381,12 +849,16 @@ const HomeScreen: React.FC = () => {
               inactiveColor={palette.text}
             />
           </Pressable>
+
+          {/* History */}
           <Pressable
             style={styles.navItem}
             onPress={() => handleTabPress('history')}
             accessibilityRole="button"
             accessibilityLabel="History"
-            accessibilityState={{ selected: activeTab === 'history' }}
+            accessibilityState={{
+              selected: activeTab === 'history',
+            }}
           >
             <BottomIcon
               type="history"
@@ -394,12 +866,16 @@ const HomeScreen: React.FC = () => {
               inactiveColor={palette.text}
             />
           </Pressable>
+
+          {/* Profile */}
           <Pressable
             style={styles.navItem}
             onPress={() => handleTabPress('profile')}
             accessibilityRole="button"
             accessibilityLabel="Profile"
-            accessibilityState={{ selected: activeTab === 'profile' }}
+            accessibilityState={{
+              selected: activeTab === 'profile',
+            }}
           >
             <BottomIcon
               type="profile"
@@ -408,11 +884,18 @@ const HomeScreen: React.FC = () => {
             />
           </Pressable>
         </View>
-        <Text style={[styles.footer, { color: palette.text }]}>
+
+        <Text
+          style={[
+            styles.footer,
+            { color: palette.text },
+          ]}
+        >
           {'\u00A9'} All Rights Reserved with EvoRES Technology LLP
         </Text>
       </View>
 
+      {/* Notifications Modal */}
       <Modal
         visible={showNotificationsModal}
         transparent
@@ -426,26 +909,55 @@ const HomeScreen: React.FC = () => {
           <View
             style={[
               styles.notificationSheet,
-              { backgroundColor: palette.background, borderColor: palette.border },
+              {
+                backgroundColor: palette.background,
+                borderColor: palette.border,
+              },
             ]}
           >
-            <Text style={[styles.notificationTitle, { color: palette.text }]}>
+            <Text
+              style={[
+                styles.notificationTitle,
+                { color: palette.text },
+              ]}
+            >
               Notifications
             </Text>
-            <View style={[styles.notificationItem, { borderColor: palette.border }]}>
-              <Text style={[styles.notificationItemTitle, { color: palette.text }]}>
+
+            <View
+              style={[
+                styles.notificationItem,
+                { borderColor: palette.border },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.notificationItemTitle,
+                  { color: palette.text },
+                ]}
+              >
                 Profile Verification Pending
               </Text>
-              <Text style={[styles.notificationItemBody, { color: palette.text }]}>
-                Your documents are under review. You will be notified once approved.
+
+              <Text
+                style={[
+                  styles.notificationItemBody,
+                  { color: palette.text },
+                ]}
+              >
+                Your documents are under review. You will be
+                notified once approved.
               </Text>
             </View>
+
             <Pressable
               style={themedStyles.notificationCloseButton}
               onPress={() => setShowNotificationsModal(false)}
               accessibilityRole="button"
             >
-              <Text style={themedStyles.notificationCloseText}>CLOSE</Text>
+              <Text style={themedStyles.notificationCloseText}>
+                CLOSE
+              </Text>
             </Pressable>
           </View>
         </Pressable>
@@ -454,19 +966,27 @@ const HomeScreen: React.FC = () => {
   );
 };
 
+// ------------------------------------------------------
+// Styles
+// ------------------------------------------------------
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+
   scrollView: {
     flex: 1,
   },
+
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 16,
   },
+
+  // Header
   header: {
     minHeight: 72,
     paddingHorizontal: 16,
@@ -478,12 +998,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+
   headerSpacerLeft: {
     width: 96,
   },
+
   brandArea: {
     alignItems: 'center',
   },
+
   brandBox: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -494,6 +1017,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   brand: {
     color: '#FFFFFF',
     fontSize: 13,
@@ -501,6 +1025,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
+
   tagline: {
     marginTop: 4,
     color: '#FFFFFF',
@@ -510,6 +1035,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.7,
     textAlign: 'center',
   },
+
   headerActions: {
     width: 96,
     flexDirection: 'row',
@@ -517,6 +1043,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     columnGap: 8,
   },
+
   bellFrame: {
     width: 44,
     height: 44,
@@ -525,6 +1052,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+
   bellDot: {
     position: 'absolute',
     top: 9,
@@ -533,33 +1061,42 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
+
+  // Welcome
   welcomeRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 20,
   },
+
   welcome: {
     gap: 4,
   },
+
   greeting: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600',
   },
+
+  // Online / Offline Toggle
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: 6,
     marginTop: 2,
   },
+
   toggleLabel: {
     fontSize: 10,
     fontWeight: '600',
   },
+
   toggleLabelActive: {
     fontWeight: '800',
   },
+
   toggleTrack: {
     width: 46,
     height: 24,
@@ -568,24 +1105,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     justifyContent: 'center',
   },
+
   toggleThumb: {
     width: 16,
     height: 16,
     borderRadius: 8,
     borderWidth: 2,
   },
+
   toggleThumbLeft: {
     alignSelf: 'flex-start',
   },
+
   toggleThumbRight: {
     alignSelf: 'flex-end',
   },
+
+  // Status Card
   messageContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
   },
+
   statusCard: {
     width: '100%',
     borderWidth: 1.5,
@@ -595,23 +1138,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+
   verificationTitle: {
     fontSize: 15,
     lineHeight: 21,
     fontWeight: '600',
     textAlign: 'center',
   },
+
   verificationSubtext: {
     fontSize: 12,
     lineHeight: 18,
     textAlign: 'center',
     maxWidth: 250,
   },
+
+  // Bottom Navigation
   bottomArea: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 6,
   },
+
   bottomNav: {
     height: 48,
     borderWidth: 1.5,
@@ -620,18 +1168,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
   },
+
   navItem: {
     flex: 1,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   footer: {
     marginTop: 8,
     textAlign: 'center',
     fontSize: 10,
     lineHeight: 13,
   },
+
+  // Notifications Modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
@@ -639,38 +1191,45 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
+
   notificationSheet: {
     width: '100%',
     maxWidth: 320,
     borderWidth: 2,
     padding: 16,
   },
+
   notificationTitle: {
     fontSize: 13,
     fontWeight: '800',
     marginBottom: 12,
     textAlign: 'center',
   },
+
   notificationItem: {
     borderWidth: 1.5,
     padding: 12,
     marginBottom: 14,
   },
+
   notificationItemTitle: {
     fontSize: 11,
     fontWeight: '800',
     marginBottom: 4,
   },
+
   notificationItemBody: {
     fontSize: 10,
     lineHeight: 15,
   },
+
   notificationCloseButton: {
     minHeight: 36,
     backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   notificationCloseText: {
     color: '#FFFFFF',
     fontSize: 10,

@@ -392,4 +392,52 @@ describe('Mobile Number OTP Login', () => {
     assert.equal(verified.tokenHash, 'null-email-magiclink-token');
     assert.equal(generatedEmail, '9876543210@drivers.happycrew.in');
   });
+
+  it('6. blocks mobile OTP login when driver is blocked in cs_kyc_reviews and returns reason', async () => {
+    const db = createInMemoryChallengePrisma();
+    const otpService = createOtpService({
+      prisma: db as never,
+      sendOtp: async () => ({ accepted: true, requestId: 'req_blocked' }),
+      generateOtp: () => '112233',
+      now: () => new Date(1_700_000_000_000),
+      config: TEST_CONFIG,
+    });
+
+    const loginOtpService = createLoginOtpService({
+      prisma: {
+        driverProfile: {
+          findUnique: async () => ({
+            id: 'driver-blocked-1',
+            email: 'blocked@example.com',
+            onboardingStatus: 'approved',
+          }),
+        } as never,
+      },
+      supabaseAdmin: {
+        auth: {
+          admin: {
+            getUserById: async () => ({
+              data: { user: { id: 'driver-blocked-1', email: 'blocked@example.com' } },
+              error: null,
+            }),
+            generateLink: async () => ({ data: null, error: null }),
+          },
+        },
+      },
+      getDriverBlockStatus: async () => ({
+        isBlocked: true,
+        blockReason: 'Fake RC document',
+      }),
+      otpService,
+    });
+
+    await assert.rejects(
+      () => loginOtpService.sendLoginOtp('9876543210'),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === 403 &&
+        err.code === 'ACCOUNT_BLOCKED' &&
+        err.message.includes('Fake RC document'),
+    );
+  });
 });

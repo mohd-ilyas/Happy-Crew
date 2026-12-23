@@ -233,6 +233,8 @@ const AccountScreen: React.FC = () => {
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [driverId, setDriverId] = useState<string | null>(null);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveNoticeText, setSaveNoticeText] = useState('');
@@ -285,6 +287,8 @@ const AccountScreen: React.FC = () => {
             languages: string[];
             referralCode: string | null;
             onboardingStatus?: string;
+            isBlocked?: boolean;
+            blockReason?: string;
             documents?: { field: string }[];
           };
         }>('/api/drivers/me', { token });
@@ -293,6 +297,8 @@ const AccountScreen: React.FC = () => {
         if (driver.onboardingStatus) {
           setOnboardingStatus(driver.onboardingStatus);
         }
+        setIsBlocked(Boolean(driver.isBlocked));
+        setBlockReason(driver.blockReason ?? '');
         const nextCrewId = driver.crewId ?? '';
         setCrewId(nextCrewId);
         if (nextCrewId) setContextCrewId(nextCrewId);
@@ -521,10 +527,10 @@ const AccountScreen: React.FC = () => {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
-  const canEditIdentityFields = onboardingStatus === 'rejected';
+  const canEditIdentityFields = !isBlocked && onboardingStatus === 'rejected';
 
   const handleEditSavePress = async () => {
-    if (savingProfile) return;
+    if (savingProfile || isBlocked) return;
     if (isEditing) {
       if (canEditIdentityFields) {
         if (profile.fullName.trim().length < 3) {
@@ -644,8 +650,9 @@ const AccountScreen: React.FC = () => {
           <Text style={styles.backText}>←</Text>
         </Pressable>
         <Pressable
-          style={styles.saveButton}
+          style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
           onPress={handleEditSavePress}
+          disabled={isBlocked}
           accessibilityRole="button"
           accessibilityLabel={isEditing ? 'Save profile changes' : 'Edit profile'}
         >
@@ -654,6 +661,15 @@ const AccountScreen: React.FC = () => {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+        {isBlocked ? (
+          <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 10, marginBottom: 12 }}>
+            <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
+              {blockReason
+                ? `Account Blocked (${blockReason}) — Profile editing is paused.`
+                : 'Account Blocked — Profile editing is paused.'}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.profileCard}>
           <View style={[styles.profileIcon, { overflow: 'hidden' }]}>
             {profilePhotoUrl ? (
@@ -706,8 +722,9 @@ const AccountScreen: React.FC = () => {
               placeholderTextColor={palette.placeholder}
             />
             <Pressable
-              style={styles.saveButton}
+              style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
               onPress={() => openContactModal('mobile')}
+              disabled={isBlocked}
               accessibilityRole="button"
               accessibilityLabel="Edit registered mobile number"
             >
@@ -727,8 +744,9 @@ const AccountScreen: React.FC = () => {
               placeholderTextColor={palette.placeholder}
             />
             <Pressable
-              style={styles.saveButton}
+              style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
               onPress={() => openContactModal('email')}
+              disabled={isBlocked}
               accessibilityRole="button"
               accessibilityLabel="Edit registered email address"
             >

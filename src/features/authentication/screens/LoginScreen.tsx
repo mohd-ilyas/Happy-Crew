@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
+
 import {
   AudioButton,
   PasswordVisibilityButton,
@@ -31,13 +32,16 @@ import { apiRequest, showAlert } from '../../../services/api';
 import { hydrateDriverFromSession } from '../components/hydrateDriverProfile';
 import { supabase } from './supabase';
 
+
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
+
 
 const BLACK = '#000000';
 const WHITE = '#FFFFFF';
 const PAGE_BACKGROUND = '#FFFFFF';
 const BORDER = '#000000';
 const MUTED = '#777777';
+
 
 const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
@@ -60,6 +64,7 @@ const LoginScreen: React.FC = () => {
   const styles = useThemedStyles(baseStyles);
   const { focusField } = useAudio();
 
+
   const [mobile, setMobile] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -68,10 +73,13 @@ const LoginScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
 
+
   const languageLabel = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
   const mobileIsReady = mobile.length === 10;
 
+
   useAudioScreen(t('loginInstructions'));
+
 
   useEffect(() => {
     let active = true;
@@ -80,6 +88,7 @@ const LoginScreen: React.FC = () => {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
         if (!token || !active) return;
+
 
         const targetRoute = await hydrateDriverFromSession(token, {
           setForm,
@@ -121,12 +130,14 @@ const LoginScreen: React.FC = () => {
     setVehicleValues,
   ]);
 
+
   const handleGetLoginOtp = async () => {
     if (otpSending) return;
     if (!/^[6-9]\d{9}$/.test(mobile)) {
       showAlert('Invalid Mobile Number', t('validationMobile'));
       return;
     }
+
 
     setOtpSending(true);
     try {
@@ -139,9 +150,11 @@ const LoginScreen: React.FC = () => {
         body: { mobile },
       });
 
+
       if (!res.sent || !res.providerAccepted) {
         throw new Error('SMS provider did not accept the OTP request.');
       }
+
 
       navigation.navigate('OtpVerify', {
         mobile,
@@ -155,12 +168,14 @@ const LoginScreen: React.FC = () => {
     }
   };
 
+
   const handleLoginPress = async () => {
     const trimmedUsername = username.trim();
     if (!trimmedUsername || !password) {
       showAlert('Error', 'Please enter both username and password');
       return;
     }
+
 
     setLoading(true);
     try {
@@ -169,15 +184,18 @@ const LoginScreen: React.FC = () => {
         body: { username: trimmedUsername },
       });
 
+
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
+
       if (authError || !data.user || !data.session?.access_token) {
         showAlert('Login Failed', 'Incorrect username or password');
         return;
       }
+
 
       const targetRoute = await hydrateDriverFromSession(data.session.access_token, {
         setForm,
@@ -193,6 +211,7 @@ const LoginScreen: React.FC = () => {
         setVehicleValues,
       });
 
+
       navigation.reset({
         index: 0,
         routes: [{ name: targetRoute }],
@@ -203,6 +222,7 @@ const LoginScreen: React.FC = () => {
       setLoading(false);
     }
   };
+
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -226,15 +246,19 @@ const LoginScreen: React.FC = () => {
                 <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
               </Pressable>
 
+
               <ThemeButton />
             </View>
 
+
             <View style={styles.headerSpacer} />
+
 
             <View style={styles.audioFrame}>
               <AudioButton />
             </View>
           </View>
+
 
           <View style={styles.brandArea}>
             <View style={styles.logoBox}>
@@ -243,8 +267,10 @@ const LoginScreen: React.FC = () => {
             <Text style={styles.tagline}>{t('tagline').toUpperCase()}</Text>
           </View>
 
+
           <View style={styles.form}>
             <Text style={styles.sectionLabel}>{t('loginWithMobile').toUpperCase()}</Text>
+
 
             <View style={styles.mobileRow}>
               <View style={styles.countryBox}>
@@ -278,11 +304,13 @@ const LoginScreen: React.FC = () => {
               </Pressable>
             </View>
 
+
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>{t('or').toUpperCase()}</Text>
               <View style={styles.dividerLine} />
             </View>
+
 
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>{t('username').toUpperCase()}</Text>
@@ -297,6 +325,7 @@ const LoginScreen: React.FC = () => {
                 onFocus={() => focusField(t('username'))}
               />
             </View>
+
 
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>{t('password').toUpperCase()}</Text>
@@ -320,6 +349,7 @@ const LoginScreen: React.FC = () => {
               </View>
             </View>
 
+
             <Pressable
               style={styles.forgotButton}
               onPress={() => navigation.navigate('ForgotPassword')}
@@ -328,6 +358,7 @@ const LoginScreen: React.FC = () => {
             >
               <Text style={styles.linkText}>{t('forgotPassword')}</Text>
             </Pressable>
+
 
             <Pressable
               style={({ pressed }) => [
@@ -345,6 +376,7 @@ const LoginScreen: React.FC = () => {
               </Text>
             </Pressable>
 
+
             <View style={styles.signUpArea}>
               <Text style={styles.newHere}>{t('newHere')}</Text>
               <Pressable
@@ -358,6 +390,7 @@ const LoginScreen: React.FC = () => {
               >
                 <Text style={styles.signUpButtonText}>{t('signUp').toUpperCase()}</Text>
               </Pressable>
+
 
               <View style={styles.helpRow}>
                 <Pressable
@@ -378,12 +411,12 @@ const LoginScreen: React.FC = () => {
               </View>
             </View>
           </View>
-
-          <View style={styles.footer}>
+          { <View style={styles.footer}>
             <Text style={styles.footerText}>© {t('companyFooter')}</Text>
-          </View>
+          </View> }
         </ScrollView>
       </KeyboardAvoidingView>
+
 
       <Modal
         visible={showLanguageModal}
@@ -414,6 +447,7 @@ const LoginScreen: React.FC = () => {
     </SafeAreaView>
   );
 };
+
 
 const baseStyles = StyleSheet.create({
   screen: {
@@ -744,5 +778,6 @@ const baseStyles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
 
 export default LoginScreen;
