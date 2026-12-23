@@ -92,9 +92,67 @@ const HomeScreen: React.FC = () => {
   const [crewId, setCrewId] = useState(contextCrewId);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
   const [allKycReady, setAllKycReady] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState('');
+  const [personalStatus, setPersonalStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
+  const [bankStatus, setBankStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
+  const [hasRejectedVehicle, setHasRejectedVehicle] = useState(false);
   const [isTogglingOnline, setIsTogglingOnline] = useState(false);
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
+
+  const syncDriverSummary = useCallback(async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    const userId = sessionData.session?.user?.id ?? null;
+    if (userId) setDriverId(userId);
+    if (!token) return;
+    const { driver } = await apiRequest<{
+      driver: {
+        fullName: string;
+        crewId: string | null;
+        onboardingStatus: string;
+        isOnline: boolean;
+        isBlocked?: boolean;
+        blockReason?: string;
+        kyc?: { verified?: boolean; kycStatus?: 'pending' | 'approved' | 'rejected' | null } | null;
+        bank?: { id: string; kycStatus?: 'pending' | 'approved' | 'rejected' | null } | null;
+        vehicles?: { id: string; kycStatus?: 'pending' | 'approved' | 'rejected' }[];
+        vehicle?: { id: string; kycStatus?: 'pending' | 'approved' | 'rejected' } | null;
+      };
+    }>('/api/drivers/me', { token });
+
+    if (driver.fullName) {
+      setDriverName(driver.fullName);
+      setForm((prev) => ({ ...prev, fullName: driver.fullName }));
+    }
+    if (driver.crewId) {
+      setCrewId(driver.crewId);
+      setContextCrewId(driver.crewId);
+    }
+    setOnboardingStatus(driver.onboardingStatus);
+    setIsBlocked(Boolean(driver.isBlocked));
+    setBlockReason(driver.blockReason ?? '');
+
+    const pStatus =
+      driver.kyc?.kycStatus ??
+      (driver.kyc?.verified ? 'approved' : driver.kyc ? 'pending' : null);
+    const bStatus = driver.bank?.kycStatus ?? (driver.bank ? 'pending' : null);
+    const vehicleList = driver.vehicles ?? (driver.vehicle ? [driver.vehicle] : []);
+    const approvedVehicle = vehicleList.some((v) => v.kycStatus === 'approved');
+    const rejectedVehicle = vehicleList.some((v) => v.kycStatus === 'rejected');
+
+    setPersonalStatus(pStatus);
+    setBankStatus(bStatus);
+    setHasRejectedVehicle(rejectedVehicle);
+    setAllKycReady(
+      !driver.isBlocked &&
+        pStatus === 'approved' &&
+        bStatus === 'approved' &&
+        approvedVehicle,
+    );
+    setIsOnline(Boolean(driver.isOnline) && !driver.isBlocked);
+  }, [setContextCrewId, setForm]);
 
   useEffect(() => {
     if (!driverId) return;
@@ -136,6 +194,20 @@ const HomeScreen: React.FC = () => {
             if (typeof updated.is_online === 'boolean') {
               setIsOnline(updated.is_online);
             }
+            void syncDriverSummary().catch(() => {});
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'cs_kyc_reviews',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          () => {
+            if (!active) return;
+            void syncDriverSummary().catch(() => {});
           },
         )
         .subscribe((status, err) => {
@@ -155,10 +227,10 @@ const HomeScreen: React.FC = () => {
         void supabase.removeChannel(channelToRemove).catch(() => {});
       }
     };
-  }, [driverId, setContextCrewId, setForm]);
+  }, [driverId, setContextCrewId, setForm, syncDriverSummary]);
 
   const handleToggleOnline = async () => {
-    if (isTogglingOnline) return;
+    if (isTogglingOnline || isBlocked) return;
     const nextOnline = !isOnline;
     setIsOnline(nextOnline);
     setIsTogglingOnline(true);
@@ -188,39 +260,8 @@ const HomeScreen: React.FC = () => {
       let active = true;
       (async () => {
         try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const token = sessionData.session?.access_token;
-          const userId = sessionData.session?.user?.id ?? null;
-          if (userId) setDriverId(userId);
-          if (!token) return;
-          const { driver } = await apiRequest<{
-            driver: {
-              fullName: string;
-              crewId: string | null;
-              onboardingStatus: string;
-              isOnline: boolean;
-              kyc?: { verified?: boolean } | null;
-              bank?: { id: string } | null;
-              vehicles?: { id: string }[];
-              vehicle?: { id: string } | null;
-            };
-          }>('/api/drivers/me', { token });
           if (!active) return;
-          if (driver.fullName) {
-            setDriverName(driver.fullName);
-            setForm((prev) => ({ ...prev, fullName: driver.fullName }));
-          }
-          if (driver.crewId) {
-            setCrewId(driver.crewId);
-            setContextCrewId(driver.crewId);
-          }
-          setOnboardingStatus(driver.onboardingStatus);
-          const hasKycVerified = Boolean(driver.kyc?.verified);
-          const hasBank = Boolean(driver.bank);
-          const hasVehicle =
-            (driver.vehicles && driver.vehicles.length > 0) || Boolean(driver.vehicle);
-          setAllKycReady(hasKycVerified && hasBank && hasVehicle);
-          setIsOnline(driver.isOnline);
+          await syncDriverSummary();
         } catch {
           // Keep context values if offline
         }
@@ -228,7 +269,7 @@ const HomeScreen: React.FC = () => {
       return () => {
         active = false;
       };
-    }, [setContextCrewId, setForm])
+    }, [syncDriverSummary])
   );
 
   const handleTabPress = (tab: TabKey) => {
@@ -308,9 +349,9 @@ const HomeScreen: React.FC = () => {
                 },
               ]}
               onPress={handleToggleOnline}
-              disabled={isTogglingOnline}
+              disabled={isTogglingOnline || isBlocked}
               accessibilityRole="switch"
-              accessibilityState={{ checked: isOnline }}
+              accessibilityState={{ checked: isOnline, disabled: isBlocked }}
               accessibilityLabel="Online or Offline status"
             >
               <View
@@ -352,21 +393,54 @@ const HomeScreen: React.FC = () => {
                   Your completed trips will appear here once verification finishes
                 </Text>
               </>
+            ) : isBlocked ? (
+              <>
+                <Text style={[styles.verificationTitle, { color: '#DC2626' }]}>
+                  Your Account is Blocked
+                </Text>
+                <Text style={[styles.verificationSubtext, { color: palette.text }]}>
+                  {blockReason
+                    ? `Reason: ${blockReason}\n\nAll profile, vehicle, and KYC activities are paused. You can still change theme, language, or logout.`
+                    : 'All profile, vehicle, and KYC activities are paused. You can still change theme, language, or logout.'}
+                </Text>
+              </>
+            ) : allKycReady ? (
+              <>
+                <Text style={[styles.verificationTitle, { color: palette.text }]}>
+                  You&apos;re all set for your first ride in Happy Crew
+                </Text>
+                {!isOnline ? (
+                  <Text style={[styles.verificationSubtext, { color: palette.text }]}>
+                    Go online to get ride requests
+                  </Text>
+                ) : null}
+              </>
+            ) : personalStatus === 'rejected' || bankStatus === 'rejected' || hasRejectedVehicle || onboardingStatus === 'rejected' ? (
+              <>
+                <Text style={[styles.verificationTitle, { color: '#DC2626' }]}>
+                  {[
+                    personalStatus === 'rejected' ? 'Personal KYC Rejected' : null,
+                    bankStatus === 'rejected' ? 'Bank KYC Rejected' : null,
+                    hasRejectedVehicle ? 'Vehicle KYC Rejected' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ') || 'Your Profile Needs Attention'}
+                </Text>
+                <Text style={[styles.verificationSubtext, { color: palette.text }]}>
+                  Please open Profile → KYC to edit the rejected details and resubmit.
+                </Text>
+              </>
             ) : (
               <>
                 <Text style={[styles.verificationTitle, { color: palette.text }]}>
-                  {onboardingStatus === 'approved' && allKycReady
-                    ? 'Your Profile is Verified'
-                    : onboardingStatus === 'rejected'
-                      ? 'Your Profile Needs Attention'
-                      : 'Your Profile is under verification'}
+                  {personalStatus === 'approved'
+                    ? 'Personal KYC Approved'
+                    : 'Your Profile is under verification'}
                 </Text>
                 <Text style={[styles.verificationSubtext, { color: palette.text }]}>
-                  {onboardingStatus === 'approved' && allKycReady
-                    ? 'You are ready to accept rides'
-                    : onboardingStatus === 'rejected'
-                      ? 'Please review your KYC and vehicle documents and resubmit'
-                      : 'We will let you know once your verification is completed'}
+                  {personalStatus === 'approved'
+                    ? 'Your Bank or Vehicle KYC is still under verification.'
+                    : 'We will let you know once your verification is completed'}
                 </Text>
               </>
             )}

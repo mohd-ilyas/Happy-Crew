@@ -58,6 +58,8 @@ const PersonalKycViewScreen: React.FC = () => {
   const [hasSavedKyc, setHasSavedKyc] = useState(false);
   const [kycStatus, setKycStatus] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState('');
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
@@ -145,6 +147,8 @@ const PersonalKycViewScreen: React.FC = () => {
           const { driver } = await apiRequest<{
             driver: {
               onboardingStatus: string;
+              isBlocked?: boolean;
+              blockReason?: string;
               kyc: {
                 aadhaarNumber: string;
                 panNumber: string;
@@ -158,6 +162,8 @@ const PersonalKycViewScreen: React.FC = () => {
 
           if (!active) return;
           setOnboardingStatus(driver.onboardingStatus);
+          setIsBlocked(Boolean(driver.isBlocked));
+          setBlockReason(driver.blockReason ?? '');
           const docMap: Record<string, string> = {};
           for (const d of driver.documents) {
             docMap[d.field] = d.fileName;
@@ -214,7 +220,7 @@ const PersonalKycViewScreen: React.FC = () => {
 
   const isApproved = kycStatus === 'approved';
   const isRejected = kycStatus === 'rejected';
-  const isEditable = !hasSavedKyc || (isRejected && isResubmitting);
+  const isEditable = !isBlocked && (!hasSavedKyc || (isRejected && isResubmitting));
 
   const aadhaarIsValid =
     /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, '')) ||
@@ -323,7 +329,20 @@ const PersonalKycViewScreen: React.FC = () => {
           <ActivityIndicator style={{ marginTop: 32 }} />
         ) : (
           <View style={styles.form}>
-            {isRejected && !isResubmitting ? (
+            <View style={styles.infoBlock}>
+              <Text style={[styles.infoText, { fontWeight: '700' }]}>
+                {`Status : ${kycStatus.toUpperCase()}`}
+              </Text>
+            </View>
+            {isBlocked ? (
+              <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
+                <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
+                  {blockReason
+                    ? `Account Blocked (${blockReason}) — KYC resubmission is paused.`
+                    : 'Account Blocked — KYC resubmission is paused.'}
+                </Text>
+              </View>
+            ) : isRejected && !isResubmitting ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
                   Personal KYC Rejected — Tap Resubmit below to update and re-upload your details.
@@ -440,7 +459,7 @@ const PersonalKycViewScreen: React.FC = () => {
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {isRejected && !isResubmitting ? (
+            {!isBlocked && isRejected && !isResubmitting ? (
               <Pressable
                 style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
                 onPress={() => {

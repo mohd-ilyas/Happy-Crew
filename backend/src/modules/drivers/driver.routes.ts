@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { generateUniqueCrewId } from '../../lib/crewId.js';
+import { formatBlockedMessage, getDriverBlockStatus } from '../../lib/driverBlock.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -34,6 +35,18 @@ import {
 export const driverRouter = Router();
 
 driverRouter.use(requireAuth);
+
+driverRouter.use(async (req, _res, next) => {
+  if (req.method === 'GET' || !req.user?.id) {
+    return next();
+  }
+  try {
+    await assertNotBlocked(req.user.id);
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 function maskTail(value: string, visible = 4): string {
   if (value.length <= visible) return value;
@@ -148,24 +161,48 @@ driverRouter.get('/me', async (req, res, next) => {
     const profilePhotoVerified = Boolean(
       profile.documents.find((d) => d.field === 'profile_photo')?.verified,
     );
+    const isBlocked = Boolean(csRejectionDetails.blocked);
+    const blockReason =
+      typeof csRejectionDetails.blockReason === 'string'
+        ? csRejectionDetails.blockReason.trim()
+        : '';
+
+    const resolvedPersonalStatus = !profile.kyc
+      ? null
+      : profile.kyc.verified || profile.kyc.kycStatus === 'approved'
+        ? 'approved'
+        : profile.kyc.kycStatus === 'rejected' ||
+            (profile.onboardingStatus === 'rejected' && csRejectionDetails.personal)
+          ? 'rejected'
+          : 'pending';
+
     const hasCsBankApproval =
       Boolean(csRejectionDetails.bankReviewedAt) && !csRejectionDetails.bank;
-    const resolvedBankStatus =
-      profile.bank?.kycStatus === 'pending' &&
-      (profilePhotoVerified || hasCsBankApproval || profile.onboardingStatus === 'approved')
+    const resolvedBankStatus = !profile.bank
+      ? null
+      : profile.bank.kycStatus === 'approved'
         ? 'approved'
-        : profile.bank?.kycStatus;
+        : profile.bank.kycStatus === 'rejected'
+          ? 'rejected'
+          : hasCsBankApproval || profile.onboardingStatus === 'approved'
+            ? 'approved'
+            : profile.onboardingStatus === 'rejected' && csRejectionDetails.bank
+              ? 'rejected'
+              : profile.bank.kycStatus;
 
     res.json({
       driver: {
         ...profile,
         email: profile.email?.endsWith('@drivers.happycrew.in') ? null : profile.email,
+        isBlocked,
+        blockReason,
         onboardingProgress,
         vehicles: resolvedVehicles,
         vehicle: resolvedVehicles[0] ?? null,
         kyc: profile.kyc
           ? {
               ...profile.kyc,
+              kycStatus: resolvedPersonalStatus,
               aadhaarNumber: maskTail(profile.kyc.aadhaarNumber),
               panNumber: maskTail(profile.kyc.panNumber),
             }
@@ -183,6 +220,13 @@ driverRouter.get('/me', async (req, res, next) => {
     next(err);
   }
 });
+
+async function assertNotBlocked(driverId: string) {
+  const status = await getDriverBlockStatus(driverId);
+  if (status.isBlocked) {
+    throw new AppError(403, formatBlockedMessage(status.blockReason), 'ACCOUNT_BLOCKED');
+  }
+}
 
 driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, res, next) => {
   try {
@@ -400,6 +444,7 @@ driverRouter.patch(
 driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 2);
 
     const kyc = await prisma.$transaction(async (tx) => {
@@ -486,6 +531,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
 driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 3);
     const {
       upiId,
@@ -494,10 +540,9 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       ifscCode,
       bankName,
       branchName,
-      lockAfterSubmit,
     } = req.body;
 
-    const [profile, existing, profilePhotoDoc, csBankRows] = await Promise.all([
+    const [profile, existing, csBankRows] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
         select: { onboardingStatus: true },
@@ -505,10 +550,6 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
       prisma.driverBankDetails.findUnique({
         where: { driverId },
         select: { accountNumber: true, locked: true, kycStatus: true },
-      }),
-      prisma.driverDocument.findUnique({
-        where: { driverId_field: { driverId, field: 'profile_photo' } },
-        select: { verified: true },
       }),
       prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
         'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
@@ -518,16 +559,22 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
 
     const csBankDetails = csBankRows[0]?.rejection_details ?? {};
     const hasCsBankApproval = Boolean(csBankDetails.bankReviewedAt) && !csBankDetails.bank;
-    const effectiveBankStatus =
-      existing?.kycStatus === 'pending' &&
-      (profilePhotoDoc?.verified || hasCsBankApproval || profile?.onboardingStatus === 'approved')
+    const effectiveBankStatus = !existing
+      ? null
+      : existing.kycStatus === 'approved'
         ? 'approved'
-        : existing?.kycStatus;
+        : existing.kycStatus === 'rejected'
+          ? 'rejected'
+          : hasCsBankApproval || profile?.onboardingStatus === 'approved'
+            ? 'approved'
+            : profile?.onboardingStatus === 'rejected' && csBankDetails.bank
+              ? 'rejected'
+              : existing.kycStatus;
 
     if (
-      existing?.locked &&
+      existing &&
       effectiveBankStatus === 'pending' &&
-      profile?.onboardingStatus === 'pending_verification'
+      profile?.onboardingStatus !== 'draft'
     ) {
       throw new AppError(403, 'Bank Account KYC is pending verification and cannot be edited.', 'BANK_LOCKED');
     }
@@ -551,7 +598,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           ifscCode,
           bankName,
           branchName: branchName || null,
-          locked: Boolean(lockAfterSubmit),
+          locked: false,
           kycStatus: 'pending',
           rejectionReason: null,
         },
@@ -562,15 +609,11 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
           ifscCode,
           bankName,
           branchName: branchName || null,
+          locked: false,
           kycStatus: 'pending',
           rejectionReason: null,
-          ...(lockAfterSubmit ? { locked: true } : {}),
         },
         select: { id: true, bankName: true, ifscCode: true, locked: true, kycStatus: true, updatedAt: true },
-      });
-      await tx.driverDocument.updateMany({
-        where: { driverId, field: 'profile_photo' },
-        data: { verified: false },
       });
       await tx.$executeRawUnsafe(
         `UPDATE public.cs_kyc_reviews

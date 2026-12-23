@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { generateUniqueCrewId } from '../../lib/crewId.js';
+import { formatBlockedMessage, getDriverBlockStatus } from '../../lib/driverBlock.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
@@ -267,6 +268,11 @@ authRouter.post(
 
       if (!driver) {
         throw new AppError(404, 'Username not found', 'USER_NOT_FOUND');
+      }
+
+      const blockStatus = await getDriverBlockStatus(driver.id);
+      if (blockStatus.isBlocked) {
+        throw new AppError(403, formatBlockedMessage(blockStatus.blockReason), 'ACCOUNT_BLOCKED');
       }
 
       let resolvedEmail = driver.email;

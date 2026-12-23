@@ -1,4 +1,9 @@
 import type { PrismaClient } from '@prisma/client';
+import {
+  type DriverBlockStatus,
+  formatBlockedMessage,
+  getDriverBlockStatus as defaultGetDriverBlockStatus,
+} from '../../lib/driverBlock.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma as defaultPrisma } from '../../lib/prisma.js';
 import { supabaseAdmin as defaultSupabaseAdmin } from '../../lib/supabase.js';
@@ -22,6 +27,7 @@ export interface LoginOtpDeps {
     };
   };
   otpService: Pick<typeof defaultOtpService, 'sendLoginOtp' | 'resendLoginOtp' | 'verifyLoginOtp'>;
+  getDriverBlockStatus: (driverId: string) => Promise<DriverBlockStatus>;
   now: () => Date;
 }
 
@@ -36,6 +42,7 @@ export function createLoginOtpService(overrides: Partial<LoginOtpDeps> = {}) {
     prisma: overrides.prisma ?? defaultPrisma,
     supabaseAdmin: overrides.supabaseAdmin ?? (defaultSupabaseAdmin as unknown as LoginOtpDeps['supabaseAdmin']),
     otpService: overrides.otpService ?? defaultOtpService,
+    getDriverBlockStatus: overrides.getDriverBlockStatus ?? defaultGetDriverBlockStatus,
     now: overrides.now ?? (() => new Date()),
   };
 
@@ -68,6 +75,11 @@ export function createLoginOtpService(overrides: Partial<LoginOtpDeps> = {}) {
         'This driver account is not eligible to log in. Please contact support.',
         'ACCOUNT_NOT_ELIGIBLE',
       );
+    }
+
+    const blockStatus = await deps.getDriverBlockStatus(driver.id);
+    if (blockStatus.isBlocked) {
+      throw new AppError(403, formatBlockedMessage(blockStatus.blockReason), 'ACCOUNT_BLOCKED');
     }
 
     const { data, error } = await deps.supabaseAdmin.auth.admin.getUserById(driver.id);

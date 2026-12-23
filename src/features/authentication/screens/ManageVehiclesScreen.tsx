@@ -100,6 +100,8 @@ const ManageVehiclesScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [savedVehicles, setSavedVehicles] = useState<SavedVehicleItem[]>([]);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockReason, setBlockReason] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -109,12 +111,16 @@ const ManageVehiclesScreen: React.FC = () => {
           const token = await requireSessionToken();
           const { driver } = await apiRequest<{
             driver: {
+              isBlocked?: boolean;
+              blockReason?: string;
               vehicles?: SavedVehicleItem[];
               vehicle?: SavedVehicleItem | null;
             };
           }>('/api/drivers/me', { token });
           if (!active) return;
 
+          setIsBlocked(Boolean(driver.isBlocked));
+          setBlockReason(driver.blockReason ?? '');
           const list = driver.vehicles ?? (driver.vehicle ? [driver.vehicle] : []);
           setSavedVehicles(list);
         } catch {
@@ -189,11 +195,12 @@ const ManageVehiclesScreen: React.FC = () => {
 
     navigation.navigate('VehicleDetails', {
       fromManage: true,
-      readOnly: item.kycStatus !== 'rejected',
+      readOnly: isBlocked || item.kycStatus !== 'rejected',
     });
   };
 
   const handleAddVehicle = () => {
+    if (isBlocked) return;
     resetVehicleDetails();
     setServiceOption(null);
     setServiceTier(null);
@@ -205,6 +212,15 @@ const ManageVehiclesScreen: React.FC = () => {
       <AppHeader title="Manage Vehicle & KYC" />
 
       <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 20 }}>
+        {isBlocked ? (
+          <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 12 }}>
+            <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
+              {blockReason
+                ? `Account Blocked (${blockReason}) — Adding or resubmitting vehicles is paused.`
+                : 'Account Blocked — Adding or resubmitting vehicles is paused.'}
+            </Text>
+          </View>
+        ) : null}
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : savedVehicles.length > 0 ? (
@@ -254,9 +270,11 @@ const ManageVehiclesScreen: React.FC = () => {
         style={({ pressed }) => [
           styles.addButton,
           { borderColor: palette.border, backgroundColor: palette.surface },
+          isBlocked && { opacity: 0.4 },
           pressed && styles.pressed,
         ]}
         onPress={handleAddVehicle}
+        disabled={isBlocked}
         accessibilityRole="button"
       >
         <Text style={[styles.addButtonText, { color: palette.text }]}>Add Vehicle</Text>
