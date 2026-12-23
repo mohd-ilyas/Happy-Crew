@@ -80,16 +80,15 @@ const BottomIcon: React.FC<{
 
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { mode, palette } = useTheme();
+  const { palette } = useTheme();
   const themedStyles = useThemedStyles(styles);
   const { t } = useLang();
-  const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
+  const { form, setForm, setCrewId: setContextCrewId } = useSignUp();
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [isOnline, setIsOnline] = useState(true);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [driverId, setDriverId] = useState<string | null>(null);
   const [driverName, setDriverName] = useState(form.fullName || '');
-  const [crewId, setCrewId] = useState(contextCrewId);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('pending_verification');
   const [allKycReady, setAllKycReady] = useState(false);
   const [isTogglingOnline, setIsTogglingOnline] = useState(false);
@@ -126,9 +125,8 @@ const HomeScreen: React.FC = () => {
               setDriverName(updated.full_name);
               setForm((prev) => ({ ...prev, fullName: updated.full_name! }));
             }
-            if (updated.crew_id !== undefined) {
-              setCrewId(updated.crew_id ?? '');
-              if (updated.crew_id) setContextCrewId(updated.crew_id);
+            if (updated.crew_id) {
+              setContextCrewId(updated.crew_id);
             }
             if (updated.onboarding_status) {
               setOnboardingStatus(updated.onboarding_status);
@@ -211,7 +209,6 @@ const HomeScreen: React.FC = () => {
             setForm((prev) => ({ ...prev, fullName: driver.fullName }));
           }
           if (driver.crewId) {
-            setCrewId(driver.crewId);
             setContextCrewId(driver.crewId);
           }
           setOnboardingStatus(driver.onboardingStatus);
@@ -241,18 +238,18 @@ const HomeScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
-      <View
-        style={[
-          styles.header,
-          mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
-        ]}
-      >
+      <View style={[styles.header, { backgroundColor: palette.inverseBackground }]}>
         <View style={styles.headerSpacerLeft} />
         <View style={styles.brandArea}>
-          <View style={styles.brandBox}>
-            <Text style={styles.brand}>Happy{'\n'}Crew</Text>
+          <View
+            style={[
+              styles.brandBox,
+              { backgroundColor: palette.inverseBackground, borderColor: palette.inverseText },
+            ]}
+          >
+            <Text style={[styles.brand, { color: palette.inverseText }]}>Happy{'\n'}Crew</Text>
           </View>
-          <Text style={styles.tagline}>
+          <Text style={[styles.tagline, { color: palette.inverseText }]}>
             {t('tagline').toUpperCase()}
           </Text>
         </View>
@@ -282,11 +279,6 @@ const HomeScreen: React.FC = () => {
               {driverName ? `Hey ${driverName.split(' ')[0]}!` : 'Welcome!'}
             </Text>
             <Text style={[styles.greeting, { color: palette.text }]}>Welcome Back</Text>
-            {crewId ? (
-              <Text style={[styles.verificationSubtext, { color: palette.text, marginTop: 4 }]}>
-                Crew ID: {crewId}
-              </Text>
-            ) : null}
           </View>
 
           <View style={styles.toggleRow}>

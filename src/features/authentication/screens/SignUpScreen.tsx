@@ -39,7 +39,17 @@ const SignUpScreen: React.FC = () => {
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const { focusField } = useAudio();
-  const { form, setForm, setCrewId, errors, setErrors, gender, setGender, openDatePicker } = useSignUp();
+  const {
+    form,
+    setForm,
+    setCrewId,
+    errors,
+    setErrors,
+    gender,
+    setGender,
+    termsAccepted,
+    openDatePicker,
+  } = useSignUp();
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -338,6 +348,10 @@ const SignUpScreen: React.FC = () => {
 
       setEmailVerificationToken(res.verificationToken);
       setEmailVerified(true);
+      setEmailOtpSent(false);
+      setEmailOtpCode('');
+      setEmailOtpError('');
+      setEmailOtpErrorText('');
       setEmailOtpStatusText(t('emailVerified'));
       setEmailOtpCountdown(0);
     } catch (err) {
@@ -417,6 +431,10 @@ const SignUpScreen: React.FC = () => {
 
       setMobileVerificationToken(res.verificationToken);
       setMobileVerified(true);
+      setOtpTarget(null);
+      setOtpCode('');
+      setOtpError('');
+      setOtpErrorText('');
       setOtpStatusText(t('phoneVerified'));
       setOtpCountdown(0);
     } catch (err) {
@@ -677,29 +695,35 @@ const SignUpScreen: React.FC = () => {
             <Pressable
               style={[
                 styles.otpButton,
-                (!mobileHasTenDigits || otpSending || mobileVerified) && styles.otpButtonDisabled,
+                mobileVerified
+                  ? styles.otpButtonVerified
+                  : (!mobileHasTenDigits || otpSending) && styles.otpButtonDisabled,
               ]}
               onPress={() => void handleGetOtp()}
               disabled={!mobileHasTenDigits || otpSending || mobileVerified}
               accessibilityRole="button"
-              accessibilityLabel={t('getMobileOtpAccessibility')}
+              accessibilityLabel={
+                mobileVerified ? t('phoneVerified') : t('getMobileOtpAccessibility')
+              }
               accessibilityState={{ disabled: !mobileHasTenDigits || otpSending || mobileVerified }}
             >
               {otpSending ? (
                 <ActivityIndicator color={palette.inverseText} size="small" />
               ) : (
-                <Text style={styles.otpButtonText}>
-                  {mobileVerified ? t('phoneVerified').toUpperCase() : t('getOtp').toUpperCase()}
+                <Text
+                  numberOfLines={1}
+                  style={[styles.otpButtonText, mobileVerified && { color: '#FFFFFF' }]}
+                >
+                  {mobileVerified ? '✓ Verified' : t('getOtp').toUpperCase()}
                 </Text>
               )}
             </Pressable>
           </View>
           {errors.mobile ? <Text style={styles.errorText}>{t(errors.mobile)}</Text> : null}
-          {mobileVerified ? <Text style={styles.successText}>{`✓ ${t('phoneVerified')}`}</Text> : null}
           {otpTarget !== 'mobile' && otpErrorText ? (
             <Text style={styles.errorText}>{otpErrorText}</Text>
           ) : null}
-          {otpTarget === 'mobile' ? (
+          {otpTarget === 'mobile' && !mobileVerified ? (
             <View style={styles.otpPanel}>
               <Text style={styles.otpPanelTitle}>{t('enterOtp')}</Text>
               {renderOtpCodeInput(t('enterOtp'))}
@@ -744,31 +768,37 @@ const SignUpScreen: React.FC = () => {
             <Pressable
               style={[
                 styles.emailOtpButton,
-                (!emailIsValid || emailOtpSending || emailVerified) && styles.otpButtonDisabled,
+                emailVerified
+                  ? styles.otpButtonVerified
+                  : (!emailIsValid || emailOtpSending) && styles.otpButtonDisabled,
               ]}
               onPress={() => void handleGetEmailOtp()}
               disabled={!emailIsValid || emailOtpSending || emailVerified}
               accessibilityRole="button"
-              accessibilityLabel={t('emailOtpAccessibility')}
+              accessibilityLabel={
+                emailVerified ? t('emailVerified') : t('emailOtpAccessibility')
+              }
               accessibilityState={{ disabled: !emailIsValid || emailOtpSending || emailVerified }}
             >
               {emailOtpSending ? (
                 <ActivityIndicator color={palette.inverseText} size="small" />
               ) : (
-                <Text style={styles.otpButtonText}>
-                  {emailVerified ? t('emailVerified').toUpperCase() : t('getOtp').toUpperCase()}
+                <Text
+                  numberOfLines={1}
+                  style={[styles.otpButtonText, emailVerified && { color: '#FFFFFF' }]}
+                >
+                  {emailVerified ? '✓ Verified' : t('getOtp').toUpperCase()}
                 </Text>
               )}
             </Pressable>
           }
         />
 
-        {emailVerified ? <Text style={styles.successText}>{`✓ ${t('emailVerified')}`}</Text> : null}
         {!emailOtpSent && emailOtpErrorText ? (
           <Text style={styles.errorText}>{emailOtpErrorText}</Text>
         ) : null}
 
-        {emailOtpSent ? (
+        {emailOtpSent && !emailVerified ? (
           <View style={styles.otpPanel}>
             <Text style={styles.otpPanelTitle}>{t('enterEmailOtp')}</Text>
             {renderOtpCodeInput(
@@ -1032,6 +1062,27 @@ const SignUpScreen: React.FC = () => {
             </Pressable>
           }
         />
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.uploadButton,
+            { marginTop: 4, marginBottom: 10 },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => navigation.navigate('Terms', { fromSignUp: true })}
+          accessibilityRole="button"
+          accessibilityLabel={t('termsAndConditions')}
+        >
+          <Text style={styles.uploadButtonText}>{t('termsAndConditions').toUpperCase()}</Text>
+          <Text
+            style={[
+              styles.uploadAction,
+              termsAccepted && { color: '#16803C' },
+            ]}
+          >
+            {termsAccepted ? 'ACCEPTED ✓' : 'READ & ACCEPT '}
+          </Text>
+        </Pressable>
 
         {submitMessage ? <Text style={styles.successText}>{t(submitMessage)}</Text> : null}
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}

@@ -39,6 +39,8 @@ interface SignUpContextValue {
   setErrors: React.Dispatch<React.SetStateAction<FormErrors>>;
   gender: Gender;
   setGender: React.Dispatch<React.SetStateAction<Gender>>;
+  termsAccepted: boolean;
+  setTermsAccepted: React.Dispatch<React.SetStateAction<boolean>>;
   identity: IdentityValues;
   setIdentity: React.Dispatch<React.SetStateAction<IdentityValues>>;
   cameraError: TranslationKey | '';
@@ -115,6 +117,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [crewId, setCrewId] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [gender, setGender] = useState<Gender>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [identity, setIdentity] = useState<IdentityValues>({
     aadhaarNumber: '',
     panNumber: '',
@@ -192,6 +195,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setCrewId('');
     setErrors({});
     setGender(null);
+    setTermsAccepted(false);
     setIdentity({ aadhaarNumber: '', panNumber: '', drivingLicenseNumber: '' });
     setCameraError('');
     setDocuments({});
@@ -491,6 +495,8 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setErrors,
         gender,
         setGender,
+        termsAccepted,
+        setTermsAccepted,
         identity,
         setIdentity,
         cameraError,

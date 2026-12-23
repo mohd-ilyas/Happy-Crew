@@ -8,19 +8,14 @@ import { useThemedStyles } from '../../theme/useThemedStyles';
 
 const LanguageAudioHeader: React.FC = () => {
   const { lang, setLang, t } = useLang();
-  const { mode, palette } = useTheme();
+  const { palette } = useTheme();
   const themedStyles = useThemedStyles(styles);
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
   const abbreviation = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
 
   return (
     <>
-      <View
-        style={[
-          styles.header,
-          mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
-        ]}
-      >
+      <View style={themedStyles.header}>
         <Pressable
           style={[themedStyles.languageButton, { backgroundColor: palette.surface }]}
           onPress={() => setLanguagePickerVisible(true)}

@@ -226,380 +226,389 @@ const VehicleDetailsScreen: React.FC = () => {
           </View>
         ) : null}
         <View pointerEvents={readOnly ? 'none' : 'auto'}>
-        {!vehicleCategory ? (
-          <>
-            <Text style={styles.fieldLabel}>{t('vehicleCategory').toUpperCase()}</Text>
-            {([
-              ['twoWheeler', 'vehicleTwoWheeler'],
-              ['threeWheeler', 'vehicleThreeWheeler'],
-              ['fourWheeler', 'vehicleFourWheeler'],
-              ['passengerGoodsAuto', 'vehiclePassengerGoodsAuto'],
-            ] as const).map(([category, labelKey]) => (
+          {!vehicleCategory ? (
+            <>
+              <Text style={styles.fieldLabel}>{t('vehicleCategory').toUpperCase()}</Text>
+              {([
+                ['twoWheeler', 'vehicleTwoWheeler'],
+                ['threeWheeler', 'vehicleThreeWheeler'],
+                ['fourWheeler', 'vehicleFourWheeler'],
+                ['passengerGoodsAuto', 'vehiclePassengerGoodsAuto'],
+              ] as const).map(([category, labelKey]) => (
+                <Pressable
+                  key={category}
+                  style={[
+                    styles.choiceOption,
+                    vehicleCategory === category && styles.choiceOptionSelected,
+                  ]}
+                  onPress={() => {
+                    setVehicleCategory(category);
+                    setVehicleStepError('');
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: vehicleCategory === category }}
+                  accessibilityLabel={t(labelKey)}
+                >
+                  <Text
+                    style={[
+                      styles.choiceOptionText,
+                      vehicleCategory === category && styles.choiceOptionTextSelected,
+                    ]}
+                  >
+                    {t(labelKey)}
+                  </Text>
+                </Pressable>
+              ))}
+            </>
+          ) : null}
+          {vehicleCategory === 'twoWheeler'
+            ? renderVehicleDropdown('bikeModel', 'bikeScootySelect', 'bikeScootySelectPlaceholder')
+            : null}
+          {vehicleCategory === 'threeWheeler' || vehicleCategory === 'passengerGoodsAuto'
+            ? renderVehicleDropdown('autoType', 'autoType', 'selectAutoType')
+            : null}
+          {vehicleCategory === 'fourWheeler'
+            ? renderVehicleDropdown('carCategory', 'carCategory', 'selectCarCategory')
+            : null}
+          {vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' ? (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>SELECT YOUR SERVICES</Text>
               <Pressable
-                key={category}
-                style={[
-                  styles.choiceOption,
-                  vehicleCategory === category && styles.choiceOptionSelected,
-                ]}
-                onPress={() => {
-                  setVehicleCategory(category);
-                  setVehicleStepError('');
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: vehicleCategory === category }}
-                accessibilityLabel={t(labelKey)}
+                style={styles.fieldBox}
+                onPress={() => setShowCommercialServiceModal(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Select Your Services"
               >
                 <Text
                   style={[
-                    styles.choiceOptionText,
-                    vehicleCategory === category && styles.choiceOptionTextSelected,
+                    styles.fieldInput,
+                    vehicleValues.commercialServiceType
+                      ? styles.pickerValue
+                      : styles.pickerPlaceholder,
                   ]}
                 >
-                  {t(labelKey)}
+                  {vehicleValues.commercialServiceType || 'Select Your Services'}
                 </Text>
+                <Text style={styles.dropdownChevron}>▼</Text>
               </Pressable>
-            ))}
-          </>
-        ) : null}
-        {vehicleCategory === 'twoWheeler'
-          ? renderVehicleDropdown('bikeModel', 'bikeScootySelect', 'bikeScootySelectPlaceholder')
-          : null}
-        {vehicleCategory === 'threeWheeler' || vehicleCategory === 'passengerGoodsAuto'
-          ? renderVehicleDropdown('autoType', 'autoType', 'selectAutoType')
-          : null}
-        {vehicleCategory === 'fourWheeler'
-          ? renderVehicleDropdown('carCategory', 'carCategory', 'selectCarCategory')
-          : null}
-        {vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' ? (
+            </View>
+          ) : null}
+          <FormField
+            label={t('vehicleRcNumber')}
+            value={vehicleValues.rcNumber ?? ''}
+            onChangeText={(value) => updateVehicle('rcNumber', value)}
+            placeholder={t('vehicleRcNumber')}
+            autoCapitalize="characters"
+          />
+          {renderDocumentPicker('vehicleRc', 'vehicleRcUpload')}
+          {([
+            ['chassisNumber', 'vehicleChassisNumber'],
+            ['makerClass', 'vehicleMakerClass'],
+            ['brandName', 'vehicleBrandName'],
+            ['dateOfManufacture', 'vehicleManufactureDate'],
+            ['registrationDate', 'vehicleRegistrationDate'],
+          ] as const).map(([field, labelKey]) =>
+            field === 'dateOfManufacture' || field === 'registrationDate' ? (
+              renderVehicleDateField(field, labelKey)
+            ) : (
+              <FormField
+                key={field}
+                label={t(labelKey)}
+                value={vehicleValues[field] ?? ''}
+                onChangeText={(value) => updateVehicle(field, value)}
+                placeholder={t(labelKey)}
+                autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+              />
+            ),
+          )}
+          {renderVehicleDropdown('fuelType', 'vehicleFuelType', 'selectFuelType')}
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>SELECT YOUR SERVICES</Text>
+            <Text style={styles.fieldLabel}>{t('vehicleRegistrationState').toUpperCase()}</Text>
             <Pressable
               style={styles.fieldBox}
-              onPress={() => setShowCommercialServiceModal(true)}
+              onPress={() => setShowRegistrationStateModal(true)}
               accessibilityRole="button"
-              accessibilityLabel="Select Your Services"
+              accessibilityLabel={t('vehicleRegistrationState')}
             >
               <Text
+                numberOfLines={1}
                 style={[
                   styles.fieldInput,
-                  vehicleValues.commercialServiceType
-                    ? styles.pickerValue
-                    : styles.pickerPlaceholder,
+                  vehicleValues.registrationState ? styles.pickerValue : styles.pickerPlaceholder,
                 ]}
               >
-                {vehicleValues.commercialServiceType || 'Select Your Services'}
+                {vehicleValues.registrationState || t('vehicleRegistrationState')}
               </Text>
               <Text style={styles.dropdownChevron}>▼</Text>
             </Pressable>
           </View>
-        ) : null}
-        <FormField
-          label={t('vehicleRcNumber')}
-          value={vehicleValues.rcNumber ?? ''}
-          onChangeText={(value) => updateVehicle('rcNumber', value)}
-          placeholder={t('vehicleRcNumber')}
-          autoCapitalize="characters"
-        />
-        {renderDocumentPicker('vehicleRc', 'vehicleRcUpload')}
-        {([
-          ['chassisNumber', 'vehicleChassisNumber'],
-          ['makerClass', 'vehicleMakerClass'],
-          ['brandName', 'vehicleBrandName'],
-          ['dateOfManufacture', 'vehicleManufactureDate'],
-          ['registrationDate', 'vehicleRegistrationDate'],
-        ] as const).map(([field, labelKey]) =>
-          field === 'dateOfManufacture' || field === 'registrationDate' ? (
-            renderVehicleDateField(field, labelKey)
-          ) : (
+          {vehicleCategory === 'twoWheeler' ? (
             <FormField
-              key={field}
-              label={t(labelKey)}
-              value={vehicleValues[field] ?? ''}
-              onChangeText={(value) => updateVehicle(field, value)}
-              placeholder={t(labelKey)}
-              autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+              label={t('vehicleColor')}
+              value={vehicleValues.vehicleColor ?? ''}
+              onChangeText={(value) => updateVehicle('vehicleColor', value)}
+              placeholder={t('vehicleColor')}
             />
-          ),
-        )}
-        {renderVehicleDropdown('fuelType', 'vehicleFuelType', 'selectFuelType')}
-        <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>{t('vehicleRegistrationState').toUpperCase()}</Text>
-          <Pressable
-            style={styles.fieldBox}
-            onPress={() => setShowRegistrationStateModal(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('vehicleRegistrationState')}
-          >
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.fieldInput,
-                vehicleValues.registrationState ? styles.pickerValue : styles.pickerPlaceholder,
-              ]}
-            >
-              {vehicleValues.registrationState || t('vehicleRegistrationState')}
-            </Text>
-            <Text style={styles.dropdownChevron}>▼</Text>
-          </Pressable>
-        </View>
-        {vehicleCategory === 'threeWheeler' ||
-        vehicleCategory === 'fourWheeler' ||
-        vehicleCategory === 'passengerGoodsAuto' ? (
-          <>
-            <FormField
-              label={t('passengerCapacity')}
-              value={vehicleValues.passengerCapacity ?? ''}
-              onChangeText={(value) => updateVehicle('passengerCapacity', value)}
-              placeholder={t('passengerCapacity')}
-              keyboardType="number-pad"
-            />
-            <View style={styles.twoColumnRow}>
+          ) : null}
+
+          {vehicleCategory === 'threeWheeler' ||
+            vehicleCategory === 'fourWheeler' ||
+            vehicleCategory === 'passengerGoodsAuto' ? (
+            <>
               <FormField
-                label={t('vehicleColor')}
-                value={vehicleValues.vehicleColor ?? ''}
-                onChangeText={(value) => updateVehicle('vehicleColor', value)}
-                placeholder={t('vehicleColor')}
-                containerStyle={styles.column}
+                label={t('passengerCapacity')}
+                value={vehicleValues.passengerCapacity ?? ''}
+                onChangeText={(value) => updateVehicle('passengerCapacity', value)}
+                placeholder={t('passengerCapacity')}
+                keyboardType="number-pad"
               />
-              {vehicleCategory !== 'threeWheeler' ? (
-                <Pressable
-                  style={[styles.consentRow, styles.column, styles.acAvailableOption]}
-                  onPress={() =>
-                    updateVehicle(
-                      'acAvailable',
-                      vehicleValues.acAvailable === 'yes' ? 'no' : 'yes',
-                    )
-                  }
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: vehicleValues.acAvailable === 'yes' }}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      vehicleValues.acAvailable === 'yes' && styles.checkboxChecked,
-                    ]}
-                  />
-                  <Text style={styles.consentText}>{t('acAvailable')}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </>
-        ) : null}
-        <Text style={styles.fieldLabel}>{t('ownershipType').toUpperCase()}</Text>
-        {([
-          ['own', 'ownershipOwn'],
-          ['friendsFamily', 'ownershipFriendsFamily'],
-          ['rent', 'ownershipRent'],
-        ] as const).map(([ownership, labelKey]) => (
-          <Pressable
-            key={ownership}
-            style={[styles.choiceOption, ownershipType === ownership && styles.choiceOptionSelected]}
-            onPress={() => {
-              if (ownershipType !== ownership) setOwnerConsent(false);
-              setOwnershipType(ownership);
-              setVehicleStepError('');
-            }}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: ownershipType === ownership }}
-            accessibilityLabel={t(labelKey)}
-          >
-            <Text
-              style={[
-                styles.choiceOptionText,
-                ownershipType === ownership && styles.choiceOptionTextSelected,
-              ]}
-            >
-              {t(labelKey)}
-            </Text>
-          </Pressable>
-        ))}
-        {ownershipType === 'friendsFamily' ? (
-          <>
-            <FormField
-              label={t('ownerName')}
-              value={vehicleValues.ownerName ?? ''}
-              onChangeText={(value) => updateVehicle('ownerName', value)}
-              placeholder={t('ownerName')}
-            />
-            <FormField
-              label={t('ownerAadhaar')}
-              value={vehicleValues.ownerAadhaar ?? ''}
-              onChangeText={(value) => updateVehicle('ownerAadhaar', value)}
-              placeholder={t('ownerAadhaar')}
-              keyboardType="number-pad"
-            />
-            <FormField
-              label={t('ownerMobile')}
-              value={vehicleValues.ownerMobile ?? ''}
-              onChangeText={(value) => updateVehicle('ownerMobile', value)}
-              placeholder={t('ownerMobile')}
-              keyboardType="phone-pad"
-            />
-            {renderVehicleDropdown('ownerRelationship', 'ownerRelationship', 'selectOwnerRelationship')}
-            {vehicleValues.ownerRelationship === 'relationshipOther' ? (
-              <FormField
-                label={t('specifyRelationship')}
-                value={vehicleValues.ownerRelationshipOther ?? ''}
-                onChangeText={(value) => updateVehicle('ownerRelationshipOther', value)}
-                placeholder={t('specifyRelationship')}
-              />
-            ) : null}
-            <View style={styles.ownerConsentBlock}>
-              <Text style={[styles.fieldLabel, styles.ownerConsentHeading]}>Consent :</Text>
-              <View style={styles.ownerConsentRow}>
-                <Text style={styles.ownerConsentText}>{t('ownerConsentMessage')}</Text>
-                <Pressable
-                  style={styles.ownerConsentControl}
-                  onPress={() => {
-                    setOwnerConsent((consented) => !consented);
-                    setVehicleStepError('');
-                  }}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={t('ownerConsentMessage')}
-                  accessibilityState={{ checked: ownerConsent }}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      styles.ownerConsentCheckbox,
-                      ownerConsent && styles.checkboxChecked,
-                    ]}
-                  />
-                  <Text style={styles.ownerConsentRequired}>* Required</Text>
-                </Pressable>
-              </View>
-              {vehicleStepError === 'ownerConsentRequired' ? (
-                <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
-              ) : null}
-            </View>
-          </>
-        ) : null}
-        {ownershipType === 'rent' ? (
-          <>
-            <View style={styles.optionalUploadLabel}>
-              <Text style={styles.vehicleSectionTitle}>{t('rentalAgencyName').toUpperCase()}</Text>
-              <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-            </View>
-            <FormField
-              label={`${t('rentalAgencyName')} [${t('notMandatory')}]`}
-              value={vehicleValues.rentalAgencyName ?? ''}
-              onChangeText={(value) => updateVehicle('rentalAgencyName', value)}
-              placeholder={t('rentalAgencyName')}
-            />
-            <FormField
-              label={`${t('rentalManagerName')} [${t('notMandatory')}]`}
-              value={vehicleValues.rentalManagerName ?? ''}
-              onChangeText={(value) => updateVehicle('rentalManagerName', value)}
-              placeholder={t('rentalManagerName')}
-            />
-            <FormField
-              label={`${t('rentalAgencyNumber')} [${t('notMandatory')}]`}
-              value={vehicleValues.rentalAgencyNumber ?? ''}
-              onChangeText={(value) => updateVehicle('rentalAgencyNumber', value)}
-              placeholder={t('rentalAgencyNumber')}
-              keyboardType="phone-pad"
-            />
-            <FormField
-              label={`${t('rentalAgencyAddress')} [${t('notMandatory')}]`}
-              value={vehicleValues.rentalAgencyAddress ?? ''}
-              onChangeText={(value) => updateVehicle('rentalAgencyAddress', value)}
-              placeholder={t('rentalAgencyAddress')}
-            />
-            <View style={styles.optionalUploadLabel}>
-              <Text style={styles.fieldLabel}>{t('rentalAgreementUpload').toUpperCase()}</Text>
-              <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-            </View>
-            {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload', false)}
-            <View style={styles.optionalUploadLabel}>
-              <Text style={styles.fieldLabel}>{t('agreementExpiryDate').toUpperCase()}</Text>
-              <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-            </View>
-            {renderVehicleDateField('agreementExpiryDate', 'agreementExpiryDate')}
-          </>
-        ) : null}
-        <Text style={styles.vehicleSectionTitle}>{t('vehiclePhotos').toUpperCase()}</Text>
-        {renderDocumentPicker(
-          'numberPlatePhoto',
-          'vehicleNumberPlatePhoto',
-          true,
-        )}
-        {renderDocumentPicker('vehicleFront', 'vehicleFrontPhoto')}
-        {renderDocumentPicker('vehicleBack', 'vehicleBackPhoto')}
-        {renderDocumentPicker('vehicleLeft', 'vehicleLeftPhoto')}
-        {renderDocumentPicker('vehicleRight', 'vehicleRightPhoto')}
-        {renderDocumentPicker('vehicleWithRider', 'vehicleWithRiderPhoto')}
-        <Text style={styles.vehicleSectionTitle}>{t('insuranceDetails').toUpperCase()}</Text>
-        {([
-          ['insuranceProvider', 'insuranceProvider'],
-          ['insurancePolicyNumber', 'insurancePolicyNumber'],
-        ] as const).map(([field, labelKey]) => (
-          <FormField
-            key={field}
-            label={t(labelKey)}
-            value={vehicleValues[field] ?? ''}
-            onChangeText={(value) => updateVehicle(field, value)}
-            placeholder={t(labelKey)}
-            autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
-          />
-        ))}
-        {renderVehicleDateField('insuranceExpiryDate', 'insuranceExpiryDate')}
-        <View style={styles.optionalUploadLabel}>
-          <Text style={styles.fieldLabel}>{t('insuranceDocumentUpload').toUpperCase()}</Text>
-          <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-        </View>
-        {renderDocumentPicker('insuranceDocument', 'insuranceDocumentUpload', false)}
-        <View style={styles.optionalUploadLabel}>
-          <Text style={styles.vehicleSectionTitle}>{t('puccDetails').toUpperCase()}</Text>
-          <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-        </View>
-        {([
-          ['puccNumber', 'puccNumber'],
-          ['puccExpiryDate', 'puccExpiryDate'],
-        ] as const).map(([field, labelKey]) =>
-          field === 'puccExpiryDate' ? (
-            renderVehicleDateField(field, labelKey)
-          ) : (
-            <FormField
-              key={field}
-              label={t(labelKey)}
-              value={vehicleValues[field] ?? ''}
-              onChangeText={(value) => updateVehicle(field, value)}
-              placeholder={t(labelKey)}
-              autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
-            />
-          ),
-        )}
-        {renderDocumentPicker('puccDocument', 'puccDocumentUpload')}
-        {vehicleCategory !== 'twoWheeler' && serviceTier !== 'privateVehicle' ? (
-          <>
-            <Text style={styles.vehicleSectionTitle}>{t('permitDetails').toUpperCase()}</Text>
-            {([
-              ['permitName', 'permitName'],
-              ['permitNumber', 'permitNumber'],
-              ['permitIssuer', 'permitIssuer'],
-              ['permitCategory', 'permitCategory'],
-              ['permitExpiryDate', 'permitExpiryDate'],
-            ] as const).map(([field, labelKey]) =>
-              field === 'permitExpiryDate' ? (
-                renderVehicleDateField(field, labelKey)
-              ) : (
+              <View style={styles.twoColumnRow}>
                 <FormField
-                  key={field}
-                  label={t(labelKey)}
-                  value={vehicleValues[field] ?? ''}
-                  onChangeText={(value) => updateVehicle(field, value)}
-                  placeholder={t(labelKey)}
-                  autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+                  label={t('vehicleColor')}
+                  value={vehicleValues.vehicleColor ?? ''}
+                  onChangeText={(value) => updateVehicle('vehicleColor', value)}
+                  placeholder={t('vehicleColor')}
+                  containerStyle={styles.column}
                 />
-              ),
-            )}
-            {renderDocumentPicker('permitDocument', 'permitDocumentUpload')}
-          </>
-        ) : null}
-        {vehicleStepError && vehicleStepError !== 'ownerConsentRequired' ? (
-          <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
-        ) : null}
-        {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+                {vehicleCategory !== 'threeWheeler' ? (
+                  <Pressable
+                    style={[styles.consentRow, styles.column, styles.acAvailableOption]}
+                    onPress={() =>
+                      updateVehicle(
+                        'acAvailable',
+                        vehicleValues.acAvailable === 'yes' ? 'no' : 'yes',
+                      )
+                    }
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: vehicleValues.acAvailable === 'yes' }}
+                  >
+                    <View
+                      style={[
+                        styles.checkbox,
+                        vehicleValues.acAvailable === 'yes' && styles.checkboxChecked,
+                      ]}
+                    />
+                    <Text style={styles.consentText}>{t('acAvailable')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </>
+          ) : null}
+          <Text style={styles.fieldLabel}>{t('ownershipType').toUpperCase()}</Text>
+          {([
+            ['own', 'ownershipOwn'],
+            ['friendsFamily', 'ownershipFriendsFamily'],
+            ['rent', 'ownershipRent'],
+          ] as const).map(([ownership, labelKey]) => (
+            <Pressable
+              key={ownership}
+              style={[styles.choiceOption, ownershipType === ownership && styles.choiceOptionSelected]}
+              onPress={() => {
+                if (ownershipType !== ownership) setOwnerConsent(false);
+                setOwnershipType(ownership);
+                setVehicleStepError('');
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: ownershipType === ownership }}
+              accessibilityLabel={t(labelKey)}
+            >
+              <Text
+                style={[
+                  styles.choiceOptionText,
+                  ownershipType === ownership && styles.choiceOptionTextSelected,
+                ]}
+              >
+                {t(labelKey)}
+              </Text>
+            </Pressable>
+          ))}
+          {ownershipType === 'friendsFamily' ? (
+            <>
+              <FormField
+                label={t('ownerName')}
+                value={vehicleValues.ownerName ?? ''}
+                onChangeText={(value) => updateVehicle('ownerName', value)}
+                placeholder={t('ownerName')}
+              />
+              <FormField
+                label={t('ownerAadhaar')}
+                value={vehicleValues.ownerAadhaar ?? ''}
+                onChangeText={(value) => updateVehicle('ownerAadhaar', value)}
+                placeholder={t('ownerAadhaar')}
+                keyboardType="number-pad"
+              />
+              <FormField
+                label={t('ownerMobile')}
+                value={vehicleValues.ownerMobile ?? ''}
+                onChangeText={(value) => updateVehicle('ownerMobile', value)}
+                placeholder={t('ownerMobile')}
+                keyboardType="phone-pad"
+              />
+              {renderVehicleDropdown('ownerRelationship', 'ownerRelationship', 'selectOwnerRelationship')}
+              {vehicleValues.ownerRelationship === 'relationshipOther' ? (
+                <FormField
+                  label={t('specifyRelationship')}
+                  value={vehicleValues.ownerRelationshipOther ?? ''}
+                  onChangeText={(value) => updateVehicle('ownerRelationshipOther', value)}
+                  placeholder={t('specifyRelationship')}
+                />
+              ) : null}
+              <View style={styles.ownerConsentBlock}>
+                <Text style={[styles.fieldLabel, styles.ownerConsentHeading]}>Consent :</Text>
+                <View style={styles.ownerConsentRow}>
+                  <Text style={styles.ownerConsentText}>{t('ownerConsentMessage')}</Text>
+                  <Pressable
+                    style={styles.ownerConsentControl}
+                    onPress={() => {
+                      setOwnerConsent((consented) => !consented);
+                      setVehicleStepError('');
+                    }}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={t('ownerConsentMessage')}
+                    accessibilityState={{ checked: ownerConsent }}
+                  >
+                    <View
+                      style={[
+                        styles.checkbox,
+                        styles.ownerConsentCheckbox,
+                        ownerConsent && styles.checkboxChecked,
+                      ]}
+                    />
+                    <Text style={styles.ownerConsentRequired}>* Required</Text>
+                  </Pressable>
+                </View>
+                {vehicleStepError === 'ownerConsentRequired' ? (
+                  <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
+                ) : null}
+              </View>
+            </>
+          ) : null}
+          {ownershipType === 'rent' ? (
+            <>
+              <View style={styles.optionalUploadLabel}>
+                <Text style={styles.vehicleSectionTitle}>{t('rentalAgencyName').toUpperCase()}</Text>
+                <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+              </View>
+              <FormField
+                label={`${t('rentalAgencyName')} [${t('notMandatory')}]`}
+                value={vehicleValues.rentalAgencyName ?? ''}
+                onChangeText={(value) => updateVehicle('rentalAgencyName', value)}
+                placeholder={t('rentalAgencyName')}
+              />
+              <FormField
+                label={`${t('rentalManagerName')} [${t('notMandatory')}]`}
+                value={vehicleValues.rentalManagerName ?? ''}
+                onChangeText={(value) => updateVehicle('rentalManagerName', value)}
+                placeholder={t('rentalManagerName')}
+              />
+              <FormField
+                label={`${t('rentalAgencyNumber')} [${t('notMandatory')}]`}
+                value={vehicleValues.rentalAgencyNumber ?? ''}
+                onChangeText={(value) => updateVehicle('rentalAgencyNumber', value)}
+                placeholder={t('rentalAgencyNumber')}
+                keyboardType="phone-pad"
+              />
+              <FormField
+                label={`${t('rentalAgencyAddress')} [${t('notMandatory')}]`}
+                value={vehicleValues.rentalAgencyAddress ?? ''}
+                onChangeText={(value) => updateVehicle('rentalAgencyAddress', value)}
+                placeholder={t('rentalAgencyAddress')}
+              />
+              <View style={styles.optionalUploadLabel}>
+                <Text style={styles.fieldLabel}>{t('rentalAgreementUpload').toUpperCase()}</Text>
+                <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+              </View>
+              {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload', false)}
+              <View style={styles.optionalUploadLabel}>
+                <Text style={styles.fieldLabel}>{t('agreementExpiryDate').toUpperCase()}</Text>
+                <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+              </View>
+              {renderVehicleDateField('agreementExpiryDate', 'agreementExpiryDate')}
+            </>
+          ) : null}
+          <Text style={styles.vehicleSectionTitle}>{t('vehiclePhotos').toUpperCase()}</Text>
+          {renderDocumentPicker(
+            'numberPlatePhoto',
+            'vehicleNumberPlatePhoto',
+            true,
+          )}
+          {renderDocumentPicker('vehicleFront', 'vehicleFrontPhoto')}
+          {renderDocumentPicker('vehicleBack', 'vehicleBackPhoto')}
+          {renderDocumentPicker('vehicleLeft', 'vehicleLeftPhoto')}
+          {renderDocumentPicker('vehicleRight', 'vehicleRightPhoto')}
+          {renderDocumentPicker('vehicleWithRider', 'vehicleWithRiderPhoto')}
+          <Text style={styles.vehicleSectionTitle}>{t('insuranceDetails').toUpperCase()}</Text>
+          {([
+            ['insuranceProvider', 'insuranceProvider'],
+            ['insurancePolicyNumber', 'insurancePolicyNumber'],
+          ] as const).map(([field, labelKey]) => (
+            <FormField
+              key={field}
+              label={t(labelKey)}
+              value={vehicleValues[field] ?? ''}
+              onChangeText={(value) => updateVehicle(field, value)}
+              placeholder={t(labelKey)}
+              autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+            />
+          ))}
+          {renderVehicleDateField('insuranceExpiryDate', 'insuranceExpiryDate')}
+          <View style={styles.optionalUploadLabel}>
+            <Text style={styles.fieldLabel}>{t('insuranceDocumentUpload').toUpperCase()}</Text>
+            <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+          </View>
+          {renderDocumentPicker('insuranceDocument', 'insuranceDocumentUpload', false)}
+          <View style={styles.optionalUploadLabel}>
+            <Text style={styles.vehicleSectionTitle}>{t('puccDetails').toUpperCase()}</Text>
+            <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
+          </View>
+          {([
+            ['puccNumber', 'puccNumber'],
+            ['puccExpiryDate', 'puccExpiryDate'],
+          ] as const).map(([field, labelKey]) =>
+            field === 'puccExpiryDate' ? (
+              renderVehicleDateField(field, labelKey)
+            ) : (
+              <FormField
+                key={field}
+                label={t(labelKey)}
+                value={vehicleValues[field] ?? ''}
+                onChangeText={(value) => updateVehicle(field, value)}
+                placeholder={t(labelKey)}
+                autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+              />
+            ),
+          )}
+          {renderDocumentPicker('puccDocument', 'puccDocumentUpload')}
+          {vehicleCategory !== 'twoWheeler' && serviceTier !== 'privateVehicle' ? (
+            <>
+              <Text style={styles.vehicleSectionTitle}>{t('permitDetails').toUpperCase()}</Text>
+              {([
+                ['permitName', 'permitName'],
+                ['permitNumber', 'permitNumber'],
+                ['permitIssuer', 'permitIssuer'],
+                ['permitCategory', 'permitCategory'],
+                ['permitExpiryDate', 'permitExpiryDate'],
+              ] as const).map(([field, labelKey]) =>
+                field === 'permitExpiryDate' ? (
+                  renderVehicleDateField(field, labelKey)
+                ) : (
+                  <FormField
+                    key={field}
+                    label={t(labelKey)}
+                    value={vehicleValues[field] ?? ''}
+                    onChangeText={(value) => updateVehicle(field, value)}
+                    placeholder={t(labelKey)}
+                    autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+                  />
+                ),
+              )}
+              {renderDocumentPicker('permitDocument', 'permitDocumentUpload')}
+            </>
+          ) : null}
+          {vehicleStepError && vehicleStepError !== 'ownerConsentRequired' ? (
+            <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
+          ) : null}
+          {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         </View>
         {!readOnly ? (
           <Pressable

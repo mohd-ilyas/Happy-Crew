@@ -219,7 +219,7 @@ const BankKycViewScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Bank Account KYC" />
+      <AppHeader title="Bank Account KYC" showAudio={false} />
       <ScrollView contentContainerStyle={localStyles.container} showsVerticalScrollIndicator={false}>
 
         {loading ? (

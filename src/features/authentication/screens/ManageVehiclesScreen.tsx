@@ -202,7 +202,7 @@ const ManageVehiclesScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Manage Vehicle & KYC" />
+      <AppHeader title="Manage Vehicle & KYC" showAudio={false} />
 
       <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 20 }}>
         {loading ? (

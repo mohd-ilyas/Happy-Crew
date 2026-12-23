@@ -828,7 +828,7 @@ export const signUpStyles = StyleSheet.create({
     fontWeight: '700',
   },
   fieldAction: {
-    width: 38,
+    minWidth: 38,
     flexShrink: 0,
     height: 35,
     alignItems: 'center',
@@ -840,8 +840,10 @@ export const signUpStyles = StyleSheet.create({
     minHeight: 37,
     borderWidth: 2,
     borderColor: BORDER,
+    backgroundColor: WHITE,
     flexDirection: 'row',
     alignItems: 'stretch',
+    overflow: 'hidden',
   },
   countryBox: {
     width: 42,
@@ -857,6 +859,7 @@ export const signUpStyles = StyleSheet.create({
   },
   mobileInput: {
     flex: 1,
+    minWidth: 0,
     height: 35,
     paddingHorizontal: 9,
     paddingVertical: 0,
@@ -864,14 +867,18 @@ export const signUpStyles = StyleSheet.create({
     fontSize: 11,
   },
   otpButton: {
-    width: 66,
+    minWidth: 76,
+    paddingHorizontal: 10,
+    flexShrink: 0,
     backgroundColor: BLACK,
+    borderLeftWidth: 1,
+    borderLeftColor: BORDER,
     alignItems: 'center',
     justifyContent: 'center',
   },
   otpButtonText: {
     color: WHITE,
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: '800',
   },
   errorText: {
@@ -930,14 +937,18 @@ export const signUpStyles = StyleSheet.create({
     opacity: 0.7,
   },
   emailOtpButton: {
-    width: 62,
+    minWidth: 76,
+    paddingHorizontal: 10,
     height: 35,
     backgroundColor: BLACK,
     alignItems: 'center',
     justifyContent: 'center',
   },
   otpButtonDisabled: {
-    backgroundColor: '#888888',
+    backgroundColor: '#8A8A8A',
+  },
+  otpButtonVerified: {
+    backgroundColor: '#16803C',
   },
   otpPanel: {
     marginTop: 8,

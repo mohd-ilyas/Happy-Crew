@@ -24,7 +24,7 @@ const KycHubScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="KYC" />
+      <AppHeader title="KYC" showAudio={false} />
 
       <View style={styles.body}>
         {items.map((item) => (

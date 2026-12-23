@@ -18,7 +18,7 @@ export type AuthStackParamList = {
     contact: string;
     resetToken: string;
   };
-  Terms: undefined;
+  Terms: { fromSignUp?: boolean } | undefined;
   Help: undefined;
   ReferralDetails: undefined;
   Home: undefined;

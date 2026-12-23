@@ -316,7 +316,7 @@ const PersonalKycViewScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Personal KYC" />
+      <AppHeader title="Personal KYC" showAudio={false} />
       <ScrollView contentContainerStyle={localStyles.container} showsVerticalScrollIndicator={false}>
 
         {loading ? (

@@ -19,7 +19,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   showAudio = true,
 }) => {
   const navigation = useNavigation();
-  const { mode, palette } = useTheme();
+  const { palette } = useTheme();
 
   const handleBack = () => {
     if (onBack) {
@@ -32,15 +32,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   };
 
   return (
-    <View
-      style={[
-        styles.header,
-        mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
-      ]}
-    >
+    <View style={[styles.header, { backgroundColor: palette.inverseBackground }]}>
       <View style={styles.left}>
         {showBack ? <BackButton onPress={handleBack} accessibilityLabel="Back" /> : null}
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={[styles.title, { color: palette.inverseText }]} numberOfLines={1}>
           {title}
         </Text>
       </View>

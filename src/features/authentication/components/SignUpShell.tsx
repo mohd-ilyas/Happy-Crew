@@ -13,7 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import ScreenContainer from '../../../components/layout/ScreenContainer';
-import { AudioButton, BackButton } from '../../../components/icons/HeaderIcons';
+import { AudioButton, BackButton, ThemeButton } from '../../../components/icons/HeaderIcons';
 import { LANGUAGES, TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
 import { useAudioScreen } from '../../../context/AudioContext';
@@ -48,7 +48,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { lang, setLang, t } = useLang();
-  const { mode, palette } = useTheme();
+  const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
     form,
@@ -160,26 +160,25 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
         style={styles.keyboardArea}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View
-          style={[
-            styles.header,
-            { backgroundColor: '#000000' },
-            mode === 'dark' && { borderBottomWidth: 1, borderBottomColor: palette.border },
-          ]}
-        >
+        <View style={styles.header}>
           <View style={styles.headerLeading}>
             <BackButton
               onPress={handleBack}
               accessibilityLabel={t('goBackAccessibility')}
             />
             {!manageMode ? (
-              <Pressable
-                style={[styles.languageButton, { backgroundColor: palette.surface }]}
-                onPress={() => setShowLanguageModal(true)}
-                accessibilityLabel={t('selectLanguageAccessibility')}
-              >
-                <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  style={[styles.languageButton, { backgroundColor: palette.surface }]}
+                  onPress={() => setShowLanguageModal(true)}
+                  accessibilityLabel={t('selectLanguageAccessibility')}
+                >
+                  <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
+                </Pressable>
+                <View style={styles.themeFrame}>
+                  <ThemeButton />
+                </View>
+              </>
             ) : null}
           </View>
 
@@ -193,7 +192,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={t('skip')}
               >
-                <Text style={[styles.skipButtonText, { color: '#FFFFFF' }]}>{t('skip')}</Text>
+                <Text style={styles.skipButtonText}>{t('skip')}</Text>
               </Pressable>
             ) : null}
             {!manageMode ? (
