@@ -14,7 +14,7 @@ import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Profile'>;
-type TabKey = 'home' | 'history' | 'profile';
+type TabKey = 'home' | 'schedule' | 'profile';
 
 const BottomIcon: React.FC<{
   type: TabKey;
@@ -32,13 +32,13 @@ const BottomIcon: React.FC<{
     );
   }
 
-  if (type === 'history') {
+  if (type === 'schedule') {
     return (
       <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
         <Path
-          d="M12 7v5l3 2m5-2a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+          d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
           stroke={color}
-          strokeWidth={2}
+          strokeWidth={1.8}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -256,6 +256,7 @@ const ProfileScreen: React.FC = () => {
               else if (item.key === 'Help' || item.key === 'Customer Support') navigation.navigate('Help');
               else if (item.key === 'Terms & Conditions') navigation.navigate('Terms');
               else if (item.key === 'KYC') navigation.navigate('KycHub');
+              else if (item.key === 'About') navigation.navigate('About');
               else if (item.key === 'Wallet' || item.key === 'History') {
                 navigation.navigate('FeaturePlaceholder', { title: item.label });
               }
@@ -290,13 +291,13 @@ const ProfileScreen: React.FC = () => {
             <BottomIcon type="home" active={false} inactiveColor={palette.text} />
           </Pressable>
           <Pressable
-            style={styles.navItem}
-            onPress={() => navigation.navigate('FeaturePlaceholder', { title: 'History' })}
+            style={[styles.navItem, { opacity: 0.35 }]}
+            disabled
             accessibilityRole="button"
-            accessibilityLabel="History"
-            accessibilityState={{ selected: false }}
+            accessibilityLabel="Schedule"
+            accessibilityState={{ disabled: true, selected: false }}
           >
-            <BottomIcon type="history" active={false} inactiveColor={palette.text} />
+            <BottomIcon type="schedule" active={false} inactiveColor={palette.mutedText} />
           </Pressable>
           <Pressable
             style={styles.navItem}

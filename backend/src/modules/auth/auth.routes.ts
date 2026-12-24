@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { generateUniqueCrewId } from '../../lib/crewId.js';
-import { formatBlockedMessage, getDriverBlockStatus } from '../../lib/driverBlock.js';
+import {
+  ACCOUNT_DELETED_MESSAGE,
+  formatBlockedMessage,
+  getDriverBlockStatus,
+} from '../../lib/driverBlock.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
@@ -271,6 +275,9 @@ authRouter.post(
       }
 
       const blockStatus = await getDriverBlockStatus(driver.id);
+      if (blockStatus.isDeleted) {
+        throw new AppError(403, ACCOUNT_DELETED_MESSAGE, 'ACCOUNT_DELETED');
+      }
       if (blockStatus.isBlocked) {
         throw new AppError(403, formatBlockedMessage(blockStatus.blockReason), 'ACCOUNT_BLOCKED');
       }

@@ -1,16 +1,68 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useLang } from '../../../context/LangContext';
+import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { LANGUAGES } from '../../../localization';
+import { AuthStackParamList } from '../../../navigation/types';
+import { apiRequest, requireSessionToken } from '../../../services/api';
+import { supabase } from './supabase';
+
+type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Settings'>;
 
 const SettingsScreen: React.FC = () => {
+  const navigation = useNavigation<Navigation>();
   const { mode, palette, toggleTheme } = useTheme();
   const { lang, setLang, t } = useLang();
+  const { resetAllSignUp } = useSignUp();
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<'confirm' | 'password'>('confirm');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const handleConfirmDeleteAccount = async () => {
+    if (deleting) return;
+    if (!deletePassword.trim()) {
+      setDeleteError('Please enter your password.');
+      return;
+    }
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const token = await requireSessionToken();
+      await apiRequest('/api/drivers/me', {
+        method: 'DELETE',
+        token,
+        body: { password: deletePassword },
+      });
+      await supabase.auth.signOut().catch(() => {});
+      resetAllSignUp();
+      setShowDeleteModal(false);
+      setDeletePassword('');
+      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete account.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const currentLanguage = LANGUAGES.find((item) => item.code === lang);
   const languageCodeLabel = currentLanguage?.abbreviation ?? 'EN';
@@ -95,7 +147,13 @@ const SettingsScreen: React.FC = () => {
               { backgroundColor: palette.surface },
               pressed && styles.pressed,
             ]}
-            onPress={() => {}}
+            onPress={() => {
+              setDeleteStep('confirm');
+              setDeletePassword('');
+              setShowDeletePassword(false);
+              setDeleteError('');
+              setShowDeleteModal(true);
+            }}
             accessibilityRole="button"
             accessibilityLabel={t('deleteAccount')}
           >
@@ -152,6 +210,209 @@ const SettingsScreen: React.FC = () => {
             ))}
           </View>
         </Pressable>
+      </Modal>
+
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deleting) setShowDeleteModal(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View
+            style={[
+              styles.sheet,
+              { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: 12 },
+            ]}
+          >
+            {deleteStep === 'confirm' ? (
+              <>
+                <Text style={[styles.sheetTitle, { color: '#C62828', textAlign: 'center' }]}>
+                  Delete Account?
+                </Text>
+                <Text
+                  style={{
+                    color: palette.text,
+                    fontSize: 13,
+                    lineHeight: 19,
+                    textAlign: 'center',
+                    marginBottom: 16,
+                  }}
+                >
+                  Deleting account won&apos;t clear your ride history, vehicles information with us
+                  and will clear out the pending wallet balance.
+                  {'\n\n'}
+                  Are you sure?
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      {
+                        flex: 1,
+                        height: 42,
+                        borderWidth: 1.5,
+                        borderColor: palette.border,
+                        borderRadius: 8,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => setShowDeleteModal(false)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: palette.text, fontWeight: '700', fontSize: 13 }}>
+                      Cancel
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [
+                      {
+                        flex: 1,
+                        height: 42,
+                        backgroundColor: '#C62828',
+                        borderRadius: 8,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      setDeleteError('');
+                      setDeletePassword('');
+                      setDeleteStep('password');
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                      Yes
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.sheetTitle, { color: '#C62828', textAlign: 'center' }]}>
+                  Enter Password
+                </Text>
+                <Text
+                  style={{
+                    color: palette.mutedText,
+                    fontSize: 12,
+                    lineHeight: 17,
+                    textAlign: 'center',
+                    marginBottom: 12,
+                  }}
+                >
+                  Enter your account password to confirm deletion and log out.
+                </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    borderWidth: 1.5,
+                    borderColor: deleteError ? '#C62828' : palette.border,
+                    borderRadius: 8,
+                    paddingHorizontal: 12,
+                    marginBottom: 10,
+                    backgroundColor: palette.surface,
+                  }}
+                >
+                  <TextInput
+                    style={{
+                      flex: 1,
+                      height: 42,
+                      color: palette.text,
+                      fontSize: 14,
+                    }}
+                    value={deletePassword}
+                    onChangeText={(value) => {
+                      setDeletePassword(value);
+                      if (deleteError) setDeleteError('');
+                    }}
+                    placeholder="Enter password"
+                    placeholderTextColor={palette.mutedText}
+                    secureTextEntry={!showDeletePassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!deleting}
+                  />
+                  <Pressable
+                    onPress={() => setShowDeletePassword((prev) => !prev)}
+                    accessibilityRole="button"
+                    accessibilityLabel={showDeletePassword ? 'Hide password' : 'Show password'}
+                  >
+                    <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+                      {showDeletePassword ? 'Hide' : 'Show'}
+                    </Text>
+                  </Pressable>
+                </View>
+                {deleteError ? (
+                  <Text
+                    style={{
+                      color: '#C62828',
+                      fontSize: 12,
+                      fontWeight: '700',
+                      textAlign: 'center',
+                      marginBottom: 10,
+                    }}
+                  >
+                    {deleteError}
+                  </Text>
+                ) : null}
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      {
+                        flex: 1,
+                        height: 42,
+                        borderWidth: 1.5,
+                        borderColor: palette.border,
+                        borderRadius: 8,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => setShowDeleteModal(false)}
+                    disabled={deleting}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: palette.text, fontWeight: '700', fontSize: 13 }}>
+                      Cancel
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [
+                      {
+                        flex: 1,
+                        height: 42,
+                        backgroundColor: '#C62828',
+                        borderRadius: 8,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => void handleConfirmDeleteAccount()}
+                    disabled={deleting}
+                    accessibilityRole="button"
+                  >
+                    {deleting ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                        Delete
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
       </Modal>
     </ScreenContainer>
   );

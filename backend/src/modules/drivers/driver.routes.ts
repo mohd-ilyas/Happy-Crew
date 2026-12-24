@@ -18,6 +18,7 @@ import {
   contactMobileConfirmSchema,
   contactMobileSendSchema,
   contactMobileVerifySchema,
+  deleteAccountSchema,
   kycSchema,
   onboardingDraftSchema,
   onboardingSchema,
@@ -27,6 +28,7 @@ import {
   vehicleSchema,
 } from './driver.schema.js';
 import { contactChangeService } from './contactChange.service.js';
+import { deleteAccountService } from './deleteAccount.service.js';
 import { getOnboardingMediaFromDb } from './termsAndMedia.service.js';
 import {
   buildOnboardingProgressSummary,
@@ -38,7 +40,7 @@ export const driverRouter = Router();
 driverRouter.use(requireAuth);
 
 driverRouter.use(async (req, _res, next) => {
-  if (req.method === 'GET' || !req.user?.id) {
+  if (req.method === 'GET' || (req.method === 'DELETE' && req.path === '/me') || !req.user?.id) {
     return next();
   }
   try {
@@ -132,8 +134,8 @@ driverRouter.get('/me', async (req, res, next) => {
           },
         },
       }),
-      prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
-        'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+      prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null; updated_at: Date | null }[]>(
+        'SELECT rejection_details, updated_at FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
         req.user!.id,
       ).catch(() => []),
       prisma.$queryRawUnsafe<
@@ -162,7 +164,7 @@ driverRouter.get('/me', async (req, res, next) => {
     const csRejectionDetails = csReviewRows[0]?.rejection_details ?? {};
     const csVehiclesMap =
       (csRejectionDetails.vehicles as
-        | Record<string, { status?: string; reason?: string }>
+        | Record<string, { status?: string; reason?: string; reviewedAt?: string }>
         | undefined) ?? {};
 
     const resolvedVehicles = profile.vehicles.map((v, idx) => {
@@ -181,6 +183,7 @@ driverRouter.get('/me', async (req, res, next) => {
         vehicleNumber: v.vehicleNumber ?? idx + 1,
         kycStatus: v.kycStatus === 'pending' && mappedCsStatus ? mappedCsStatus : v.kycStatus,
         rejectionReason: v.rejectionReason ?? csEntry?.reason ?? null,
+        reviewedAt: csEntry?.reviewedAt ?? v.updatedAt?.toISOString() ?? null,
       };
     });
 
@@ -191,6 +194,9 @@ driverRouter.get('/me', async (req, res, next) => {
       typeof csRejectionDetails.blockReason === 'string'
         ? csRejectionDetails.blockReason.trim()
         : '';
+    const blockTime = isBlocked
+      ? (csReviewRows[0]?.updated_at?.toISOString() ?? null)
+      : null;
 
     const resolvedPersonalStatus = !profile.kyc
       ? null
@@ -232,6 +238,7 @@ driverRouter.get('/me', async (req, res, next) => {
         email: profile.email?.endsWith('@drivers.happycrew.in') ? null : profile.email,
         isBlocked,
         blockReason,
+        blockTime,
         onboardingProgress,
         vehicles: resolvedVehicles,
         vehicle: resolvedVehicles[0] ?? null,
@@ -248,6 +255,10 @@ driverRouter.get('/me', async (req, res, next) => {
               ...profile.kyc,
               kycStatus: resolvedPersonalStatus,
               rejectionReason: personalRejectionReason,
+              reviewedAt:
+                typeof csRejectionDetails.personalReviewedAt === 'string'
+                  ? csRejectionDetails.personalReviewedAt
+                  : (profile.kyc.updatedAt?.toISOString() ?? null),
               aadhaarNumber: maskTail(profile.kyc.aadhaarNumber),
               panNumber: maskTail(profile.kyc.panNumber),
             }
@@ -257,6 +268,10 @@ driverRouter.get('/me', async (req, res, next) => {
               ...profile.bank,
               kycStatus: resolvedBankStatus,
               rejectionReason: bankRejectionReason,
+              reviewedAt:
+                typeof csRejectionDetails.bankReviewedAt === 'string'
+                  ? csRejectionDetails.bankReviewedAt
+                  : (profile.bank.updatedAt?.toISOString() ?? null),
               accountNumber: maskTail(profile.bank.accountNumber),
             }
           : null,
@@ -337,6 +352,19 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
     next(err);
   }
 });
+
+driverRouter.delete(
+  '/me',
+  validate({ body: deleteAccountSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await deleteAccountService.deleteDriverAccount(req.user!.id, req.body.password);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 driverRouter.post(
   '/contact/mobile/send',
@@ -723,6 +751,19 @@ driverRouter.put('/service', validate({ body: serviceSchema }), async (req, res,
   }
 });
 
+driverRouter.delete(
+  '/me',
+  validate({ body: deleteAccountSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await deleteAccountService.deleteDriverAccount(req.user!.id, req.body.password);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
@@ -984,9 +1025,10 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
   }
 });
 
-driverRouter.get('/onboarding-media', async (_req, res, next) => {
+driverRouter.get('/onboarding-media', async (req, res, next) => {
   try {
-    const media = await getOnboardingMediaFromDb();
+    const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+    const media = await getOnboardingMediaFromDb(lang);
     res.json({ media });
   } catch (err) {
     next(err);

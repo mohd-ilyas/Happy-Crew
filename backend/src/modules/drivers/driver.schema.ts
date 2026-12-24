@@ -198,3 +198,7 @@ export const onboardingSchema = z.object({
   serviceTier: serviceSchema.shape.serviceTier,
   vehicle: vehicleSchema,
 });
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Password is required'),
+});

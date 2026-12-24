@@ -1,126 +1,19 @@
-<<<<<<< Updated upstream
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AudioButton } from '../icons/HeaderIcons';
 import { LANGUAGES } from '../../localization';
 import { useLang } from '../../context/LangContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useThemedStyles } from '../../theme/useThemedStyles';
-=======
-import React from 'react';
-import {
-  Platform,
-  Pressable,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import Svg, { Path } from 'react-native-svg';
->>>>>>> Stashed changes
 
-import { useAudio } from '../../context/AudioContext';
-
-interface LanguageAudioHeaderProps {
-  title?: string;
-  onBack?: () => void;
-  showBack?: boolean;
-}
-
-const BLACK = '#111111';
-const WHITE = '#FFFFFF';
-
-const BackArrowIcon: React.FC = () => (
-  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M19 12H5M11 6l-6 6 6 6"
-      stroke={BLACK}
-      strokeWidth={2.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const SpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
-  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M11 5L6 9H3v6h3l5 4V5Z"
-      fill={BLACK}
-      stroke={BLACK}
-      strokeWidth={1.6}
-      strokeLinejoin="round"
-    />
-    {muted ? (
-      <Path
-        d="M16 9l5 6M21 9l-5 6"
-        stroke={BLACK}
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
-    ) : (
-      <>
-        <Path
-          d="M15.5 8.5a5 5 0 0 1 0 7"
-          stroke={BLACK}
-          strokeWidth={2}
-          strokeLinecap="round"
-        />
-        <Path
-          d="M18.5 6a8.5 8.5 0 0 1 0 12"
-          stroke={BLACK}
-          strokeWidth={2}
-          strokeLinecap="round"
-        />
-      </>
-    )}
-  </Svg>
-);
-
-const LanguageAudioHeader: React.FC<LanguageAudioHeaderProps> = ({
-  title = 'Happy Crew',
-  onBack,
-  showBack = true,
-}) => {
-  const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-  const audio = useAudio() as {
-    isMuted?: boolean;
-    muted?: boolean;
-    toggleMute?: () => void;
-    toggleAudio?: () => void;
-  };
-
-  const isMuted = Boolean(audio?.isMuted ?? audio?.muted);
-  const handleToggleAudio = () => {
-    if (audio?.toggleMute) {
-      audio.toggleMute();
-    } else if (audio?.toggleAudio) {
-      audio.toggleAudio();
-    }
-  };
-
-  const handleBack = () => {
-    if (onBack) {
-      onBack();
-      return;
-    }
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    }
-  };
-
-  const topInset =
-    insets.top > 0
-      ? insets.top
-      : Platform.OS === 'android'
-        ? StatusBar.currentHeight ?? 0
-        : 0;
+const LanguageAudioHeader: React.FC = () => {
+  const { lang, setLang, t } = useLang();
+  const { palette } = useTheme();
+  const themedStyles = useThemedStyles(styles);
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
+  const abbreviation = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
 
   return (
-<<<<<<< Updated upstream
     <>
       <View style={themedStyles.header}>
         <Pressable
@@ -135,45 +28,47 @@ const LanguageAudioHeader: React.FC<LanguageAudioHeaderProps> = ({
         <View style={themedStyles.audioButton}>
           <AudioButton />
         </View>
-=======
-    <View style={[styles.header, { paddingTop: topInset + 10 }]}>
-      <StatusBar barStyle="light-content"/>
-
-      <View style={styles.leftGroup}>
-        {showBack ? (
-          <Pressable
-            style={styles.backBtn}
-            onPress={handleBack}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={8}
-          >
-            <BackArrowIcon />
-          </Pressable>
-        ) : null}
-
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
->>>>>>> Stashed changes
       </View>
 
-      <Pressable
-        style={styles.audioBtn}
-        onPress={handleToggleAudio}
-        accessibilityRole="button"
-        accessibilityLabel={isMuted ? 'Unmute audio' : 'Mute audio'}
-        hitSlop={8}
+      <Modal
+        visible={languagePickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLanguagePickerVisible(false)}
       >
-        <SpeakerIcon muted={isMuted} />
-      </Pressable>
-    </View>
+        <Pressable style={themedStyles.backdrop} onPress={() => setLanguagePickerVisible(false)}>
+          <View style={[themedStyles.sheet, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <Text style={[themedStyles.title, { color: palette.text }]}>{t('selectLanguage')}</Text>
+            {LANGUAGES.map((language) => (
+              <Pressable
+                key={language.code}
+                style={[
+                  themedStyles.languageRow,
+                  { borderBottomColor: palette.subtleSurface },
+                  lang === language.code && { backgroundColor: palette.subtleSurface },
+                ]}
+                onPress={() => {
+                  setLang(language.code);
+                  setLanguagePickerVisible(false);
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: lang === language.code }}
+                accessibilityLabel={`${language.abbreviation}, ${t(language.label)}`}
+              >
+                <Text style={[themedStyles.languageAbbreviation, { color: palette.text }]}>{language.abbreviation}</Text>
+                <Text style={[themedStyles.languageName, { color: palette.text }]}>{t(language.label)}</Text>
+                {lang === language.code ? <Text style={[themedStyles.selected, { color: palette.text }]}>Γ£ô</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+    </>
   );
 };
 
 const styles = StyleSheet.create({
   header: {
-<<<<<<< Updated upstream
     minHeight: 68,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -205,51 +100,27 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.42)',
   },
   sheet: {
-=======
->>>>>>> Stashed changes
     width: '100%',
-    backgroundColor: BLACK,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    paddingHorizontal: 18,
-    paddingBottom: 18,
+    maxWidth: 360,
+    alignSelf: 'center',
+    padding: 18,
+    borderWidth: 2,
+    borderColor: '#111111',
+    backgroundColor: '#FFFFFF',
+  },
+  title: { fontSize: 16, fontWeight: '800', marginBottom: 8 },
+  languageRow: {
+    minHeight: 48,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    elevation: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#DDDDDD',
   },
-  leftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 14,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: WHITE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: WHITE,
-    flexShrink: 1,
-  },
-  audioBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: WHITE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  languageRowActive: { backgroundColor: '#F1F1F1' },
+  languageAbbreviation: { width: 42, fontSize: 15, fontWeight: '700' },
+  languageName: { flex: 1, fontSize: 14 },
+  selected: { fontWeight: '800' },
 });
 
 export default LanguageAudioHeader;

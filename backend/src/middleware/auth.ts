@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { ACCOUNT_DELETED_MESSAGE, getDriverBlockStatus } from '../lib/driverBlock.js';
 import { AppError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { supabaseAdmin } from '../lib/supabase.js';
@@ -44,6 +45,11 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         'PROFILE_NOT_FOUND',
       ),
     );
+  }
+
+  const blockStatus = await getDriverBlockStatus(data.user.id);
+  if (blockStatus.isDeleted) {
+    return next(new AppError(403, ACCOUNT_DELETED_MESSAGE, 'ACCOUNT_DELETED'));
   }
 
   req.user = {

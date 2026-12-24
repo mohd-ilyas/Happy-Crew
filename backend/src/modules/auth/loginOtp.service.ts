@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import {
+  ACCOUNT_DELETED_MESSAGE,
   type DriverBlockStatus,
   formatBlockedMessage,
   getDriverBlockStatus as defaultGetDriverBlockStatus,
@@ -78,6 +79,9 @@ export function createLoginOtpService(overrides: Partial<LoginOtpDeps> = {}) {
     }
 
     const blockStatus = await deps.getDriverBlockStatus(driver.id);
+    if (blockStatus.isDeleted) {
+      throw new AppError(403, ACCOUNT_DELETED_MESSAGE, 'ACCOUNT_DELETED');
+    }
     if (blockStatus.isBlocked) {
       throw new AppError(403, formatBlockedMessage(blockStatus.blockReason), 'ACCOUNT_BLOCKED');
     }
