@@ -55,6 +55,7 @@ type SavedVehicleItem = {
   rentalAgencyAddress?: string | null;
   agreementExpiryDate?: string | null;
   kycStatus?: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string | null;
 };
 
 function formatIsoToDdMmYyyy(iso?: string | null): string {
@@ -139,7 +140,6 @@ const ManageVehiclesScreen: React.FC = () => {
   );
 
   const openSavedVehicle = (item: SavedVehicleItem) => {
-    const isVehicleLocked = item.kycStatus !== 'rejected';
     resetVehicleDetails();
     const cat = CATEGORY_TO_FRONT[item.category] ?? 'twoWheeler';
     const own = OWNERSHIP_TO_FRONT[item.ownershipType] ?? 'own';
@@ -200,6 +200,7 @@ const ManageVehiclesScreen: React.FC = () => {
       fromManage: true,
       readOnly: isBlocked || item.kycStatus !== 'rejected',
       vehicleId: item.id,
+      rejectionReason: item.kycStatus === 'rejected' ? (item.rejectionReason ?? null) : null,
     });
   };
 
@@ -283,6 +284,11 @@ const ManageVehiclesScreen: React.FC = () => {
                   <Text style={[styles.statusBadgeText, { color: statusColor }]}>
                     {statusLabel}
                   </Text>
+                  {status === 'rejected' && item.rejectionReason ? (
+                    <Text style={{ color: '#DC2626', fontSize: 12, marginTop: 4 }}>
+                      {`Reason: ${item.rejectionReason}`}
+                    </Text>
+                  ) : null}
                 </Pressable>
                 {canDelete ? (
                   <Pressable

@@ -5,7 +5,14 @@ export type AuthStackParamList = {
   KycDetails: undefined;
   BankDetails: undefined;
   ServiceSelection: { fromManage?: boolean } | undefined;
-  VehicleDetails: { fromManage?: boolean; readOnly?: boolean; vehicleId?: string } | undefined;
+  VehicleDetails:
+    | {
+        fromManage?: boolean;
+        readOnly?: boolean;
+        vehicleId?: string;
+        rejectionReason?: string | null;
+      }
+    | undefined;
   OnboardingSubmit: undefined;
   ForgotPassword: undefined;
   ForgotPasswordOtp: {

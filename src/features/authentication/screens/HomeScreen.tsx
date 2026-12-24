@@ -147,6 +147,8 @@ const HomeScreen: React.FC = () => {
   const [hasRejectedVehicle, setHasRejectedVehicle] =
     useState(false);
 
+  const [rejectionReasons, setRejectionReasons] = useState<string[]>([]);
+
   useAudioScreen(AUDIO_ANNOUNCEMENT);
 
   // ----------------------------------------------------
@@ -178,21 +180,25 @@ const HomeScreen: React.FC = () => {
         kyc?: {
           verified?: boolean;
           kycStatus?: KycStatus;
+          rejectionReason?: string | null;
         } | null;
 
         bank?: {
           id: string;
           kycStatus?: KycStatus;
+          rejectionReason?: string | null;
         } | null;
 
         vehicles?: {
           id: string;
           kycStatus?: Exclude<KycStatus, null>;
+          rejectionReason?: string | null;
         }[];
 
         vehicle?: {
           id: string;
           kycStatus?: Exclude<KycStatus, null>;
+          rejectionReason?: string | null;
         } | null;
       };
     }>('/api/drivers/me', { token });
@@ -253,6 +259,20 @@ const HomeScreen: React.FC = () => {
     setBankStatus(bStatus);
 
     setHasRejectedVehicle(rejectedVehicle);
+
+    const reasons: string[] = [];
+    if (pStatus === 'rejected' && driver.kyc?.rejectionReason) {
+      reasons.push(`Personal: ${driver.kyc.rejectionReason}`);
+    }
+    if (bStatus === 'rejected' && driver.bank?.rejectionReason) {
+      reasons.push(`Bank: ${driver.bank.rejectionReason}`);
+    }
+    for (const v of vehicleList) {
+      if (v.kycStatus === 'rejected' && v.rejectionReason) {
+        reasons.push(`Vehicle: ${v.rejectionReason}`);
+      }
+    }
+    setRejectionReasons(reasons);
 
     // Check whether all KYC requirements are completed
     setAllKycReady(
@@ -735,7 +755,7 @@ const HomeScreen: React.FC = () => {
                     { color: palette.text },
                   ]}
                 >
-                  You're all set for your first ride in Happy Crew
+                  {"You're all set for your first ride in Happy Crew"}
                 </Text>
 
                 {!isOnline ? (
@@ -786,8 +806,9 @@ const HomeScreen: React.FC = () => {
                     { color: palette.text },
                   ]}
                 >
-                  Please open Profile → KYC to edit the
-                  rejected details and resubmit.
+                  {rejectionReasons.length > 0
+                    ? `${rejectionReasons.join('\n')}\nPlease open Profile → KYC to edit the rejected details and resubmit.`
+                    : 'Please open Profile → KYC to edit the rejected details and resubmit.'}
                 </Text>
               </>
             ) : (

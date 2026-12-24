@@ -33,6 +33,7 @@ const BankKycViewScreen: React.FC = () => {
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
+  const [rejectionReason, setRejectionReason] = useState('');
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [savedBankSnapshot, setSavedBankSnapshot] = useState<typeof bank | null>(null);
   const [saving, setSaving] = useState(false);
@@ -128,6 +129,7 @@ const BankKycViewScreen: React.FC = () => {
                 branchName: string | null;
                 locked?: boolean;
                 kycStatus?: 'pending' | 'approved' | 'rejected';
+                rejectionReason?: string | null;
               } | null;
             };
           }>('/api/drivers/me', { token });
@@ -138,13 +140,16 @@ const BankKycViewScreen: React.FC = () => {
           setBlockReason(driver.blockReason ?? '');
           if (driver.bank) {
             setHasSavedBank(true);
-            setBankStatus(
+            const resolvedStatus =
               driver.bank.kycStatus ??
-                (driver.onboardingStatus === 'approved'
-                  ? 'approved'
-                  : driver.onboardingStatus === 'rejected'
-                    ? 'rejected'
-                    : 'pending'),
+              (driver.onboardingStatus === 'approved'
+                ? 'approved'
+                : driver.onboardingStatus === 'rejected'
+                  ? 'rejected'
+                  : 'pending');
+            setBankStatus(resolvedStatus);
+            setRejectionReason(
+              resolvedStatus === 'rejected' ? (driver.bank.rejectionReason ?? '') : '',
             );
             const loadedBank = {
               upiId: driver.bank.upiId ?? '',
@@ -158,6 +163,7 @@ const BankKycViewScreen: React.FC = () => {
             setSavedBankSnapshot(loadedBank);
           } else {
             setHasSavedBank(false);
+            setRejectionReason('');
             setSavedBankSnapshot(null);
           }
         } catch {
@@ -182,12 +188,12 @@ const BankKycViewScreen: React.FC = () => {
   const hasChanges = savedBankSnapshot
     ? JSON.stringify(bank) !== JSON.stringify(savedBankSnapshot)
     : false;
-  const isEditable = !isBlocked && (!hasSavedBank || isApproved || (isRejected && isResubmitting));
+  const isEditable = !isBlocked && (!hasSavedBank || isApproved || isRejected);
 
   const ifscIsValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifscCode.trim());
   const accountNumberIsValid =
     /^\d{4,24}$/.test(bank.accountNumber.trim()) ||
-    (isResubmitting && /^\*+\d{4}$/.test(bank.accountNumber.trim()));
+    ((isApproved || isRejected || isResubmitting) && /^\*+\d{4}$/.test(bank.accountNumber.trim()));
   const canSave =
     isEditable &&
     Object.values(bank).every((v) => v.trim().length > 0) &&
@@ -204,7 +210,9 @@ const BankKycViewScreen: React.FC = () => {
       if (!ifscIsValid) missed.push('Valid IFSC Code (e.g. SBIN0001234)');
       if (!bank.bankName.trim()) missed.push('Bank Name');
       if (!bank.branchName.trim()) missed.push('Branch Name');
-      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      const msg = `Please fill all mandatory fields:\n• ${missed.join('\n• ')}`;
+      setErrorMessage(msg);
+      showAlert('Missing Details', msg);
       return;
     }
 
@@ -252,13 +260,15 @@ const BankKycViewScreen: React.FC = () => {
                     : 'Account Blocked — Bank KYC edits are paused.'}
                 </Text>
               </View>
-            ) : isRejected && !isResubmitting ? (
+            ) : isRejected ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
-                  Bank KYC Rejected — Tap Resubmit below to update your bank details.
+                  {rejectionReason
+                    ? `Bank KYC Rejected\nReason: ${rejectionReason}\nEdit your mandatory details below and submit for approval.`
+                    : 'Bank KYC Rejected — Edit your mandatory details below and submit for approval.'}
                 </Text>
               </View>
-            ) : isApproved && !isResubmitting ? (
+            ) : isApproved ? (
               <View style={styles.infoBlock}>
                 <Text style={[styles.infoText, { fontWeight: '700' }]}>
                   Bank KYC Approved — You can still edit your bank details if needed.
@@ -319,34 +329,24 @@ const BankKycViewScreen: React.FC = () => {
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {isRejected && !isResubmitting && !isBlocked ? (
-              <Pressable
-                style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
-                onPress={() => {
-                  setErrorMessage('');
-                  setIsResubmitting(true);
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={styles.continueButtonText}>RESUBMIT</Text>
-              </Pressable>
-            ) : isEditable ? (
+            {isEditable ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.continueButton,
-                  (saving || (isApproved && !hasChanges && !isResubmitting)) &&
-                    styles.continueButtonDisabled,
+                  (saving || (isApproved && !hasChanges)) && styles.continueButtonDisabled,
                   pressed && styles.pressed,
                 ]}
                 onPress={handleSave}
-                disabled={saving || (isApproved && !hasChanges && !isResubmitting)}
+                disabled={saving || (isApproved && !hasChanges)}
                 accessibilityRole="button"
               >
                 {saving ? (
                   <ActivityIndicator color={palette.inverseText} />
                 ) : (
                   <Text style={styles.continueButtonText}>
-                    {isApproved || isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE BANK KYC'}
+                    {isApproved || isRejected || isResubmitting
+                      ? 'SUBMIT FOR APPROVAL'
+                      : 'SAVE BANK KYC'}
                   </Text>
                 )}
               </Pressable>

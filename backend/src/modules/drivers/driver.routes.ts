@@ -158,9 +158,6 @@ driverRouter.get('/me', async (req, res, next) => {
 
     const onboardingProgress = buildOnboardingProgressSummary(profile);
 
-    const profilePhotoVerified = Boolean(
-      profile.documents.find((d) => d.field === 'profile_photo')?.verified,
-    );
     const isBlocked = Boolean(csRejectionDetails.blocked);
     const blockReason =
       typeof csRejectionDetails.blockReason === 'string'
@@ -190,6 +187,17 @@ driverRouter.get('/me', async (req, res, next) => {
               ? 'rejected'
               : profile.bank.kycStatus;
 
+    const personalRejectionReason =
+      resolvedPersonalStatus === 'rejected'
+        ? profile.kyc?.rejectionReason ??
+          (typeof csRejectionDetails.personal === 'string' ? csRejectionDetails.personal : null)
+        : null;
+    const bankRejectionReason =
+      resolvedBankStatus === 'rejected'
+        ? profile.bank?.rejectionReason ??
+          (typeof csRejectionDetails.bank === 'string' ? csRejectionDetails.bank : null)
+        : null;
+
     res.json({
       driver: {
         ...profile,
@@ -203,6 +211,7 @@ driverRouter.get('/me', async (req, res, next) => {
           ? {
               ...profile.kyc,
               kycStatus: resolvedPersonalStatus,
+              rejectionReason: personalRejectionReason,
               aadhaarNumber: maskTail(profile.kyc.aadhaarNumber),
               panNumber: maskTail(profile.kyc.panNumber),
             }
@@ -211,6 +220,7 @@ driverRouter.get('/me', async (req, res, next) => {
           ? {
               ...profile.bank,
               kycStatus: resolvedBankStatus,
+              rejectionReason: bankRejectionReason,
               accountNumber: maskTail(profile.bank.accountNumber),
             }
           : null,

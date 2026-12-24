@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,6 +33,7 @@ const VehicleDetailsScreen: React.FC = () => {
   const fromManage = Boolean(route.params?.fromManage);
   const readOnly = Boolean(route.params?.readOnly);
   const vehicleId = route.params?.vehicleId;
+  const rejectionReason = route.params?.rejectionReason ?? '';
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -62,6 +63,31 @@ const VehicleDetailsScreen: React.FC = () => {
   const [showNumberPlateSourceModal, setShowNumberPlateSourceModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [uploadedDocFields, setUploadedDocFields] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!fromManage || readOnly || !vehicleId) return;
+    let active = true;
+    (async () => {
+      try {
+        const token = await requireSessionToken();
+        const { driver } = await apiRequest<{
+          driver: { documents: { field: string }[] };
+        }>('/api/drivers/me', { token });
+        if (!active) return;
+        const map: Record<string, boolean> = {};
+        for (const doc of driver.documents ?? []) {
+          map[doc.field] = true;
+        }
+        setUploadedDocFields(map);
+      } catch {
+        // Ignore transient fetch error
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [fromManage, readOnly, vehicleId]);
 
   useOnboardingDraftAutosave(
     5,
@@ -112,6 +138,77 @@ const VehicleDetailsScreen: React.FC = () => {
       showAlert('Missing Details', 'Owner consent is required.');
       return;
     }
+
+    if (fromManage) {
+      const missing: string[] = [];
+      const hasVal = (key: keyof typeof vehicleValues) =>
+        Boolean(vehicleValues[key] && String(vehicleValues[key]).trim().length > 0);
+      const hasDoc = (docKey: keyof typeof documents, apiField: string) =>
+        Boolean(documents[docKey]) || (Boolean(vehicleId) && Boolean(uploadedDocFields[apiField]));
+
+      if (vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' && !hasVal('commercialServiceType')) {
+        missing.push('Service Type');
+      }
+      if (!hasVal('rcNumber')) missing.push('RC Number');
+      if (!hasDoc('vehicleRc', 'vehicle_rc')) missing.push('Vehicle RC Upload');
+      if (!hasVal('chassisNumber')) missing.push('Chassis Number');
+      if (!hasVal('makerClass')) missing.push('Maker Class');
+      if (!hasVal('brandName')) missing.push('Brand Name');
+      if (!hasVal('dateOfManufacture')) missing.push('Date of Manufacture');
+      if (!hasVal('registrationDate')) missing.push('Registration Date');
+      if (!hasVal('fuelType')) missing.push('Fuel Type');
+      if (!hasVal('registrationState')) missing.push('Registration State');
+      if (!hasVal('vehicleColor')) missing.push('Vehicle Color');
+      if (
+        (vehicleCategory === 'threeWheeler' ||
+          vehicleCategory === 'fourWheeler' ||
+          vehicleCategory === 'passengerGoodsAuto') &&
+        !hasVal('passengerCapacity')
+      ) {
+        missing.push('Passenger Capacity');
+      }
+      if (ownershipType === 'friendsFamily') {
+        if (!hasVal('ownerName')) missing.push('Owner Name');
+        if (!hasVal('ownerAadhaar')) missing.push('Owner Aadhaar');
+        if (!hasVal('ownerMobile')) missing.push('Owner Mobile');
+        if (!hasVal('ownerRelationship')) missing.push('Owner Relationship');
+        if (vehicleValues.ownerRelationship === 'relationshipOther' && !hasVal('ownerRelationshipOther')) {
+          missing.push('Specify Relationship');
+        }
+      }
+      if (!hasDoc('numberPlatePhoto', 'number_plate_photo')) missing.push('Number Plate Photo');
+      if (!hasDoc('vehicleFront', 'vehicle_front')) missing.push('Vehicle Front Photo');
+      if (!hasDoc('vehicleBack', 'vehicle_back')) missing.push('Vehicle Back Photo');
+      if (!hasDoc('vehicleLeft', 'vehicle_left')) missing.push('Vehicle Left Photo');
+      if (!hasDoc('vehicleRight', 'vehicle_right')) missing.push('Vehicle Right Photo');
+      if (!hasDoc('vehicleWithRider', 'vehicle_with_rider')) missing.push('Vehicle With Rider Photo');
+      if (!hasVal('insuranceProvider')) missing.push('Insurance Provider');
+      if (!hasVal('insurancePolicyNumber')) missing.push('Insurance Policy Number');
+      if (!hasVal('insuranceExpiryDate')) missing.push('Insurance Expiry Date');
+      if (
+        vehicleCategory !== 'twoWheeler' &&
+        serviceTier !== 'privateVehicle' &&
+        (serviceTier === 'commercialVehicle' ||
+          vehicleCategory !== 'fourWheeler' ||
+          hasVal('commercialServiceType') ||
+          hasVal('permitNumber'))
+      ) {
+        if (!hasVal('permitName')) missing.push('Permit Name');
+        if (!hasVal('permitNumber')) missing.push('Permit Number');
+        if (!hasVal('permitIssuer')) missing.push('Permit Issuer');
+        if (!hasVal('permitCategory')) missing.push('Permit Category');
+        if (!hasVal('permitExpiryDate')) missing.push('Permit Expiry Date');
+        if (!hasDoc('permitDocument', 'permit_document')) missing.push('Permit Document Upload');
+      }
+
+      if (missing.length > 0) {
+        const msg = `Please fill all mandatory fields:\n• ${missing.join('\n• ')}`;
+        setSubmitError(msg);
+        showAlert('Missing Details', msg);
+        return;
+      }
+    }
+
     setVehicleStepError('');
 
     setSaving(true);
@@ -146,7 +243,7 @@ const VehicleDetailsScreen: React.FC = () => {
         },
       });
       if (fromManage) {
-        navigation.navigate('ManageVehicles');
+        navigation.popTo('ManageVehicles');
       } else {
         navigation.navigate('OnboardingSubmit');
       }
@@ -224,6 +321,12 @@ const VehicleDetailsScreen: React.FC = () => {
           <View style={styles.infoBlock}>
             <Text style={[styles.infoText, { fontWeight: '700' }]}>
               Vehicle details are locked and read-only.
+            </Text>
+          </View>
+        ) : fromManage && vehicleId && rejectionReason ? (
+          <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
+            <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
+              {`Vehicle KYC Rejected\nReason: ${rejectionReason}\nEdit your mandatory details below and submit for approval.`}
             </Text>
           </View>
         ) : null}

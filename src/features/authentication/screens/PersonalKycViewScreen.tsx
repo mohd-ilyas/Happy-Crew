@@ -60,6 +60,7 @@ const PersonalKycViewScreen: React.FC = () => {
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
+  const [rejectionReason, setRejectionReason] = useState('');
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
@@ -155,6 +156,7 @@ const PersonalKycViewScreen: React.FC = () => {
                 drivingLicenseNumber: string;
                 verified?: boolean;
                 kycStatus?: 'pending' | 'approved' | 'rejected';
+                rejectionReason?: string | null;
               } | null;
               documents: { field: string; fileName: string }[];
             };
@@ -172,13 +174,16 @@ const PersonalKycViewScreen: React.FC = () => {
 
           if (driver.kyc) {
             setHasSavedKyc(true);
-            setKycStatus(
+            const resolvedStatus =
               driver.kyc.kycStatus ??
-                (driver.kyc.verified || driver.onboardingStatus === 'approved'
-                  ? 'approved'
-                  : driver.onboardingStatus === 'rejected'
-                    ? 'rejected'
-                    : 'pending'),
+              (driver.kyc.verified || driver.onboardingStatus === 'approved'
+                ? 'approved'
+                : driver.onboardingStatus === 'rejected'
+                  ? 'rejected'
+                  : 'pending');
+            setKycStatus(resolvedStatus);
+            setRejectionReason(
+              resolvedStatus === 'rejected' ? (driver.kyc.rejectionReason ?? '') : '',
             );
             setIdentity({
               aadhaarNumber: driver.kyc.aadhaarNumber,
@@ -188,6 +193,7 @@ const PersonalKycViewScreen: React.FC = () => {
           } else {
             setHasSavedKyc(false);
             setKycStatus('pending');
+            setRejectionReason('');
           }
         } catch {
           // Keep current state
@@ -229,7 +235,22 @@ const PersonalKycViewScreen: React.FC = () => {
     /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber) ||
     ((isRejected || isResubmitting) && /^\*+[A-Z0-9]{4}$/.test(identity.panNumber.trim()));
   const dlIsValid = identity.drivingLicenseNumber.trim().length >= 6;
-  const canSave = isEditable && aadhaarIsValid && panIsValid && dlIsValid;
+  const mandatoryDocChecks: {
+    frontKey: RegistrationDocumentField;
+    apiField: string;
+    label: string;
+  }[] = [
+    { frontKey: 'aadhaarFront', apiField: 'aadhaar_front', label: 'Aadhaar Front Upload' },
+    { frontKey: 'aadhaarBack', apiField: 'aadhaar_back', label: 'Aadhaar Back Upload' },
+    { frontKey: 'panFront', apiField: 'pan_front', label: 'PAN Front Upload' },
+    { frontKey: 'panBack', apiField: 'pan_back', label: 'PAN Back Upload' },
+    { frontKey: 'drivingLicenseFront', apiField: 'driving_license_front', label: 'Driving License Front Upload' },
+    { frontKey: 'drivingLicenseBack', apiField: 'driving_license_back', label: 'Driving License Back Upload' },
+  ];
+  const missingDocs = mandatoryDocChecks.filter(
+    (d) => !documents[d.frontKey] && !uploadedDocs[d.apiField],
+  );
+  const canSave = isEditable && aadhaarIsValid && panIsValid && dlIsValid && missingDocs.length === 0;
 
   const handleSave = async () => {
     if (saving || !isEditable) return;
@@ -238,7 +259,10 @@ const PersonalKycViewScreen: React.FC = () => {
       if (!aadhaarIsValid) missed.push('12-digit Aadhaar Number');
       if (!panIsValid) missed.push('Valid PAN Number');
       if (!dlIsValid) missed.push('Driving License Number');
-      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      for (const d of missingDocs) missed.push(d.label);
+      const msg = `Please fill all mandatory fields:\n• ${missed.join('\n• ')}`;
+      setErrorMessage(msg);
+      showAlert('Missing Details', msg);
       return;
     }
 
@@ -345,7 +369,9 @@ const PersonalKycViewScreen: React.FC = () => {
             ) : isRejected ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
-                  Personal KYC Rejected — Edit your details or re-upload documents below and submit for approval.
+                  {rejectionReason
+                    ? `Personal KYC Rejected\nReason: ${rejectionReason}\nEdit your mandatory details below and submit for approval.`
+                    : 'Personal KYC Rejected — Edit your details or re-upload documents below and submit for approval.'}
                 </Text>
               </View>
             ) : isApproved ? (
