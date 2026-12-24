@@ -32,8 +32,10 @@ interface TermsSection {
 
 interface BackendTermsResponse {
   title?: string;
+  subtitle?: string;
   version?: string;
   updatedAt?: string;
+  footer?: string;
   content?: string;
   sections?: TermsSection[];
 }
@@ -150,6 +152,11 @@ const TermsScreen: React.FC = () => {
         ) : (
           <View style={[s.card, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <Text style={s.heading}>{termsData?.title || t('termsHeading')}</Text>
+            {termsData?.subtitle ? (
+              <Text style={[s.meta, { color: palette.text, fontWeight: '700', marginBottom: 4 }]}>
+                {termsData.subtitle}
+              </Text>
+            ) : null}
             {termsData?.version ? (
               <Text style={[s.meta, { color: palette.mutedText }]}>
                 {`Version ${termsData.version}${termsData.updatedAt ? ` • Updated ${termsData.updatedAt}` : ''}`}
@@ -165,6 +172,11 @@ const TermsScreen: React.FC = () => {
             ) : (
               <Text style={s.sectionBody}>{termsData?.content || t('termsMessage')}</Text>
             )}
+            {termsData?.footer ? (
+              <Text style={[s.meta, { color: palette.mutedText, marginTop: 12, textAlign: 'center' }]}>
+                {termsData.footer}
+              </Text>
+            ) : null}
           </View>
         )}
       </ScrollView>

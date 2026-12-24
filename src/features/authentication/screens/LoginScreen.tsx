@@ -396,9 +396,9 @@ const LoginScreen: React.FC = () => {
                 <Pressable
                   onPress={() => navigation.navigate('Help')}
                   accessibilityRole="button"
-                  accessibilityLabel={t('needHelp')}
+                  accessibilityLabel="Contact us"
                 >
-                  <Text style={styles.linkText}>{t('needHelp')}</Text>
+                  <Text style={styles.linkText}>Contact us</Text>
                 </Pressable>
                 <Text style={styles.linkSeparator}>|</Text>
                 <Pressable

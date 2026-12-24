@@ -38,6 +38,8 @@ type SavedVehicleItem = {
   insuranceProvider?: string | null;
   insurancePolicyNumber?: string | null;
   insuranceExpiryDate?: string | null;
+  hasInsurance?: boolean | null;
+  insuranceAcknowledgement?: boolean;
   puccNumber?: string | null;
   puccExpiryDate?: string | null;
   permitName?: string | null;
@@ -195,6 +197,12 @@ const ManageVehiclesScreen: React.FC = () => {
     for (const f of dateFields) {
       const formatted = formatIsoToDdMmYyyy(item[f] as string | null | undefined);
       if (formatted) updateVehicle(f, formatted);
+    }
+    if (typeof item.hasInsurance === 'boolean') {
+      updateVehicle('hasInsurance', item.hasInsurance ? 'yes' : 'no');
+    }
+    if (item.insuranceAcknowledgement) {
+      updateVehicle('insuranceAcknowledgement', 'yes');
     }
 
     navigation.navigate('VehicleDetails', {

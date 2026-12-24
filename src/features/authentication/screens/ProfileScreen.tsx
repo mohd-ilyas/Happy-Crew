@@ -249,9 +249,12 @@ const ProfileScreen: React.FC = () => {
             style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
             onPress={() => {
               if (item === 'Settings') navigation.navigate('Settings');
-              else if (item === 'Help') navigation.navigate('Help');
+              else if (item === 'Help' || item === 'Customer Support') navigation.navigate('Help');
               else if (item === 'Terms & Conditions') navigation.navigate('Terms');
               else if (item === 'KYC') navigation.navigate('KycHub');
+              else if (item === 'Wallet' || item === 'History') {
+                navigation.navigate('FeaturePlaceholder', { title: item });
+              }
             }}
             accessibilityRole="button"
           >
@@ -284,7 +287,7 @@ const ProfileScreen: React.FC = () => {
           </Pressable>
           <Pressable
             style={styles.navItem}
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => navigation.navigate('FeaturePlaceholder', { title: 'History' })}
             accessibilityRole="button"
             accessibilityLabel="History"
             accessibilityState={{ selected: false }}

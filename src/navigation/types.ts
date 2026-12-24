@@ -36,4 +36,5 @@ export type AuthStackParamList = {
   PersonalKycView: undefined;
   ManageVehicles: undefined;
   BankKycView: undefined;
+  FeaturePlaceholder: { title: string };
 };

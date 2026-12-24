@@ -748,7 +748,7 @@ const HomeScreen: React.FC = () => {
                     { color: palette.text },
                   ]}
                 >
-                  No ride history yet
+                  History
                 </Text>
 
                 <Text
@@ -757,8 +757,7 @@ const HomeScreen: React.FC = () => {
                     { color: palette.text },
                   ]}
                 >
-                  Your completed trips will appear here once
-                  verification finishes
+                  This page is currently under active development.
                 </Text>
               </>
             ) : isBlocked ? (

@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { getActiveTermsFromDb } from './modules/drivers/termsAndMedia.service.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { customerRouter } from './modules/customers/customer.routes.js';
@@ -59,30 +60,13 @@ app.get('/health', async (_req, res, next) => {
   }
 });
 
-app.get('/api/terms', (_req, res) => {
-  res.json({
-    title: 'Terms & Conditions',
-    version: '1.0',
-    updatedAt: '2026-12-01',
-    sections: [
-      {
-        heading: '1. Driver Onboarding & Verification',
-        body: 'All information, identity documents (Aadhaar, PAN, Driving License), bank details, and vehicle documents submitted during registration must be accurate, valid, and belong to you or have documented owner authorization.',
-      },
-      {
-        heading: '2. Vehicle Compliance & Safety',
-        body: 'You must maintain valid vehicle registration (RC), insurance, and applicable commercial/transport permits where required by law, and keep your vehicle roadworthy at all times while operating on Happy Crew.',
-      },
-      {
-        heading: '3. Account Usage & Conduct',
-        body: 'Your Crew account is personal and non-transferable. You agree to follow all traffic laws, local transport regulations, and platform safety standards.',
-      },
-      {
-        heading: '4. Data & Privacy',
-        body: 'Happy Crew collects and verifies your onboarding documents solely for identity verification, compliance, payout processing, and platform operations.',
-      },
-    ],
-  });
+app.get('/api/terms', async (_req, res, next) => {
+  try {
+    const terms = await getActiveTermsFromDb();
+    res.json(terms);
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use('/api/auth', authRouter);

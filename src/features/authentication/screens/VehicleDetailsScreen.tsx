@@ -25,6 +25,21 @@ import {
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'VehicleDetails'>;
 
+function isVehicleOlderThan15Years(dateStr?: string): boolean {
+  if (!dateStr) return false;
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateStr.trim());
+  if (!match) return false;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const mfg = new Date(year, month - 1, day);
+  if (Number.isNaN(mfg.getTime())) return false;
+  const cutoff = new Date(year + 15, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today > cutoff;
+}
+
 const COMMERCIAL_SERVICE_OPTIONS = ['Intercity', 'Intracity', 'Both'] as const;
 
 const VehicleDetailsScreen: React.FC = () => {
@@ -51,8 +66,6 @@ const VehicleDetailsScreen: React.FC = () => {
     vehicleStepError,
     setVehicleStepError,
     openDatePicker,
-    pickCameraPhoto,
-    pickDocument,
     renderDocumentPicker,
   } = useSignUp();
 
@@ -60,10 +73,9 @@ const VehicleDetailsScreen: React.FC = () => {
   const [showCommercialServiceModal, setShowCommercialServiceModal] = useState(false);
   const [showRegistrationStateModal, setShowRegistrationStateModal] = useState(false);
   const [registrationStateSearch, setRegistrationStateSearch] = useState('');
-  const [showNumberPlateSourceModal, setShowNumberPlateSourceModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [uploadedDocFields, setUploadedDocFields] = useState<Record<string, boolean>>({});
+  const [uploadedDocFields, setUploadedDocFields] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!fromManage || readOnly || !vehicleId) return;
@@ -72,12 +84,12 @@ const VehicleDetailsScreen: React.FC = () => {
       try {
         const token = await requireSessionToken();
         const { driver } = await apiRequest<{
-          driver: { documents: { field: string }[] };
+          driver: { documents: { field: string; fileName: string }[] };
         }>('/api/drivers/me', { token });
         if (!active) return;
-        const map: Record<string, boolean> = {};
+        const map: Record<string, string> = {};
         for (const doc of driver.documents ?? []) {
-          map[doc.field] = true;
+          map[doc.field] = doc.fileName || 'Uploaded';
         }
         setUploadedDocFields(map);
       } catch {
@@ -139,13 +151,24 @@ const VehicleDetailsScreen: React.FC = () => {
       return;
     }
 
-    if (fromManage) {
-      const missing: string[] = [];
-      const hasVal = (key: keyof typeof vehicleValues) =>
-        Boolean(vehicleValues[key] && String(vehicleValues[key]).trim().length > 0);
-      const hasDoc = (docKey: keyof typeof documents, apiField: string) =>
-        Boolean(documents[docKey]) || (Boolean(vehicleId) && Boolean(uploadedDocFields[apiField]));
+    const vehicleOlderThan15Years = isVehicleOlderThan15Years(vehicleValues.dateOfManufacture);
+    const hasVal = (key: keyof typeof vehicleValues) =>
+      Boolean(vehicleValues[key] && String(vehicleValues[key]).trim().length > 0);
+    const hasDoc = (docKey: keyof typeof documents, apiField: string) =>
+      Boolean(documents[docKey]) || (Boolean(vehicleId) && Boolean(uploadedDocFields[apiField]));
 
+    const missing: string[] = [];
+    if (vehicleOlderThan15Years && !hasDoc('vehicleFitnessCertificate', 'vehicle_fitness_certificate')) {
+      missing.push('Vehicle Fitness Certificate (vehicle older than 15 years)');
+    }
+    if (!vehicleValues.hasInsurance) {
+      missing.push('Vehicle Insurance confirmation (Yes / No)');
+    }
+    if (vehicleValues.insuranceAcknowledgement !== 'yes') {
+      missing.push('Insurance responsibility acknowledgement checkbox');
+    }
+
+    if (fromManage) {
       if (vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' && !hasVal('commercialServiceType')) {
         missing.push('Service Type');
       }
@@ -176,37 +199,21 @@ const VehicleDetailsScreen: React.FC = () => {
           missing.push('Specify Relationship');
         }
       }
-      if (!hasDoc('numberPlatePhoto', 'number_plate_photo')) missing.push('Number Plate Photo');
+      if (!hasDoc('numberPlatePhoto', 'number_plate_photo')) {
+        missing.push('Vehicle number plate [either front or back]');
+      }
       if (!hasDoc('vehicleFront', 'vehicle_front')) missing.push('Vehicle Front Photo');
       if (!hasDoc('vehicleBack', 'vehicle_back')) missing.push('Vehicle Back Photo');
       if (!hasDoc('vehicleLeft', 'vehicle_left')) missing.push('Vehicle Left Photo');
       if (!hasDoc('vehicleRight', 'vehicle_right')) missing.push('Vehicle Right Photo');
       if (!hasDoc('vehicleWithRider', 'vehicle_with_rider')) missing.push('Vehicle With Rider Photo');
-      if (!hasVal('insuranceProvider')) missing.push('Insurance Provider');
-      if (!hasVal('insurancePolicyNumber')) missing.push('Insurance Policy Number');
-      if (!hasVal('insuranceExpiryDate')) missing.push('Insurance Expiry Date');
-      if (
-        vehicleCategory !== 'twoWheeler' &&
-        serviceTier !== 'privateVehicle' &&
-        (serviceTier === 'commercialVehicle' ||
-          vehicleCategory !== 'fourWheeler' ||
-          hasVal('commercialServiceType') ||
-          hasVal('permitNumber'))
-      ) {
-        if (!hasVal('permitName')) missing.push('Permit Name');
-        if (!hasVal('permitNumber')) missing.push('Permit Number');
-        if (!hasVal('permitIssuer')) missing.push('Permit Issuer');
-        if (!hasVal('permitCategory')) missing.push('Permit Category');
-        if (!hasVal('permitExpiryDate')) missing.push('Permit Expiry Date');
-        if (!hasDoc('permitDocument', 'permit_document')) missing.push('Permit Document Upload');
-      }
+    }
 
-      if (missing.length > 0) {
-        const msg = `Please fill all mandatory fields:\n• ${missing.join('\n• ')}`;
-        setSubmitError(msg);
-        showAlert('Missing Details', msg);
-        return;
-      }
+    if (missing.length > 0) {
+      const msg = `Please complete all mandatory fields:\n• ${missing.join('\n• ')}`;
+      setSubmitError(msg);
+      showAlert('Missing Details', msg);
+      return;
     }
 
     setVehicleStepError('');
@@ -224,10 +231,8 @@ const VehicleDetailsScreen: React.FC = () => {
           'vehicleRight',
           'vehicleWithRider',
           'numberPlatePhoto',
-          'insuranceDocument',
-          'puccDocument',
-          'permitDocument',
           'rentalAgreement',
+          'vehicleFitnessCertificate',
         ],
         token,
       );
@@ -238,8 +243,10 @@ const VehicleDetailsScreen: React.FC = () => {
           ...(vehicleId ? { vehicleId } : {}),
           category: vehicleCategory,
           ownershipType,
-          ownerConsent,
+          ownerConsent: ownershipType === 'friendsFamily' ? ownerConsent : false,
           ...vehicleValues,
+          hasInsurance: vehicleValues.hasInsurance,
+          insuranceAcknowledgement: vehicleValues.insuranceAcknowledgement === 'yes',
         },
       });
       if (fromManage) {
@@ -405,7 +412,9 @@ const VehicleDetailsScreen: React.FC = () => {
             placeholder={t('vehicleRcNumber')}
             autoCapitalize="characters"
           />
-          {renderDocumentPicker('vehicleRc', 'vehicleRcUpload')}
+          {renderDocumentPicker('vehicleRc', 'vehicleRcUpload', true, undefined, {
+            uploadedFileName: uploadedDocFields.vehicle_rc,
+          })}
           {([
             ['chassisNumber', 'vehicleChassisNumber'],
             ['makerClass', 'vehicleMakerClass'],
@@ -426,6 +435,23 @@ const VehicleDetailsScreen: React.FC = () => {
               />
             ),
           )}
+          {isVehicleOlderThan15Years(vehicleValues.dateOfManufacture) ? (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={styles.fieldLabel}>
+                {`${t('vehicleFitnessCertificateUpload').toUpperCase()} * (OLDER THAN 15 YEARS)`}
+              </Text>
+              {renderDocumentPicker(
+                'vehicleFitnessCertificate',
+                'vehicleFitnessCertificateUpload',
+                false,
+                undefined,
+                {
+                  allowFileOrCamera: true,
+                  uploadedFileName: uploadedDocFields.vehicle_fitness_certificate,
+                },
+              )}
+            </View>
+          ) : null}
           {renderVehicleDropdown('fuelType', 'vehicleFuelType', 'selectFuelType')}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>{t('vehicleRegistrationState').toUpperCase()}</Text>
@@ -623,7 +649,10 @@ const VehicleDetailsScreen: React.FC = () => {
                 <Text style={styles.fieldLabel}>{t('rentalAgreementUpload').toUpperCase()}</Text>
                 <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
               </View>
-              {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload', false)}
+              {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload', false, undefined, {
+                allowFileOrCamera: true,
+                uploadedFileName: uploadedDocFields.rental_agreement,
+              })}
               <View style={styles.optionalUploadLabel}>
                 <Text style={styles.fieldLabel}>{t('agreementExpiryDate').toUpperCase()}</Text>
                 <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
@@ -632,84 +661,75 @@ const VehicleDetailsScreen: React.FC = () => {
             </>
           ) : null}
           <Text style={styles.vehicleSectionTitle}>{t('vehiclePhotos').toUpperCase()}</Text>
-          {renderDocumentPicker(
-            'numberPlatePhoto',
-            'vehicleNumberPlatePhoto',
-            true,
-          )}
-          {renderDocumentPicker('vehicleFront', 'vehicleFrontPhoto')}
-          {renderDocumentPicker('vehicleBack', 'vehicleBackPhoto')}
-          {renderDocumentPicker('vehicleLeft', 'vehicleLeftPhoto')}
-          {renderDocumentPicker('vehicleRight', 'vehicleRightPhoto')}
-          {renderDocumentPicker('vehicleWithRider', 'vehicleWithRiderPhoto')}
+          {renderDocumentPicker('numberPlatePhoto', 'vehicleNumberPlatePhoto', true, undefined, {
+            uploadedFileName: uploadedDocFields.number_plate_photo,
+          })}
+          {renderDocumentPicker('vehicleFront', 'vehicleFrontPhoto', true, undefined, {
+            uploadedFileName: uploadedDocFields.vehicle_front,
+          })}
+          {renderDocumentPicker('vehicleBack', 'vehicleBackPhoto', true, undefined, {
+            uploadedFileName: uploadedDocFields.vehicle_back,
+          })}
+          {renderDocumentPicker('vehicleLeft', 'vehicleLeftPhoto', true, undefined, {
+            uploadedFileName: uploadedDocFields.vehicle_left,
+          })}
+          {renderDocumentPicker('vehicleRight', 'vehicleRightPhoto', true, undefined, {
+            uploadedFileName: uploadedDocFields.vehicle_right,
+          })}
+          {renderDocumentPicker('vehicleWithRider', 'vehicleWithRiderPhoto', true, undefined, {
+            uploadedFileName: uploadedDocFields.vehicle_with_rider,
+          })}
           <Text style={styles.vehicleSectionTitle}>{t('insuranceDetails').toUpperCase()}</Text>
-          {([
-            ['insuranceProvider', 'insuranceProvider'],
-            ['insurancePolicyNumber', 'insurancePolicyNumber'],
-          ] as const).map(([field, labelKey]) => (
-            <FormField
-              key={field}
-              label={t(labelKey)}
-              value={vehicleValues[field] ?? ''}
-              onChangeText={(value) => updateVehicle(field, value)}
-              placeholder={t(labelKey)}
-              autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+          <Text style={styles.fieldLabel}>DOES THIS VEHICLE HAVE INSURANCE? *</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+            {([
+              ['yes', 'Yes'],
+              ['no', 'No'],
+            ] as const).map(([val, label]) => (
+              <Pressable
+                key={val}
+                style={[
+                  styles.choiceOption,
+                  { flex: 1, marginBottom: 0 },
+                  vehicleValues.hasInsurance === val && styles.choiceOptionSelected,
+                ]}
+                onPress={() => updateVehicle('hasInsurance', val)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: vehicleValues.hasInsurance === val }}
+              >
+                <Text
+                  style={[
+                    styles.choiceOptionText,
+                    vehicleValues.hasInsurance === val && styles.choiceOptionTextSelected,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable
+            style={[styles.consentRow, { marginBottom: 14, alignItems: 'flex-start' }]}
+            onPress={() =>
+              updateVehicle(
+                'insuranceAcknowledgement',
+                vehicleValues.insuranceAcknowledgement === 'yes' ? 'no' : 'yes',
+              )
+            }
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: vehicleValues.insuranceAcknowledgement === 'yes' }}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                { marginTop: 2 },
+                vehicleValues.insuranceAcknowledgement === 'yes' && styles.checkboxChecked,
+              ]}
             />
-          ))}
-          {renderVehicleDateField('insuranceExpiryDate', 'insuranceExpiryDate')}
-          <View style={styles.optionalUploadLabel}>
-            <Text style={styles.fieldLabel}>{t('insuranceDocumentUpload').toUpperCase()}</Text>
-            <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-          </View>
-          {renderDocumentPicker('insuranceDocument', 'insuranceDocumentUpload', false)}
-          <View style={styles.optionalUploadLabel}>
-            <Text style={styles.vehicleSectionTitle}>{t('puccDetails').toUpperCase()}</Text>
-            <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-          </View>
-          {([
-            ['puccNumber', 'puccNumber'],
-            ['puccExpiryDate', 'puccExpiryDate'],
-          ] as const).map(([field, labelKey]) =>
-            field === 'puccExpiryDate' ? (
-              renderVehicleDateField(field, labelKey)
-            ) : (
-              <FormField
-                key={field}
-                label={t(labelKey)}
-                value={vehicleValues[field] ?? ''}
-                onChangeText={(value) => updateVehicle(field, value)}
-                placeholder={t(labelKey)}
-                autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
-              />
-            ),
-          )}
-          {renderDocumentPicker('puccDocument', 'puccDocumentUpload')}
-          {vehicleCategory !== 'twoWheeler' && serviceTier !== 'privateVehicle' ? (
-            <>
-              <Text style={styles.vehicleSectionTitle}>{t('permitDetails').toUpperCase()}</Text>
-              {([
-                ['permitName', 'permitName'],
-                ['permitNumber', 'permitNumber'],
-                ['permitIssuer', 'permitIssuer'],
-                ['permitCategory', 'permitCategory'],
-                ['permitExpiryDate', 'permitExpiryDate'],
-              ] as const).map(([field, labelKey]) =>
-                field === 'permitExpiryDate' ? (
-                  renderVehicleDateField(field, labelKey)
-                ) : (
-                  <FormField
-                    key={field}
-                    label={t(labelKey)}
-                    value={vehicleValues[field] ?? ''}
-                    onChangeText={(value) => updateVehicle(field, value)}
-                    placeholder={t(labelKey)}
-                    autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
-                  />
-                ),
-              )}
-              {renderDocumentPicker('permitDocument', 'permitDocumentUpload')}
-            </>
-          ) : null}
+            <Text style={[styles.consentText, { flex: 1 }]}>
+              {t('insuranceAcknowledgementText')}
+            </Text>
+          </Pressable>
           {vehicleStepError && vehicleStepError !== 'ownerConsentRequired' ? (
             <Text style={styles.errorText}>{t(vehicleStepError)}</Text>
           ) : null}
@@ -848,42 +868,6 @@ const VehicleDetailsScreen: React.FC = () => {
                 ))}
               </>
             ) : null}
-          </View>
-        </Pressable>
-      </Modal>
-
-      <Modal
-        visible={showNumberPlateSourceModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowNumberPlateSourceModal(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShowNumberPlateSourceModal(false)}
-        >
-          <View style={styles.languageSheet}>
-            <Text style={styles.languageTitle}>{t('vehicleNumberPlatePhoto')}</Text>
-            <Pressable
-              style={styles.languageRow}
-              onPress={() => {
-                setShowNumberPlateSourceModal(false);
-                void pickCameraPhoto('numberPlatePhoto');
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.languageName}>{t('takePhoto')}</Text>
-            </Pressable>
-            <Pressable
-              style={styles.languageRow}
-              onPress={() => {
-                setShowNumberPlateSourceModal(false);
-                void pickDocument('numberPlatePhoto');
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.languageName}>{t('upload')}</Text>
-            </Pressable>
           </View>
         </Pressable>
       </Modal>

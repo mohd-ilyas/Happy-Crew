@@ -85,12 +85,14 @@ interface SignUpContextValue {
     labelKey: TranslationKey,
     showDocumentLabel?: boolean,
     onPressHandler?: () => void,
+    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string },
   ) => React.ReactNode;
   renderCameraPicker: (
     field: RegistrationDocumentField,
     buttonLabelKey: TranslationKey,
     accessibilityLabelKey: TranslationKey,
     disabled?: boolean,
+    uploadedFileName?: string,
   ) => React.ReactNode;
 }
 
@@ -155,6 +157,10 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     uri: string;
     title: string;
   } | null>(null);
+  const [sourcePickerField, setSourcePickerField] = useState<{
+    field: RegistrationDocumentField;
+    title: string;
+  } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -182,6 +188,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         'puccDocument',
         'permitDocument',
         'rentalAgreement',
+        'vehicleFitnessCertificate',
       ];
       for (const key of vehicleDocs) {
         delete next[key];
@@ -390,8 +397,20 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     labelKey: TranslationKey,
     showDocumentLabel = true,
     onPressHandler?: () => void,
+    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string },
   ) => {
     const asset = documents[field];
+    const hasUploaded = Boolean(asset || options?.uploadedFileName);
+    const triggerUpload = () => {
+      if (onPressHandler) {
+        onPressHandler();
+      } else if (options?.allowFileOrCamera) {
+        setSourcePickerField({ field, title: t(labelKey) });
+      } else {
+        void pickCameraPhoto(field);
+      }
+    };
+
     return (
       <View key={field} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Pressable
@@ -400,22 +419,43 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             !showDocumentLabel && styles.cameraDocumentUploadButton,
             { flex: 1 },
           ]}
-          onPress={
-            onPressHandler ?? (() => void pickCameraPhoto(field))
-          }
+          onPress={triggerUpload}
           accessibilityRole="button"
           accessibilityLabel={t(labelKey)}
         >
-          {asset || showDocumentLabel ? (
-            <Text style={styles.uploadButtonText}>
-              {asset ? getDocumentName(asset) : t(labelKey)}
+          {hasUploaded || showDocumentLabel ? (
+            <Text style={styles.uploadButtonText} numberOfLines={1}>
+              {asset
+                ? getDocumentName(asset)
+                : options?.uploadedFileName
+                  ? options.uploadedFileName
+                  : t(labelKey)}
             </Text>
           ) : null}
-          <View style={styles.documentUploadPrompt}>
-            <CameraIcon color={BLACK} />
-            <Text style={styles.uploadAction}>{t('upload')}</Text>
-          </View>
+          {!hasUploaded ? (
+            <View style={styles.documentUploadPrompt}>
+              <CameraIcon color={BLACK} />
+              <Text style={styles.uploadAction}>{t('upload')}</Text>
+            </View>
+          ) : null}
         </Pressable>
+        {hasUploaded ? (
+          <Pressable
+            style={{
+              borderWidth: 2,
+              borderColor: BLACK,
+              paddingHorizontal: 10,
+              paddingVertical: 10,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={triggerUpload}
+            accessibilityRole="button"
+            accessibilityLabel={`Reupload ${t(labelKey)}`}
+          >
+            <Text style={[styles.uploadAction, { fontSize: 11 }]}>REUPLOAD</Text>
+          </Pressable>
+        ) : null}
         {asset?.uri ? (
           <Pressable
             style={{
@@ -442,8 +482,10 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     buttonLabelKey: TranslationKey,
     accessibilityLabelKey: TranslationKey,
     disabled = false,
+    uploadedFileName?: string,
   ) => {
     const asset = documents[field];
+    const hasUploaded = Boolean(asset || uploadedFileName);
     return (
       <View key={field} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Pressable
@@ -460,9 +502,30 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         >
           <CameraIcon color={disabled ? MUTED : BLACK} />
           <Text style={styles.cameraUploadButtonText} numberOfLines={1}>
-            {asset ? getDocumentName(asset) : t(buttonLabelKey)}
+            {asset
+              ? getDocumentName(asset)
+              : uploadedFileName
+                ? uploadedFileName
+                : t(buttonLabelKey)}
           </Text>
         </Pressable>
+        {hasUploaded && !disabled ? (
+          <Pressable
+            style={{
+              borderWidth: 2,
+              borderColor: BLACK,
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={() => void pickCameraPhoto(field)}
+            accessibilityRole="button"
+            accessibilityLabel={`Reupload ${t(accessibilityLabelKey)}`}
+          >
+            <Text style={[styles.uploadAction, { fontSize: 10 }]}>REUPLOAD</Text>
+          </Pressable>
+        ) : null}
         {asset?.uri ? (
           <Pressable
             style={{
@@ -609,6 +672,52 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               accessibilityRole="button"
             >
               <Text style={styles.continueButtonText}>{t('close').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+      <Modal
+        visible={Boolean(sourcePickerField)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSourcePickerField(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setSourcePickerField(null)}
+        >
+          <View style={styles.languageSheet}>
+            <Text style={styles.languageTitle}>
+              {sourcePickerField?.title || 'Select Upload Source'}
+            </Text>
+            <Pressable
+              style={styles.languageRow}
+              onPress={() => {
+                const field = sourcePickerField?.field;
+                setSourcePickerField(null);
+                if (field) void pickCameraPhoto(field);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>Take Photo (Camera)</Text>
+            </Pressable>
+            <Pressable
+              style={styles.languageRow}
+              onPress={() => {
+                const field = sourcePickerField?.field;
+                setSourcePickerField(null);
+                if (field) void pickDocument(field);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>Choose File (Image / PDF)</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.languageRow, { justifyContent: 'center', marginTop: 4 }]}
+              onPress={() => setSourcePickerField(null)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>{t('close')}</Text>
             </Pressable>
           </View>
         </Pressable>

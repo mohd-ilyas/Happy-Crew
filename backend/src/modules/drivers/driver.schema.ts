@@ -163,6 +163,8 @@ export const vehicleSchema = z.object({
   insuranceProvider: optionalTrimmed,
   insurancePolicyNumber: optionalTrimmed,
   insuranceExpiryDate: optionalDateStr,
+  hasInsurance: z.union([z.boolean(), z.enum(['yes', 'no'])]).optional(),
+  insuranceAcknowledgement: z.union([z.boolean(), z.enum(['yes', 'no'])]).optional(),
   puccNumber: optionalTrimmed,
   puccExpiryDate: optionalDateStr,
   permitName: optionalTrimmed,

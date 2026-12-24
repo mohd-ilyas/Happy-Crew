@@ -38,7 +38,8 @@ export type RegistrationDocumentField =
   | 'insuranceDocument'
   | 'puccDocument'
   | 'permitDocument'
-  | 'rentalAgreement';
+  | 'rentalAgreement'
+  | 'vehicleFitnessCertificate';
 
 export type ServiceOption = '2W' | '3W' | '4W';
 export type ServiceTier = 'commercialVehicle' | 'privateVehicle';
@@ -81,6 +82,8 @@ export type VehicleField =
   | 'agreementExpiryDate'
   | 'insuranceProvider'
   | 'insurancePolicyNumber'
+  | 'hasInsurance'
+  | 'insuranceAcknowledgement'
   | 'puccNumber'
   | 'puccExpiryDate'
   | 'permitName'

@@ -1,27 +1,40 @@
 import React from 'react';
-import { Text, StyleSheet, ScrollView } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../../../components/common/AppHeader';
 import { useLang } from '../../../context/LangContext';
 import { useAudioScreen } from '../../../context/AudioContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
+
+const SUPPORT_EMAIL = 'contact.happy.ride.and.crew@gmail.com';
 
 const HelpScreen: React.FC = () => {
   const { t } = useLang();
+  const { palette } = useTheme();
   const s = useThemedStyles(baseStyles);
   useAudioScreen(t('helpInstructions'));
 
   return (
     <SafeAreaView style={s.safe}>
-      <AppHeader title={t('helpTitle')} />
+      <AppHeader title="Contact Us" />
       <ScrollView style={s.scrollView} contentContainerStyle={s.body}>
-        <Text style={s.emoji}>🤝</Text>
-        <Text style={s.heading}>{t('helpHeading')}</Text>
-        <Text style={s.sub}>
-          {t('helpMessage')}{'\n\n'}
-          <Text style={s.email}>support@evores.in</Text>
-        </Text>
-        <Text style={s.placeholder}>
+        <View style={[s.card, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+          <Text style={[s.heading, { color: palette.text }]}>Contact Us</Text>
+          <Text style={[s.sub, { color: palette.text }]}>
+            If any queries drop a mail to{' '}
+            <Pressable onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}>
+              <Text style={[s.email, { color: palette.text }]}>{SUPPORT_EMAIL}</Text>
+            </Pressable>
+          </Text>
+          <Text style={[s.sub, { color: palette.text }]}>
+            Do mention your issue along with your crew id.
+          </Text>
+          <Text style={[s.sub, { color: palette.text, marginBottom: 0 }]}>
+            Our team will get back to you.
+          </Text>
+        </View>
+        <Text style={[s.placeholder, { color: palette.mutedText }]}>
           — Happy Crew, EvoRES Technology LLP —
         </Text>
       </ScrollView>
@@ -32,23 +45,35 @@ const HelpScreen: React.FC = () => {
 const baseStyles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#FFFFFF' },
   scrollView: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
+  body: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    borderWidth: 2,
+    borderRadius: 12,
+    padding: 24,
   },
-  backText: { fontSize: 13, color: '#000000', width: 48 },
-  title: { fontSize: 14, fontWeight: '700', color: '#000000' },
-  body: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  emoji: { fontSize: 64, marginBottom: 20, textAlign: 'center' },
-  heading: { fontSize: 20, fontWeight: '800', color: '#000000', marginBottom: 12, textAlign: 'center' },
-  sub: { fontSize: 13, color: '#555555', textAlign: 'center', lineHeight: 24 },
-  email: { fontWeight: '700', color: '#000000', textDecorationLine: 'underline' },
-  placeholder: { fontSize: 11, color: '#AAAAAA', marginTop: 32, textAlign: 'center' },
+  heading: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 14,
+    textAlign: 'center',
+  },
+  sub: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 10,
+  },
+  email: {
+    fontWeight: '800',
+    textDecorationLine: 'underline',
+  },
+  placeholder: {
+    fontSize: 11,
+    marginTop: 28,
+    textAlign: 'center',
+  },
 });
 
 export default HelpScreen;

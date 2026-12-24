@@ -22,6 +22,7 @@ export const DOCUMENT_FIELD_MAP: Record<string, DocumentField> = {
   puccDocument: 'pucc_document',
   permitDocument: 'permit_document',
   rentalAgreement: 'rental_agreement',
+  vehicleFitnessCertificate: 'vehicle_fitness_certificate',
 };
 
 export const ALLOWED_MIME_TYPES = {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -24,6 +24,18 @@ type DriverSummary = {
   documents: { field: string }[];
 };
 
+type OnboardingMediaConfig = {
+  audioTitle: string;
+  audioUrl: string | null;
+  audioDurationSeconds: number;
+  requireAudioCompletion: boolean;
+  videoTitle: string;
+  videoUrl: string | null;
+  videoDurationSeconds: number;
+  requireVideoCompletion: boolean;
+  isDemo: boolean;
+};
+
 const OnboardingSubmitScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { t } = useLang();
@@ -32,6 +44,8 @@ const OnboardingSubmitScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [driver, setDriver] = useState<DriverSummary | null>(null);
+  const [media, setMedia] = useState<OnboardingMediaConfig | null>(null);
+  const [audioCompleted, setAudioCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
@@ -39,8 +53,13 @@ const OnboardingSubmitScreen: React.FC = () => {
     (async () => {
       try {
         const token = await requireSessionToken();
-        const res = await apiRequest<{ driver: DriverSummary }>('/api/drivers/me', { token });
-        if (active) setDriver(res.driver);
+        const [driverRes, mediaRes] = await Promise.allSettled([
+          apiRequest<{ driver: DriverSummary }>('/api/drivers/me', { token }),
+          apiRequest<{ media: OnboardingMediaConfig }>('/api/drivers/onboarding-media', { token }),
+        ]);
+        if (!active) return;
+        if (driverRes.status === 'fulfilled') setDriver(driverRes.value.driver);
+        if (mediaRes.status === 'fulfilled') setMedia(mediaRes.value.media);
       } catch {
         // Ignore if not loaded yet
       } finally {
@@ -60,8 +79,12 @@ const OnboardingSubmitScreen: React.FC = () => {
     if (!driver.vehicle) missingItems.push('Vehicle Details (Step 5)');
   }
 
+  const audioGateBlocked = Boolean(
+    media?.audioUrl && media?.requireAudioCompletion && !audioCompleted,
+  );
+
   const handleSubmit = async () => {
-    if (submitting) return;
+    if (submitting || audioGateBlocked) return;
     setErrorMessage('');
     setSubmitting(true);
 
@@ -91,6 +114,79 @@ const OnboardingSubmitScreen: React.FC = () => {
           <Text style={styles.infoText}>{t('onboardingInstructionsBody')}</Text>
         </View>
 
+        {media ? (
+          <>
+            <View style={styles.infoBlock}>
+              <Text style={[styles.infoText, { fontWeight: '700', marginBottom: 6 }]}>
+                {media.audioTitle}
+              </Text>
+              {media.audioUrl ? (
+                Platform.OS === 'web' ? (
+                  <View style={{ marginBottom: 6 }}>
+                    <audio
+                      controls
+                      src={media.audioUrl}
+                      onEnded={() => setAudioCompleted(true)}
+                      style={{ width: '100%' }}
+                    />
+                  </View>
+                ) : (
+                  <Pressable
+                    style={[styles.uploadButton, { marginBottom: 6 }]}
+                    onPress={() => {
+                      void Linking.openURL(media.audioUrl!);
+                      setAudioCompleted(true);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.uploadButtonText}>
+                      {audioCompleted ? 'Audio Completed ✓' : 'Play Onboarding Audio'}
+                    </Text>
+                  </Pressable>
+                )
+              ) : (
+                <Text style={styles.infoText}>
+                  Sample Demo — Training audio is not added in the database yet. Once uploaded, you
+                  will need to listen to the full audio before Finish Registration is enabled.
+                </Text>
+              )}
+              {audioGateBlocked ? (
+                <Text style={[styles.errorText, { marginTop: 4 }]}>
+                  Please listen to the complete audio to enable Finish Registration.
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.infoBlock}>
+              <Text style={[styles.infoText, { fontWeight: '700', marginBottom: 6 }]}>
+                {media.videoTitle}
+              </Text>
+              {media.videoUrl ? (
+                Platform.OS === 'web' ? (
+                  <video
+                    controls
+                    src={media.videoUrl}
+                    style={{ width: '100%', maxHeight: 220, borderRadius: 8, backgroundColor: '#000' }}
+                  />
+                ) : (
+                  <Pressable
+                    style={styles.uploadButton}
+                    onPress={() => void Linking.openURL(media.videoUrl!)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.uploadButtonText}>Watch Onboarding Video</Text>
+                  </Pressable>
+                )
+              ) : (
+                <Text style={styles.infoText}>
+                  Sample Demo — Training video is not ready yet; the official walkthrough video will
+                  appear here from the database later.
+                </Text>
+              )}
+            </View>
+          </>
+        ) : null}
+
         {loadingSummary ? (
           <ActivityIndicator />
         ) : driver ? (
@@ -118,10 +214,11 @@ const OnboardingSubmitScreen: React.FC = () => {
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
-            (pressed || submitting) && styles.pressed,
+            (submitting || audioGateBlocked) && styles.continueButtonDisabled,
+            pressed && styles.pressed,
           ]}
           onPress={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || audioGateBlocked}
           accessibilityRole="button"
         >
           {submitting ? (

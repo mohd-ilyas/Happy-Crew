@@ -168,12 +168,16 @@ const KycDetailsScreen: React.FC = () => {
           <Text style={styles.fieldLabel}>{t('fitnessCertificateUpload').toUpperCase()}</Text>
           <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
         </View>
-        {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false)}
+        {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false, undefined, {
+          allowFileOrCamera: true,
+        })}
         <View style={styles.optionalUploadLabel}>
           <Text style={styles.fieldLabel}>{t('policeNocUpload').toUpperCase()}</Text>
           <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
         </View>
-        {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
+        {renderDocumentPicker('policeNoc', 'policeNocUpload', false, undefined, {
+          allowFileOrCamera: true,
+        })}
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable
           style={({ pressed }) => [

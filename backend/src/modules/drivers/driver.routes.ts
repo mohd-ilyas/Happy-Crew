@@ -27,6 +27,7 @@ import {
   vehicleSchema,
 } from './driver.schema.js';
 import { contactChangeService } from './contactChange.service.js';
+import { getOnboardingMediaFromDb } from './termsAndMedia.service.js';
 import {
   buildOnboardingProgressSummary,
   onboardingProgressService,
@@ -54,8 +55,8 @@ function maskTail(value: string, visible = 4): string {
 }
 
 function buildVehicleData(vehicle: VehicleInput) {
-  if (vehicle.ownershipType !== 'own' && !vehicle.ownerConsent) {
-    throw new AppError(400, 'Owner consent is required for non-owned vehicles', 'CONSENT_REQUIRED');
+  if (vehicle.ownershipType === 'friendsFamily' && !vehicle.ownerConsent) {
+    throw new AppError(400, 'Owner consent is required for friends/family vehicles', 'CONSENT_REQUIRED');
   }
 
   return {
@@ -80,6 +81,15 @@ function buildVehicleData(vehicle: VehicleInput) {
     insuranceProvider: vehicle.insuranceProvider || null,
     insurancePolicyNumber: vehicle.insurancePolicyNumber || null,
     insuranceExpiryDate: parseDdMmYyyy(vehicle.insuranceExpiryDate),
+    hasInsurance:
+      vehicle.hasInsurance === true || vehicle.hasInsurance === 'yes'
+        ? true
+        : vehicle.hasInsurance === false || vehicle.hasInsurance === 'no'
+          ? false
+          : null,
+    insuranceAcknowledgement: Boolean(
+      vehicle.insuranceAcknowledgement === true || vehicle.insuranceAcknowledgement === 'yes',
+    ),
     puccNumber: vehicle.puccNumber || null,
     puccExpiryDate: parseDdMmYyyy(vehicle.puccExpiryDate),
     permitName: vehicle.permitName || null,
@@ -944,6 +954,15 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
     });
 
     res.json({ deleted: true, vehicleId: existing.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+driverRouter.get('/onboarding-media', async (_req, res, next) => {
+  try {
+    const media = await getOnboardingMediaFromDb();
+    res.json({ media });
   } catch (err) {
     next(err);
   }

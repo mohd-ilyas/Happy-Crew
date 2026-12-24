@@ -399,8 +399,8 @@ const PersonalKycViewScreen: React.FC = () => {
               <>
                 <Text style={styles.fieldLabel}>{`${t('aadhaarUpload').toUpperCase()} *`}</Text>
                 <View style={styles.cameraUploadRow}>
-                  {renderCameraPicker('aadhaarFront', 'front', 'aadhaarFrontUpload')}
-                  {renderCameraPicker('aadhaarBack', 'backSide', 'aadhaarBackUpload')}
+                  {renderCameraPicker('aadhaarFront', 'front', 'aadhaarFrontUpload', false, uploadedDocs.aadhaar_front)}
+                  {renderCameraPicker('aadhaarBack', 'backSide', 'aadhaarBackUpload', false, uploadedDocs.aadhaar_back)}
                 </View>
               </>
             )}
@@ -420,8 +420,8 @@ const PersonalKycViewScreen: React.FC = () => {
               <>
                 <Text style={styles.fieldLabel}>{`${t('panUpload').toUpperCase()} *`}</Text>
                 <View style={styles.cameraUploadRow}>
-                  {renderCameraPicker('panFront', 'front', 'panFrontUpload')}
-                  {renderCameraPicker('panBack', 'backSide', 'panBackUpload')}
+                  {renderCameraPicker('panFront', 'front', 'panFrontUpload', false, uploadedDocs.pan_front)}
+                  {renderCameraPicker('panBack', 'backSide', 'panBackUpload', false, uploadedDocs.pan_back)}
                 </View>
               </>
             )}
@@ -467,19 +467,25 @@ const PersonalKycViewScreen: React.FC = () => {
               <>
                 <Text style={styles.fieldLabel}>{`${t('drivingLicenseUpload').toUpperCase()} *`}</Text>
                 <View style={styles.cameraUploadRow}>
-                  {renderCameraPicker('drivingLicenseFront', 'front', 'drivingLicenseFrontUpload')}
-                  {renderCameraPicker('drivingLicenseBack', 'backSide', 'drivingLicenseBackUpload')}
+                  {renderCameraPicker('drivingLicenseFront', 'front', 'drivingLicenseFrontUpload', false, uploadedDocs.driving_license_front)}
+                  {renderCameraPicker('drivingLicenseBack', 'backSide', 'drivingLicenseBackUpload', false, uploadedDocs.driving_license_back)}
                 </View>
                 <View style={styles.optionalUploadLabel}>
                   <Text style={styles.fieldLabel}>{t('fitnessCertificateUpload').toUpperCase()}</Text>
                   <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
                 </View>
-                {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false)}
+                {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false, undefined, {
+                  allowFileOrCamera: true,
+                  uploadedFileName: uploadedDocs.fitness_certificate,
+                })}
                 <View style={styles.optionalUploadLabel}>
                   <Text style={styles.fieldLabel}>{t('policeNocUpload').toUpperCase()}</Text>
                   <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
                 </View>
-                {renderDocumentPicker('policeNoc', 'policeNocUpload', false)}
+                {renderDocumentPicker('policeNoc', 'policeNocUpload', false, undefined, {
+                  allowFileOrCamera: true,
+                  uploadedFileName: uploadedDocs.police_noc,
+                })}
               </>
             )}
 

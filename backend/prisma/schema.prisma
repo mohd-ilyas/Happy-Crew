@@ -99,6 +99,8 @@ model DriverVehicle {
   insuranceProvider      String?          @map("insurance_provider")
   insurancePolicyNumber  String?          @map("insurance_policy_number")
   insuranceExpiryDate    DateTime?        @map("insurance_expiry_date") @db.Date
+  hasInsurance           Boolean?         @map("has_insurance")
+  insuranceAcknowledgement Boolean        @default(false) @map("insurance_acknowledgement")
   puccNumber             String?          @map("pucc_number")
   puccExpiryDate         DateTime?        @map("pucc_expiry_date") @db.Date
   permitName             String?          @map("permit_name")
@@ -298,6 +300,7 @@ enum DocumentField {
   pucc_document
   permit_document
   rental_agreement
+  vehicle_fitness_certificate
 }
 
 enum OtpPurpose {
