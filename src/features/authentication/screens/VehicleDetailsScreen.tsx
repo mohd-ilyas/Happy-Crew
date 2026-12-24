@@ -40,18 +40,6 @@ function isVehicleOlderThan15Years(dateStr?: string): boolean {
   return today > cutoff;
 }
 
-const COMMERCIAL_SERVICE_OPTIONS = [
-  { value: 'Intercity', labelKey: 'serviceIntercity' },
-  { value: 'Intracity', labelKey: 'serviceIntracity' },
-  { value: 'Both', labelKey: 'commercialServiceBoth' },
-] as const;
-
-const COMMERCIAL_SERVICE_LABEL_MAP: Record<string, TranslationKey> = {
-  Intercity: 'serviceIntercity',
-  Intracity: 'serviceIntracity',
-  Both: 'commercialServiceBoth',
-};
-
 const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<AuthStackParamList, 'VehicleDetails'>>();
@@ -63,7 +51,6 @@ const VehicleDetailsScreen: React.FC = () => {
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
-    serviceTier,
     vehicleCategory,
     setVehicleCategory,
     ownershipType,
@@ -80,7 +67,6 @@ const VehicleDetailsScreen: React.FC = () => {
   } = useSignUp();
 
   const [vehiclePickerField, setVehiclePickerField] = useState<VehiclePickerField | null>(null);
-  const [showCommercialServiceModal, setShowCommercialServiceModal] = useState(false);
   const [showRegistrationStateModal, setShowRegistrationStateModal] = useState(false);
   const [registrationStateSearch, setRegistrationStateSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -177,11 +163,14 @@ const VehicleDetailsScreen: React.FC = () => {
     if (vehicleValues.insuranceAcknowledgement !== 'yes') {
       missing.push('Insurance responsibility acknowledgement checkbox');
     }
+    if (ownershipType === 'rent') {
+      if (!hasVal('rentalAgencyName')) missing.push('Rental agency name');
+      if (!hasVal('rentalManagerName')) missing.push('Rental agency manager name');
+      if (!hasVal('rentalAgencyNumber')) missing.push('Rental agency number');
+      if (!hasVal('rentalAgencyAddress')) missing.push('Rental agency address');
+    }
 
     if (fromManage) {
-      if (vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' && !hasVal('commercialServiceType')) {
-        missing.push('Service Type');
-      }
       if (!hasVal('rcNumber')) missing.push('RC Number');
       if (!hasDoc('vehicleRc', 'vehicle_rc')) missing.push('Vehicle RC Upload');
       if (!hasVal('chassisNumber')) missing.push('Chassis Number');
@@ -307,10 +296,15 @@ const VehicleDetailsScreen: React.FC = () => {
     );
   };
 
-  const renderVehicleDateField = (field: VehicleDateField, labelKey: TranslationKey) => (
+  const renderVehicleDateField = (
+    field: VehicleDateField,
+    labelKey: TranslationKey,
+    labelAction?: React.ReactNode,
+  ) => (
     <FormField
       key={field}
       label={t(labelKey)}
+      labelAction={labelAction}
       value={vehicleValues[field] ?? ''}
       onChangeText={(value) => updateVehicle(field, formatDateInput(value))}
       placeholder={t('dateFormat')}
@@ -399,34 +393,6 @@ const VehicleDetailsScreen: React.FC = () => {
           {vehicleCategory === 'fourWheeler'
             ? renderVehicleDropdown('carCategory', 'carCategory', 'selectCarCategory')
             : null}
-          {vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' ? (
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>{t('selectYourServices').toUpperCase()}</Text>
-              <Pressable
-                style={styles.fieldBox}
-                onPress={() => setShowCommercialServiceModal(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t('selectYourServices')}
-              >
-                <Text
-                  style={[
-                    styles.fieldInput,
-                    vehicleValues.commercialServiceType
-                      ? styles.pickerValue
-                      : styles.pickerPlaceholder,
-                  ]}
-                >
-                  {vehicleValues.commercialServiceType
-                    ? t(
-                        COMMERCIAL_SERVICE_LABEL_MAP[vehicleValues.commercialServiceType] ??
-                          'selectYourServices',
-                      )
-                    : t('selectYourServices')}
-                </Text>
-                <Text style={styles.dropdownChevron}>▼</Text>
-              </Pressable>
-            </View>
-          ) : null}
           <FormField
             label={t('vehicleRcNumber')}
             value={vehicleValues.rcNumber ?? ''}
@@ -640,31 +606,28 @@ const VehicleDetailsScreen: React.FC = () => {
           ) : null}
           {ownershipType === 'rent' ? (
             <>
-              <View style={styles.optionalUploadLabel}>
-                <Text style={styles.vehicleSectionTitle}>{t('rentalAgencyName').toUpperCase()}</Text>
-                <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-              </View>
+              <Text style={styles.vehicleSectionTitle}>{t('ownershipRent').toUpperCase()}</Text>
               <FormField
-                label={`${t('rentalAgencyName')} [${t('notMandatory')}]`}
+                label={`${t('rentalAgencyName')} *`}
                 value={vehicleValues.rentalAgencyName ?? ''}
                 onChangeText={(value) => updateVehicle('rentalAgencyName', value)}
                 placeholder={t('rentalAgencyName')}
               />
               <FormField
-                label={`${t('rentalManagerName')} [${t('notMandatory')}]`}
+                label={`${t('rentalManagerName')} *`}
                 value={vehicleValues.rentalManagerName ?? ''}
                 onChangeText={(value) => updateVehicle('rentalManagerName', value)}
                 placeholder={t('rentalManagerName')}
               />
               <FormField
-                label={`${t('rentalAgencyNumber')} [${t('notMandatory')}]`}
+                label={`${t('rentalAgencyNumber')} *`}
                 value={vehicleValues.rentalAgencyNumber ?? ''}
                 onChangeText={(value) => updateVehicle('rentalAgencyNumber', value)}
                 placeholder={t('rentalAgencyNumber')}
                 keyboardType="phone-pad"
               />
               <FormField
-                label={`${t('rentalAgencyAddress')} [${t('notMandatory')}]`}
+                label={`${t('rentalAgencyAddress')} *`}
                 value={vehicleValues.rentalAgencyAddress ?? ''}
                 onChangeText={(value) => updateVehicle('rentalAgencyAddress', value)}
                 placeholder={t('rentalAgencyAddress')}
@@ -677,11 +640,13 @@ const VehicleDetailsScreen: React.FC = () => {
                 allowFileOrCamera: true,
                 uploadedFileName: uploadedDocFields.rental_agreement,
               })}
-              <View style={styles.optionalUploadLabel}>
-                <Text style={styles.fieldLabel}>{t('agreementExpiryDate').toUpperCase()}</Text>
-                <Text style={styles.optionalFieldText}>[{t('notMandatory')}]</Text>
-              </View>
-              {renderVehicleDateField('agreementExpiryDate', 'agreementExpiryDate')}
+              {renderVehicleDateField(
+                'agreementExpiryDate',
+                'agreementExpiryDate',
+                <Text style={[styles.optionalFieldText, { marginBottom: 0 }]}>
+                  [{t('notMandatory')}]
+                </Text>,
+              )}
             </>
           ) : null}
           <Text style={styles.vehicleSectionTitle}>{t('vehiclePhotos').toUpperCase()}</Text>
@@ -784,41 +749,6 @@ const VehicleDetailsScreen: React.FC = () => {
           </Pressable>
         ) : null}
       </View>
-
-      <Modal
-        visible={showCommercialServiceModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowCommercialServiceModal(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShowCommercialServiceModal(false)}
-        >
-          <View style={styles.languageSheet}>
-            <Text style={styles.languageTitle}>{t('selectYourServices')}</Text>
-            {COMMERCIAL_SERVICE_OPTIONS.map(({ value, labelKey }) => (
-              <Pressable
-                key={value}
-                style={styles.languageRow}
-                onPress={() => {
-                  updateVehicle('commercialServiceType', value);
-                  setShowCommercialServiceModal(false);
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{
-                  selected: vehicleValues.commercialServiceType === value,
-                }}
-              >
-                <Text style={styles.languageName}>{t(labelKey)}</Text>
-                {vehicleValues.commercialServiceType === value ? (
-                  <Text style={styles.languageTick}>✓</Text>
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
 
       <Modal
         visible={showRegistrationStateModal}

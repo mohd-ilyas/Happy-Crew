@@ -26,11 +26,25 @@ import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Home'>;
 
-type TabKey = 'home' | 'history' | 'profile';
+type TabKey = 'home' | 'schedule' | 'profile';
 
 type KycStatus = 'pending' | 'approved' | 'rejected' | null;
 
 let homeChannelSeq = 0;
+
+function formatNotificationDateTime(value?: string | Date | null): string {
+  if (!value) return '';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
 
 // ------------------------------------------------------
 // Notification Icon
@@ -68,13 +82,13 @@ const BottomIcon: React.FC<{
     );
   }
 
-  if (type === 'history') {
+  if (type === 'schedule') {
     return (
       <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
         <Path
-          d="M12 7v5l3 2m5-2a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+          d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
           stroke={color}
-          strokeWidth={2}
+          strokeWidth={1.8}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -147,13 +161,17 @@ const HomeScreen: React.FC = () => {
 
   const [rejectionReasons, setRejectionReasons] = useState<string[]>([]);
   const [personalRejectionReason, setPersonalRejectionReason] = useState('');
+  const [personalReviewedAt, setPersonalReviewedAt] = useState<string | null>(null);
   const [bankRejectionReason, setBankRejectionReason] = useState('');
+  const [bankReviewedAt, setBankReviewedAt] = useState<string | null>(null);
+  const [blockTimestamp, setBlockTimestamp] = useState<string | null>(null);
   const [vehicleSummaries, setVehicleSummaries] = useState<
     {
       id: string;
       vehicleNumber?: number | null;
       kycStatus: Exclude<KycStatus, null>;
       rejectionReason?: string | null;
+      reviewedAt?: string | null;
     }[]
   >([]);
   const [dbNotifications, setDbNotifications] = useState<
@@ -226,17 +244,20 @@ const HomeScreen: React.FC = () => {
         isOnline: boolean;
         isBlocked?: boolean;
         blockReason?: string;
+        blockTime?: string | null;
 
         kyc?: {
           verified?: boolean;
           kycStatus?: KycStatus;
           rejectionReason?: string | null;
+          reviewedAt?: string | null;
         } | null;
 
         bank?: {
           id: string;
           kycStatus?: KycStatus;
           rejectionReason?: string | null;
+          reviewedAt?: string | null;
         } | null;
 
         vehicles?: {
@@ -244,6 +265,7 @@ const HomeScreen: React.FC = () => {
           vehicleNumber?: number | null;
           kycStatus?: Exclude<KycStatus, null>;
           rejectionReason?: string | null;
+          reviewedAt?: string | null;
         }[];
 
         vehicle?: {
@@ -251,6 +273,7 @@ const HomeScreen: React.FC = () => {
           vehicleNumber?: number | null;
           kycStatus?: Exclude<KycStatus, null>;
           rejectionReason?: string | null;
+          reviewedAt?: string | null;
         } | null;
 
         notifications?: {
@@ -285,6 +308,7 @@ const HomeScreen: React.FC = () => {
     setIsBlocked(Boolean(driver.isBlocked));
 
     setBlockReason(driver.blockReason ?? '');
+    setBlockTimestamp(driver.blockTime ?? null);
 
     // Personal KYC status
     const pStatus: KycStatus = driver.kyc?.verified
@@ -318,15 +342,18 @@ const HomeScreen: React.FC = () => {
     setPersonalRejectionReason(
       pStatus === 'rejected' ? (driver.kyc?.rejectionReason ?? '') : ''
     );
+    setPersonalReviewedAt(driver.kyc?.reviewedAt ?? null);
     setBankRejectionReason(
       bStatus === 'rejected' ? (driver.bank?.rejectionReason ?? '') : ''
     );
+    setBankReviewedAt(driver.bank?.reviewedAt ?? null);
     setVehicleSummaries(
       vehicleList.map((v) => ({
         id: v.id,
         vehicleNumber: v.vehicleNumber,
         kycStatus: v.kycStatus ?? 'pending',
         rejectionReason: v.rejectionReason ?? null,
+        reviewedAt: v.reviewedAt ?? null,
       }))
     );
     setDbNotifications(driver.notifications ?? []);
@@ -638,6 +665,7 @@ const HomeScreen: React.FC = () => {
   // ----------------------------------------------------
 
   const handleTabPress = (tab: TabKey) => {
+    if (tab === 'schedule') return;
     if (tab === 'profile') {
       navigation.navigate('Profile');
       return;
@@ -842,28 +870,7 @@ const HomeScreen: React.FC = () => {
               },
             ]}
           >
-            {/* History Tab */}
-            {activeTab === 'history' ? (
-              <>
-                <Text
-                  style={[
-                    styles.verificationTitle,
-                    { color: palette.text },
-                  ]}
-                >
-                  {t('menuHistory')}
-                </Text>
-
-                <Text
-                  style={[
-                    styles.verificationSubtext,
-                    { color: palette.text },
-                  ]}
-                >
-                  This page is currently under active development.
-                </Text>
-              </>
-            ) : isBlocked ? (
+            {isBlocked ? (
               /* Blocked Account */
               <>
                 <Text
@@ -1020,20 +1027,21 @@ const HomeScreen: React.FC = () => {
             />
           </Pressable>
 
-          {/* History */}
+          {/* Schedule (Disabled) */}
           <Pressable
-            style={styles.navItem}
-            onPress={() => handleTabPress('history')}
+            style={[styles.navItem, { opacity: 0.35 }]}
+            disabled
             accessibilityRole="button"
-            accessibilityLabel="History"
+            accessibilityLabel="Schedule"
             accessibilityState={{
-              selected: activeTab === 'history',
+              disabled: true,
+              selected: false,
             }}
           >
             <BottomIcon
-              type="history"
-              active={activeTab === 'history'}
-              inactiveColor={palette.text}
+              type="schedule"
+              active={false}
+              inactiveColor={palette.mutedText}
             />
           </Pressable>
 
@@ -1119,12 +1127,23 @@ const HomeScreen: React.FC = () => {
                       { color: palette.text },
                     ]}
                   >
-                    {blockReason
-                      ? `Reason: ${blockReason}`
-                      : 'Your account has been paused by support.'}
+                  {blockReason
+                    ? `Reason: ${blockReason}`
+                    : 'Your account has been paused by support.'}
+                </Text>
+                {formatNotificationDateTime(blockTimestamp) ? (
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: palette.mutedText,
+                      marginTop: 4,
+                    }}
+                  >
+                    {formatNotificationDateTime(blockTimestamp)}
                   </Text>
-                </View>
-              ) : null}
+                ) : null}
+              </View>
+            ) : null}
 
               {dbNotifications.map((notif) => (
                 <View
@@ -1150,6 +1169,17 @@ const HomeScreen: React.FC = () => {
                   >
                     {notif.message}
                   </Text>
+                  {formatNotificationDateTime(notif.createdAt) ? (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: palette.mutedText,
+                        marginTop: 4,
+                      }}
+                    >
+                      {formatNotificationDateTime(notif.createdAt)}
+                    </Text>
+                  ) : null}
                 </View>
               ))}
 
@@ -1191,6 +1221,17 @@ const HomeScreen: React.FC = () => {
                         ? `Reason: ${personalRejectionReason}`
                         : 'Personal KYC was rejected. Please edit and resubmit.'}
                   </Text>
+                  {formatNotificationDateTime(personalReviewedAt) ? (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: palette.mutedText,
+                        marginTop: 4,
+                      }}
+                    >
+                      {formatNotificationDateTime(personalReviewedAt)}
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
 
@@ -1232,6 +1273,17 @@ const HomeScreen: React.FC = () => {
                         ? `Reason: ${bankRejectionReason}`
                         : 'Bank KYC was rejected. Please edit and resubmit.'}
                   </Text>
+                  {formatNotificationDateTime(bankReviewedAt) ? (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: palette.mutedText,
+                        marginTop: 4,
+                      }}
+                    >
+                      {formatNotificationDateTime(bankReviewedAt)}
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
 
@@ -1239,6 +1291,7 @@ const HomeScreen: React.FC = () => {
                 .filter((v) => v.kycStatus === 'approved' || v.kycStatus === 'rejected')
                 .map((v, idx) => {
                   const label = `Vehicle ${v.vehicleNumber ?? idx + 1} KYC — ${v.kycStatus.toUpperCase()}`;
+                  const vTime = formatNotificationDateTime(v.reviewedAt);
                   return (
                     <View
                       key={v.id}
@@ -1278,6 +1331,17 @@ const HomeScreen: React.FC = () => {
                             ? `Reason: ${v.rejectionReason}`
                             : `Vehicle ${v.vehicleNumber ?? idx + 1} KYC was rejected. Please edit and resubmit.`}
                       </Text>
+                      {vTime ? (
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            color: palette.mutedText,
+                            marginTop: 4,
+                          }}
+                        >
+                          {vTime}
+                        </Text>
+                      ) : null}
                     </View>
                   );
                 })}

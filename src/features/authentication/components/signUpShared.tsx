@@ -125,7 +125,6 @@ export const VEHICLE_PICKER_OPTIONS: Record<
       'carCategorySedan',
       'carCategorySuv',
       'carCategoryMpv',
-      'carCategoryOther',
     ],
   },
   fuelType: {

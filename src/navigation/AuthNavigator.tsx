@@ -23,6 +23,7 @@ import KycHubScreen from '../features/authentication/screens/KycHubScreen';
 import PersonalKycViewScreen from '../features/authentication/screens/PersonalKycViewScreen';
 import ManageVehiclesScreen from '../features/authentication/screens/ManageVehiclesScreen';
 import BankKycViewScreen from '../features/authentication/screens/BankKycViewScreen';
+import AboutScreen from '../features/authentication/screens/AboutScreen';
 import FeaturePlaceholderScreen from '../features/authentication/screens/FeaturePlaceholderScreen';
 import { AuthStackParamList } from './types';
 
@@ -52,6 +53,7 @@ const AuthNavigator: React.FC = () => (
     <Stack.Screen name="PersonalKycView" component={PersonalKycViewScreen} />
     <Stack.Screen name="ManageVehicles" component={ManageVehiclesScreen} />
     <Stack.Screen name="BankKycView" component={BankKycViewScreen} />
+    <Stack.Screen name="About" component={AboutScreen} />
     <Stack.Screen name="FeaturePlaceholder" component={FeaturePlaceholderScreen} />
   </Stack.Navigator>
 );
