@@ -73,7 +73,10 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
   const [scrollVisibleHeight, setScrollVisibleHeight] = useState(0);
   const [scrollY] = useState(() => new Animated.Value(0));
 
-  useAudioScreen(t('signupInstructions'));
+  useAudioScreen(
+    t('signupInstructions'),
+    lang === 'te' && (step === 1 || step === 2 || step === 3),
+  );
 
   const languageLabel = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
   const scrollThumbHeight =

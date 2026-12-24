@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, ImageSourcePropType, Pressable, Text, View } 
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 
+import { useAudio, useStopAudioOnBlur } from '../../../context/AudioContext';
 import { TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -62,7 +63,8 @@ const ServiceSelectionScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<AuthStackParamList, 'ServiceSelection'>>();
   const fromManage = Boolean(route.params?.fromManage);
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const { playRecording } = useAudio();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
@@ -80,6 +82,8 @@ const ServiceSelectionScreen: React.FC = () => {
   );
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useStopAudioOnBlur();
 
   useOnboardingDraftAutosave(
     4,
@@ -161,6 +165,7 @@ const ServiceSelectionScreen: React.FC = () => {
                     serviceTier === tier && styles.driverServiceCardSelected,
                   ]}
                   onPress={() => {
+                    if (lang === 'te') playRecording('vehicleSelection.serviceSelection');
                     setServiceTier(tier);
                     setVehicleStepError('');
                   }}
@@ -186,6 +191,7 @@ const ServiceSelectionScreen: React.FC = () => {
                     serviceOption === option && styles.driverServiceCardSelected,
                   ]}
                   onPress={() => {
+                    if (lang === 'te') playRecording('vehicleSelection.serviceSelection');
                     if (serviceOption !== option) {
                       resetVehicleDetails();
                       setServiceTier(null);

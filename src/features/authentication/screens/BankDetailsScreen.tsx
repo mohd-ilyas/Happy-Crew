@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
+import { useAudio, useTeluguLandingAudio } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -17,12 +18,15 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'BankDetails'>;
 
 const BankDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const { palette } = useTheme();
+  const { focusField } = useAudio();
   const styles = useThemedStyles(signUpStyles);
   const { bank, setBank, documents, renderDocumentPicker } = useSignUp();
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useTeluguLandingAudio('step3.landing');
 
   useOnboardingDraftAutosave(3, {
     upiId: bank.upiId,
@@ -87,6 +91,9 @@ const BankDetailsScreen: React.FC = () => {
           onChangeText={(value) => updateBank('upiId', value)}
           placeholder={t('upiId')}
           autoCapitalize="none"
+          onFocus={() => {
+            if (lang === 'te') focusField(t('upiId'), false, 'step3.upiId');
+          }}
         />
         <Text style={styles.fieldLabel}>{t('bankAccountDetails').toUpperCase()}</Text>
         <FormField
@@ -94,6 +101,9 @@ const BankDetailsScreen: React.FC = () => {
           value={bank.bankName}
           onChangeText={(value) => updateBank('bankName', value)}
           placeholder={t('bankName')}
+          onFocus={() => {
+            if (lang === 'te') focusField(t('bankName'), false, 'step3.bankName');
+          }}
         />
         <FormField
           label={`${t('bankAccountHolderName')} *`}
@@ -101,6 +111,9 @@ const BankDetailsScreen: React.FC = () => {
           onChangeText={(value) => updateBank('bankAccountHolderName', value.replace(/[0-9]/g, ''))}
           placeholder={t('bankAccountHolderName')}
           autoCapitalize="words"
+          onFocus={() => {
+            if (lang === 'te') focusField(t('bankAccountHolderName'), false, 'step3.accountHolderName');
+          }}
         />
         <FormField
           label={`${t('accountNumber')} *`}
@@ -108,6 +121,9 @@ const BankDetailsScreen: React.FC = () => {
           onChangeText={(value) => updateBank('accountNumber', value.replace(/\D/g, ''))}
           placeholder={t('accountNumber')}
           keyboardType="number-pad"
+          onFocus={() => {
+            if (lang === 'te') focusField(t('accountNumber'), false, 'step3.accountNumber');
+          }}
         />
         <FormField
           label={`${t('ifscCode')} *`}
@@ -116,6 +132,9 @@ const BankDetailsScreen: React.FC = () => {
           placeholder={t('ifscPlaceholder')}
           autoCapitalize="characters"
           maxLength={11}
+          onFocus={() => {
+            if (lang === 'te') focusField(t('ifscCode'), false, 'step3.ifscCode');
+          }}
           error={
             bank.ifscCode.length > 0 && !ifscIsValid
               ? t('ifscInvalidError')
@@ -130,6 +149,9 @@ const BankDetailsScreen: React.FC = () => {
           value={bank.branchName}
           onChangeText={(value) => updateBank('branchName', value.replace(/[0-9]/g, ''))}
           placeholder={t('branchName')}
+          onFocus={() => {
+            if (lang === 'te') focusField(t('branchName'), false, 'step3.branchName');
+          }}
         />
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable

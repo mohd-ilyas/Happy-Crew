@@ -8,7 +8,11 @@ import { PasswordVisibilityButton } from '../../../components/icons/HeaderIcons'
 import { FemaleIcon, MaleIcon } from '../../../components/icons/GenderIcons';
 import { TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
-import { useAudio } from '../../../context/AudioContext';
+import {
+  useAudio,
+  useStepCompletionAudio,
+  useTeluguLandingAudio,
+} from '../../../context/AudioContext';
 import { signUpSchema } from '../validation/signUpSchema';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
@@ -36,10 +40,10 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'SignUp'>;
 
 const SignUpScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
-  const { focusField } = useAudio();
+  const { focusField, playRecording } = useAudio();
   const {
     form,
     setForm,
@@ -127,6 +131,9 @@ const SignUpScreen: React.FC = () => {
       'passwordStrengthVeryStrong',
     ] as const
   )[passwordStrength];
+
+  useTeluguLandingAudio('step1.landing');
+  useStepCompletionAudio(canContinueFromPersonalDetails, 'step1.completed');
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -218,6 +225,9 @@ const SignUpScreen: React.FC = () => {
 
   const handleGetOtp = async () => {
     if (otpSending || mobileVerified) return;
+    if (lang === 'te') {
+      playRecording('step1.getOtp');
+    }
     if (!/^[6-9]\d{9}$/.test(form.mobile)) {
       setErrors((currentErrors) => ({ ...currentErrors, mobile: 'validationMobile' }));
       return;
@@ -454,9 +464,19 @@ const SignUpScreen: React.FC = () => {
   };
 
   const handleGenderChange = (value: Exclude<Gender, null>) => {
+    if (lang === 'te') {
+      playRecording('step1.gender');
+    }
     setGender(value);
     setErrors((currentErrors) => ({ ...currentErrors, gender: undefined }));
     setSubmitMessage('');
+  };
+
+  const handleOpenKnownLanguages = () => {
+    if (lang === 'te') {
+      playRecording('step1.languages');
+    }
+    setShowKnownLanguagesModal(true);
   };
 
   const toggleKnownLanguage = (language: string) => {
@@ -524,6 +544,9 @@ const SignUpScreen: React.FC = () => {
 
   const handleSubmit = async () => {
     if (saving) return;
+    if (lang === 'te') {
+      playRecording('step1.saveAndContinue');
+    }
     setSubmitError('');
 
     const result = signUpSchema.safeParse({
@@ -677,7 +700,7 @@ const SignUpScreen: React.FC = () => {
           value={form.fullName}
           onChangeText={(value) => updateField('fullName', value.replace(/[0-9]/g, ''))}
           placeholder={t('enterFullName')}
-          onFocus={() => focusField(t('fullName'))}
+          onFocus={() => focusField(t('fullName'), false, 'step1.fullName')}
           autoCapitalize="words"
           error={errors.fullName ? t(errors.fullName) : undefined}
         />
@@ -698,7 +721,7 @@ const SignUpScreen: React.FC = () => {
               maxLength={10}
               autoCorrect={false}
               accessibilityLabel={t('mobileAccessibility')}
-              onFocus={() => focusField(t('mobileNumber'))}
+              onFocus={() => focusField(t('mobileNumber'), false, 'step1.mobileNumber')}
             />
             <Pressable
               style={[
@@ -768,7 +791,7 @@ const SignUpScreen: React.FC = () => {
           value={form.gmail}
           onChangeText={handleEmailChange}
           placeholder="name@example.com"
-          onFocus={() => focusField(t('gmailOptional'))}
+          onFocus={() => focusField(t('gmailOptional'), false, 'step1.gmail')}
           keyboardType="email-address"
           autoCapitalize="none"
           error={errors.gmail ? t(errors.gmail) : undefined}
@@ -867,7 +890,7 @@ const SignUpScreen: React.FC = () => {
           value={form.username}
           onChangeText={(value) => updateField('username', value)}
           placeholder={t('enterUsername')}
-          onFocus={() => focusField(t('username'))}
+          onFocus={() => focusField(t('username'), false, 'step1.username')}
           autoCapitalize="none"
           error={errors.username ? t(errors.username) : undefined}
         />
@@ -895,7 +918,7 @@ const SignUpScreen: React.FC = () => {
           value={form.password}
           onChangeText={(value) => updateField('password', value)}
           placeholder={t('enterPassword')}
-          onFocus={() => focusField(t('password'), true)}
+          onFocus={() => focusField(t('password'), true, 'step1.password')}
           secureTextEntry={!showPassword}
           autoCapitalize="none"
           error={errors.password ? t(errors.password) : undefined}
@@ -930,7 +953,7 @@ const SignUpScreen: React.FC = () => {
           value={form.confirmPassword}
           onChangeText={(value) => updateField('confirmPassword', value)}
           placeholder={t('reenterPassword')}
-          onFocus={() => focusField(t('confirmPassword'), true)}
+          onFocus={() => focusField(t('confirmPassword'), true, null)}
           secureTextEntry={!showConfirmPassword}
           autoCapitalize="none"
           error={errors.confirmPassword ? t(errors.confirmPassword) : undefined}
@@ -955,10 +978,16 @@ const SignUpScreen: React.FC = () => {
                 keyboardType="number-pad"
                 maxLength={10}
                 accessibilityLabel={t('dateOfBirth')}
+                onFocus={() => {
+                  if (lang === 'te') playRecording('step1.dateOfBirth');
+                }}
               />
               <Pressable
                 style={styles.fieldAction}
-                onPress={() => openDatePicker({ type: 'dob' })}
+                onPress={() => {
+                  if (lang === 'te') playRecording('step1.dateOfBirth');
+                  openDatePicker({ type: 'dob' });
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={t('dateOfBirth')}
               >
@@ -1030,7 +1059,7 @@ const SignUpScreen: React.FC = () => {
                 </View>
                 <Pressable
                   style={styles.fieldAction}
-                  onPress={() => setShowKnownLanguagesModal(true)}
+                  onPress={handleOpenKnownLanguages}
                   accessibilityRole="button"
                   accessibilityLabel={t('languagesKnown')}
                 >
@@ -1040,7 +1069,7 @@ const SignUpScreen: React.FC = () => {
             ) : (
               <Pressable
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
-                onPress={() => setShowKnownLanguagesModal(true)}
+                onPress={handleOpenKnownLanguages}
                 accessibilityRole="button"
                 accessibilityLabel={t('languagesKnown')}
               >
@@ -1059,7 +1088,7 @@ const SignUpScreen: React.FC = () => {
           value={form.referralCode}
           onChangeText={(value) => updateField('referralCode', value)}
           placeholder={t('optional')}
-          onFocus={() => focusField(t('referralCode'))}
+          onFocus={() => focusField(t('referralCode'), false, 'step1.referralCode')}
           autoCapitalize="characters"
           labelAction={
             <Pressable

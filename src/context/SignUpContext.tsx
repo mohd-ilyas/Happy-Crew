@@ -85,7 +85,7 @@ interface SignUpContextValue {
     labelKey: TranslationKey,
     showDocumentLabel?: boolean,
     onPressHandler?: () => void,
-    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string },
+    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string; onBeforePress?: () => void },
   ) => React.ReactNode;
   renderCameraPicker: (
     field: RegistrationDocumentField,
@@ -410,11 +410,12 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     labelKey: TranslationKey,
     showDocumentLabel = true,
     onPressHandler?: () => void,
-    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string },
+    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string; onBeforePress?: () => void },
   ) => {
     const asset = documents[field];
     const hasUploaded = Boolean(asset || options?.uploadedFileName);
     const triggerUpload = () => {
+      options?.onBeforePress?.();
       if (onPressHandler) {
         onPressHandler();
       } else if (options?.allowFileOrCamera) {

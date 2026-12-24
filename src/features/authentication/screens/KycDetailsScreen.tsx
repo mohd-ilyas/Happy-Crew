@@ -3,6 +3,11 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
+import {
+  useAudio,
+  useStepCompletionAudio,
+  useStopAudioOnBlur,
+} from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -23,8 +28,9 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'KycDetails'>;
 
 const KycDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const { palette } = useTheme();
+  const { focusField, playRecording } = useAudio();
   const styles = useThemedStyles(signUpStyles);
   const {
     identity,
@@ -57,6 +63,9 @@ const KycDetailsScreen: React.FC = () => {
     Boolean(documents.drivingLicenseFront) && Boolean(documents.drivingLicenseBack);
   const canContinueFromIdentityDetails =
     aadhaarIsValid && panIsValid && dlIsValid && hasAadhaarDocs && hasPanDocs && hasDlDocs;
+
+  useStopAudioOnBlur();
+  useStepCompletionAudio(canContinueFromIdentityDetails, 'step2.completed');
 
   const handleContinue = async () => {
     if (saving) return;
@@ -122,6 +131,9 @@ const KycDetailsScreen: React.FC = () => {
           placeholder={t('aadhaarNumberPlaceholder')}
           keyboardType="number-pad"
           maxLength={14}
+          onFocus={() => {
+            if (lang === 'te') focusField(t('aadhaarNumber'), false, 'step2.aadhaar');
+          }}
           error={
             identity.aadhaarNumber && !aadhaarIsValid
               ? t('validationAadhaarFormat')
@@ -140,6 +152,9 @@ const KycDetailsScreen: React.FC = () => {
           placeholder={t('panNumberPlaceholder')}
           autoCapitalize="characters"
           maxLength={10}
+          onFocus={() => {
+            if (lang === 'te') focusField(t('panNumber'), false, 'step2.pan');
+          }}
           error={
             identity.panNumber && !panIsValid
               ? t('validationPanFormat')
@@ -158,6 +173,9 @@ const KycDetailsScreen: React.FC = () => {
           onChangeText={(value) => updateIdentity('drivingLicenseNumber', value.toUpperCase())}
           placeholder={t('drivingLicenseNumber')}
           autoCapitalize="characters"
+          onFocus={() => {
+            if (lang === 'te') focusField(t('drivingLicenseNumber'), false, 'step2.dl');
+          }}
         />
         <Text style={styles.fieldLabel}>{`${t('drivingLicenseUpload').toUpperCase()} *`}</Text>
         <View style={styles.cameraUploadRow}>
@@ -170,6 +188,9 @@ const KycDetailsScreen: React.FC = () => {
         </View>
         {renderDocumentPicker('fitnessCertificate', 'fitnessCertificateUpload', false, undefined, {
           allowFileOrCamera: true,
+          onBeforePress: () => {
+            if (lang === 'te') playRecording('step2.fitnessCertificate');
+          },
         })}
         <View style={styles.optionalUploadLabel}>
           <Text style={styles.fieldLabel}>{t('policeNocUpload').toUpperCase()}</Text>
@@ -177,6 +198,9 @@ const KycDetailsScreen: React.FC = () => {
         </View>
         {renderDocumentPicker('policeNoc', 'policeNocUpload', false, undefined, {
           allowFileOrCamera: true,
+          onBeforePress: () => {
+            if (lang === 'te') playRecording('step2.policeNoc');
+          },
         })}
         {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
         <Pressable

@@ -24,7 +24,10 @@ import {
 } from '../../../components/icons/HeaderIcons';
 import { useLang } from '../../../context/LangContext';
 import { LANGUAGES } from '../../../localization';
-import { useAudio, useAudioScreen } from '../../../context/AudioContext';
+import {
+  useAudio,
+  useTeluguLandingAudio,
+} from '../../../context/AudioContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -85,7 +88,7 @@ const LoginScreen: React.FC = () => {
   const mobileIsReady = mobile.length === 10;
 
 
-  useAudioScreen(t('loginInstructions'));
+  useTeluguLandingAudio('login.landing');
 
 
   useEffect(() => {

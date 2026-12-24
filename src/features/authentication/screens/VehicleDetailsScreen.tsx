@@ -4,6 +4,8 @@ import Svg, { Path } from 'react-native-svg';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 
+import { TeluguRegistrationAudioKey } from '../../../audio/teluguRegistrationAudio';
+import { useAudio, useStopAudioOnBlur } from '../../../context/AudioContext';
 import { TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -52,6 +54,26 @@ const COMMERCIAL_SERVICE_LABEL_MAP: Record<string, TranslationKey> = {
   Both: 'commercialServiceBoth',
 };
 
+const VEHICLE_PICKER_AUDIO_KEYS: Record<VehiclePickerField, TeluguRegistrationAudioKey> = {
+  bikeModel: 'vehicle.type2W',
+  autoType: 'vehicle.type3W',
+  carCategory: 'vehicle.type4W',
+  fuelType: 'vehicle.fuelType',
+  ownerRelationship: 'owner.relationship',
+};
+
+const VEHICLE_DATE_AUDIO_KEYS: Partial<Record<VehicleDateField, TeluguRegistrationAudioKey>> = {
+  dateOfManufacture: 'vehicle.manufactureDate',
+  registrationDate: 'vehicle.registrationDate',
+  agreementExpiryDate: 'owner.agreementExpiryDate',
+};
+
+const VEHICLE_TEXT_AUDIO_KEYS: Record<'chassisNumber' | 'makerClass' | 'brandName', TeluguRegistrationAudioKey> = {
+  chassisNumber: 'vehicle.chassisNumber',
+  makerClass: 'vehicle.makerClass',
+  brandName: 'vehicle.brandName',
+};
+
 const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<AuthStackParamList, 'VehicleDetails'>>();
@@ -59,7 +81,8 @@ const VehicleDetailsScreen: React.FC = () => {
   const readOnly = Boolean(route.params?.readOnly);
   const vehicleId = route.params?.vehicleId;
   const rejectionReason = route.params?.rejectionReason ?? '';
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const { playRecording } = useAudio();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const {
@@ -110,6 +133,8 @@ const VehicleDetailsScreen: React.FC = () => {
       active = false;
     };
   }, [fromManage, readOnly, vehicleId]);
+
+  useStopAudioOnBlur();
 
   useOnboardingDraftAutosave(
     5,
@@ -289,7 +314,10 @@ const VehicleDetailsScreen: React.FC = () => {
         <Text style={styles.fieldLabel}>{t(labelKey).toUpperCase()}</Text>
         <Pressable
           style={styles.fieldBox}
-          onPress={() => setVehiclePickerField(field)}
+          onPress={() => {
+            if (lang === 'te') playRecording(VEHICLE_PICKER_AUDIO_KEYS[field]);
+            setVehiclePickerField(field);
+          }}
           accessibilityRole="button"
           accessibilityLabel={t(labelKey)}
         >
@@ -307,35 +335,44 @@ const VehicleDetailsScreen: React.FC = () => {
     );
   };
 
-  const renderVehicleDateField = (field: VehicleDateField, labelKey: TranslationKey) => (
-    <FormField
-      key={field}
-      label={t(labelKey)}
-      value={vehicleValues[field] ?? ''}
-      onChangeText={(value) => updateVehicle(field, formatDateInput(value))}
-      placeholder={t('dateFormat')}
-      keyboardType="number-pad"
-      maxLength={10}
-      accessibilityLabel={t(labelKey)}
-      action={
-        <Pressable
-          onPress={() => openDatePicker({ type: 'vehicle', field, labelKey })}
-          accessibilityRole="button"
-          accessibilityLabel={`${t(labelKey)} calendar`}
-        >
-          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
-              stroke={palette.text}
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </Pressable>
-      }
-    />
-  );
+  const renderVehicleDateField = (field: VehicleDateField, labelKey: TranslationKey) => {
+    const audioKey = VEHICLE_DATE_AUDIO_KEYS[field];
+    return (
+      <FormField
+        key={field}
+        label={t(labelKey)}
+        value={vehicleValues[field] ?? ''}
+        onChangeText={(value) => updateVehicle(field, formatDateInput(value))}
+        placeholder={t('dateFormat')}
+        keyboardType="number-pad"
+        maxLength={10}
+        onFocus={() => {
+          if (lang === 'te' && audioKey) playRecording(audioKey);
+        }}
+        accessibilityLabel={t(labelKey)}
+        action={
+          <Pressable
+            onPress={() => {
+              if (lang === 'te' && audioKey) playRecording(audioKey);
+              openDatePicker({ type: 'vehicle', field, labelKey });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t(labelKey)} calendar`}
+          >
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
+                stroke={palette.text}
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </Pressable>
+        }
+      />
+    );
+  };
 
   return (
     <SignUpShell step={5} showSkip manageMode={fromManage}>
@@ -433,9 +470,15 @@ const VehicleDetailsScreen: React.FC = () => {
             onChangeText={(value) => updateVehicle('rcNumber', value)}
             placeholder={t('vehicleRcNumber')}
             autoCapitalize="characters"
+            onFocus={() => {
+              if (lang === 'te') playRecording('vehicle.rcNumber');
+            }}
           />
           {renderDocumentPicker('vehicleRc', 'vehicleRcUpload', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_rc,
+            onBeforePress: () => {
+              if (lang === 'te') playRecording('vehicle.rcNumber');
+            },
           })}
           {([
             ['chassisNumber', 'vehicleChassisNumber'],
@@ -454,6 +497,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 onChangeText={(value) => updateVehicle(field, value)}
                 placeholder={t(labelKey)}
                 autoCapitalize={field.toLowerCase().includes('number') ? 'characters' : 'sentences'}
+                onFocus={() => {
+                  if (lang === 'te') playRecording(VEHICLE_TEXT_AUDIO_KEYS[field]);
+                }}
               />
             ),
           )}
@@ -479,7 +525,10 @@ const VehicleDetailsScreen: React.FC = () => {
             <Text style={styles.fieldLabel}>{t('vehicleRegistrationState').toUpperCase()}</Text>
             <Pressable
               style={styles.fieldBox}
-              onPress={() => setShowRegistrationStateModal(true)}
+              onPress={() => {
+                if (lang === 'te') playRecording('vehicle.state');
+                setShowRegistrationStateModal(true);
+              }}
               accessibilityRole="button"
               accessibilityLabel={t('vehicleRegistrationState')}
             >
@@ -501,6 +550,9 @@ const VehicleDetailsScreen: React.FC = () => {
               value={vehicleValues.vehicleColor ?? ''}
               onChangeText={(value) => updateVehicle('vehicleColor', value)}
               placeholder={t('vehicleColor')}
+              onFocus={() => {
+                if (lang === 'te') playRecording('vehicle.colorAndAc');
+              }}
             />
           ) : null}
 
@@ -514,6 +566,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 onChangeText={(value) => updateVehicle('passengerCapacity', value)}
                 placeholder={t('passengerCapacity')}
                 keyboardType="number-pad"
+                onFocus={() => {
+                  if (lang === 'te') playRecording('vehicle.passengerCount');
+                }}
               />
               <View style={styles.twoColumnRow}>
                 <FormField
@@ -522,16 +577,20 @@ const VehicleDetailsScreen: React.FC = () => {
                   onChangeText={(value) => updateVehicle('vehicleColor', value)}
                   placeholder={t('vehicleColor')}
                   containerStyle={styles.column}
+                  onFocus={() => {
+                    if (lang === 'te') playRecording('vehicle.colorAndAc');
+                  }}
                 />
                 {vehicleCategory !== 'threeWheeler' ? (
                   <Pressable
                     style={[styles.consentRow, styles.column, styles.acAvailableOption]}
-                    onPress={() =>
+                    onPress={() => {
+                      if (lang === 'te') playRecording('vehicle.colorAndAc');
                       updateVehicle(
                         'acAvailable',
                         vehicleValues.acAvailable === 'yes' ? 'no' : 'yes',
-                      )
-                    }
+                      );
+                    }}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: vehicleValues.acAvailable === 'yes' }}
                   >
@@ -557,6 +616,7 @@ const VehicleDetailsScreen: React.FC = () => {
               key={ownership}
               style={[styles.choiceOption, ownershipType === ownership && styles.choiceOptionSelected]}
               onPress={() => {
+                if (lang === 'te') playRecording('vehicle.ownership');
                 if (ownershipType !== ownership) setOwnerConsent(false);
                 setOwnershipType(ownership);
                 setVehicleStepError('');
@@ -582,6 +642,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 value={vehicleValues.ownerName ?? ''}
                 onChangeText={(value) => updateVehicle('ownerName', value)}
                 placeholder={t('ownerName')}
+                onFocus={() => {
+                  if (lang === 'te') playRecording('owner.name');
+                }}
               />
               <FormField
                 label={t('ownerAadhaar')}
@@ -589,6 +652,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 onChangeText={(value) => updateVehicle('ownerAadhaar', value)}
                 placeholder={t('ownerAadhaar')}
                 keyboardType="number-pad"
+                onFocus={() => {
+                  if (lang === 'te') playRecording('owner.aadhaar');
+                }}
               />
               <FormField
                 label={t('ownerMobile')}
@@ -596,6 +662,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 onChangeText={(value) => updateVehicle('ownerMobile', value)}
                 placeholder={t('ownerMobile')}
                 keyboardType="phone-pad"
+                onFocus={() => {
+                  if (lang === 'te') playRecording('owner.mobile');
+                }}
               />
               {renderVehicleDropdown('ownerRelationship', 'ownerRelationship', 'selectOwnerRelationship')}
               {vehicleValues.ownerRelationship === 'relationshipOther' ? (
@@ -615,6 +684,7 @@ const VehicleDetailsScreen: React.FC = () => {
                   <Pressable
                     style={styles.ownerConsentControl}
                     onPress={() => {
+                      if (lang === 'te') playRecording('owner.consent');
                       setOwnerConsent((consented) => !consented);
                       setVehicleStepError('');
                     }}
@@ -649,12 +719,18 @@ const VehicleDetailsScreen: React.FC = () => {
                 value={vehicleValues.rentalAgencyName ?? ''}
                 onChangeText={(value) => updateVehicle('rentalAgencyName', value)}
                 placeholder={t('rentalAgencyName')}
+                onFocus={() => {
+                  if (lang === 'te') playRecording('owner.rentalAgencyName');
+                }}
               />
               <FormField
                 label={`${t('rentalManagerName')} [${t('notMandatory')}]`}
                 value={vehicleValues.rentalManagerName ?? ''}
                 onChangeText={(value) => updateVehicle('rentalManagerName', value)}
                 placeholder={t('rentalManagerName')}
+                onFocus={() => {
+                  if (lang === 'te') playRecording('owner.rentalManagerName');
+                }}
               />
               <FormField
                 label={`${t('rentalAgencyNumber')} [${t('notMandatory')}]`}
@@ -662,6 +738,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 onChangeText={(value) => updateVehicle('rentalAgencyNumber', value)}
                 placeholder={t('rentalAgencyNumber')}
                 keyboardType="phone-pad"
+                onFocus={() => {
+                  if (lang === 'te') playRecording('owner.rentalAgencyNumber');
+                }}
               />
               <FormField
                 label={`${t('rentalAgencyAddress')} [${t('notMandatory')}]`}
@@ -676,6 +755,9 @@ const VehicleDetailsScreen: React.FC = () => {
               {renderDocumentPicker('rentalAgreement', 'rentalAgreementUpload', false, undefined, {
                 allowFileOrCamera: true,
                 uploadedFileName: uploadedDocFields.rental_agreement,
+                onBeforePress: () => {
+                  if (lang === 'te') playRecording('owner.rentalAgreement');
+                },
               })}
               <View style={styles.optionalUploadLabel}>
                 <Text style={styles.fieldLabel}>{t('agreementExpiryDate').toUpperCase()}</Text>
@@ -687,18 +769,33 @@ const VehicleDetailsScreen: React.FC = () => {
           <Text style={styles.vehicleSectionTitle}>{t('vehiclePhotos').toUpperCase()}</Text>
           {renderDocumentPicker('numberPlatePhoto', 'vehicleNumberPlatePhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.number_plate_photo,
+            onBeforePress: () => {
+              if (lang === 'te') playRecording('vehicle.numberPlatePhoto');
+            },
           })}
           {renderDocumentPicker('vehicleFront', 'vehicleFrontPhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_front,
+            onBeforePress: () => {
+              if (lang === 'te') playRecording('vehicle.frontPhoto');
+            },
           })}
           {renderDocumentPicker('vehicleBack', 'vehicleBackPhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_back,
+            onBeforePress: () => {
+              if (lang === 'te') playRecording('vehicle.backPhoto');
+            },
           })}
           {renderDocumentPicker('vehicleLeft', 'vehicleLeftPhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_left,
+            onBeforePress: () => {
+              if (lang === 'te') playRecording('vehicle.leftPhoto');
+            },
           })}
           {renderDocumentPicker('vehicleRight', 'vehicleRightPhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_right,
+            onBeforePress: () => {
+              if (lang === 'te') playRecording('vehicle.rightPhoto');
+            },
           })}
           {renderDocumentPicker('vehicleWithRider', 'vehicleWithRiderPhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_with_rider,
@@ -706,6 +803,9 @@ const VehicleDetailsScreen: React.FC = () => {
           {vehicleCategory === 'fourWheeler'
             ? renderDocumentPicker('vehicleInsidePhoto', 'vehicleInsidePhoto', true, undefined, {
                 uploadedFileName: uploadedDocFields.vehicle_inside_photo,
+                onBeforePress: () => {
+                  if (lang === 'te') playRecording('vehicle.insidePhoto');
+                },
               })
             : null}
           <Text style={styles.vehicleSectionTitle}>{t('insuranceDetails').toUpperCase()}</Text>
@@ -722,7 +822,10 @@ const VehicleDetailsScreen: React.FC = () => {
                   { flex: 1, marginBottom: 0 },
                   vehicleValues.hasInsurance === val && styles.choiceOptionSelected,
                 ]}
-                onPress={() => updateVehicle('hasInsurance', val)}
+                onPress={() => {
+                  if (lang === 'te') playRecording('vehicle.insurance');
+                  updateVehicle('hasInsurance', val);
+                }}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: vehicleValues.hasInsurance === val }}
               >
@@ -739,12 +842,13 @@ const VehicleDetailsScreen: React.FC = () => {
           </View>
           <Pressable
             style={[styles.consentRow, { marginBottom: 14, alignItems: 'flex-start' }]}
-            onPress={() =>
+            onPress={() => {
+              if (lang === 'te') playRecording('vehicle.insuranceConsent');
               updateVehicle(
                 'insuranceAcknowledgement',
                 vehicleValues.insuranceAcknowledgement === 'yes' ? 'no' : 'yes',
-              )
-            }
+              );
+            }}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: vehicleValues.insuranceAcknowledgement === 'yes' }}
           >
