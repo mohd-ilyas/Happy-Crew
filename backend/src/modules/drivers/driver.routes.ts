@@ -108,7 +108,7 @@ driverRouter.get('/me', async (req, res, next) => {
         include: {
           kyc: true,
           bank: true,
-          vehicles: { orderBy: { createdAt: 'asc' } },
+          vehicles: { orderBy: [{ vehicleNumber: 'asc' }, { createdAt: 'asc' }] },
           onboardingProgress: true,
           documents: {
             select: {
@@ -138,7 +138,7 @@ driverRouter.get('/me', async (req, res, next) => {
         | Record<string, { status?: string; reason?: string }>
         | undefined) ?? {};
 
-    const resolvedVehicles = profile.vehicles.map((v) => {
+    const resolvedVehicles = profile.vehicles.map((v, idx) => {
       const csEntry = csVehiclesMap[v.id];
       const csStatus = csEntry?.status?.toUpperCase();
       const mappedCsStatus =
@@ -151,6 +151,7 @@ driverRouter.get('/me', async (req, res, next) => {
               : undefined;
       return {
         ...v,
+        vehicleNumber: v.vehicleNumber ?? idx + 1,
         kycStatus: v.kycStatus === 'pending' && mappedCsStatus ? mappedCsStatus : v.kycStatus,
         rejectionReason: v.rejectionReason ?? csEntry?.reason ?? null,
       };
@@ -747,15 +748,55 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
     }
 
     const vehicle = await prisma.$transaction(async (tx) => {
+      let assignedVehicleNumber: number | undefined;
+      if (!existing) {
+        const [driverRow, maxExisting] = await Promise.all([
+          tx.driverProfile.findUnique({
+            where: { id: driverId },
+            select: { lastVehicleNumber: true },
+          }),
+          tx.driverVehicle.aggregate({
+            where: { driverId },
+            _max: { vehicleNumber: true },
+          }),
+        ]);
+        assignedVehicleNumber =
+          Math.max(driverRow?.lastVehicleNumber ?? 0, maxExisting._max.vehicleNumber ?? 0) + 1;
+        await tx.driverProfile.update({
+          where: { id: driverId },
+          data: { lastVehicleNumber: assignedVehicleNumber },
+        });
+      }
+
       const saved = existing
         ? await tx.driverVehicle.update({
             where: { id: existing.id },
             data: { ...vehicleData, kycStatus: 'pending', rejectionReason: null },
-            select: { id: true, category: true, ownershipType: true, kycStatus: true, updatedAt: true },
+            select: {
+              id: true,
+              vehicleNumber: true,
+              category: true,
+              ownershipType: true,
+              kycStatus: true,
+              updatedAt: true,
+            },
           })
         : await tx.driverVehicle.create({
-            data: { driverId, ...vehicleData, kycStatus: 'pending', rejectionReason: null },
-            select: { id: true, category: true, ownershipType: true, kycStatus: true, updatedAt: true },
+            data: {
+              driverId,
+              vehicleNumber: assignedVehicleNumber!,
+              ...vehicleData,
+              kycStatus: 'pending',
+              rejectionReason: null,
+            },
+            select: {
+              id: true,
+              vehicleNumber: true,
+              category: true,
+              ownershipType: true,
+              kycStatus: true,
+              updatedAt: true,
+            },
           });
       if (existing) {
         await tx.$executeRawUnsafe(
@@ -941,8 +982,17 @@ driverRouter.post('/onboarding', validate({ body: onboardingSchema }), async (re
           data: vehicleData,
         });
       } else {
+        const maxExisting = await tx.driverVehicle.aggregate({
+          where: { driverId },
+          _max: { vehicleNumber: true },
+        });
+        const nextNum = Math.max(maxExisting._max.vehicleNumber ?? 0, 0) + 1;
+        await tx.driverProfile.update({
+          where: { id: driverId },
+          data: { lastVehicleNumber: nextNum },
+        });
         await tx.driverVehicle.create({
-          data: { driverId, ...vehicleData },
+          data: { driverId, vehicleNumber: nextNum, ...vehicleData },
         });
       }
 

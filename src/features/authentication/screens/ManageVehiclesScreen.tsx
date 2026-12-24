@@ -16,6 +16,7 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'ManageVehicles'
 
 type SavedVehicleItem = {
   id: string;
+  vehicleNumber?: number | null;
   category: string;
   ownershipType: string;
   ownerConsent: boolean;
@@ -251,6 +252,7 @@ const ManageVehiclesScreen: React.FC = () => {
         ) : savedVehicles.length > 0 ? (
           savedVehicles.map((item, idx) => {
             const status = item.kycStatus ?? 'pending';
+            const displayNumber = item.vehicleNumber ?? idx + 1;
             const canDelete = !isBlocked && (status === 'approved' || status === 'rejected');
             const statusLabel =
               status === 'approved'
@@ -279,7 +281,7 @@ const ManageVehiclesScreen: React.FC = () => {
                   accessibilityRole="button"
                 >
                   <Text style={[styles.vehicleCardText, { color: palette.text }]}>
-                    Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
+                    Vehicle {displayNumber} [{CATEGORY_LABELS[item.category] ?? item.category}]
                   </Text>
                   <Text style={[styles.statusBadgeText, { color: statusColor }]}>
                     {statusLabel}
@@ -298,7 +300,7 @@ const ManageVehiclesScreen: React.FC = () => {
                     ]}
                     onPress={() => {
                       setDeleteError('');
-                      setVehicleToDelete({ item, index: idx + 1 });
+                      setVehicleToDelete({ item, index: displayNumber });
                     }}
                     accessibilityRole="button"
                   >
