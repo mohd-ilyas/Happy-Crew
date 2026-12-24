@@ -3,7 +3,7 @@ import path from 'node:path';
 import { prisma } from '../src/lib/prisma.js';
 
 const DEFAULT_AUDIO_PATH =
-  'C:\\Users\\meena\\Downloads\\ElevenLabs_2026-12-24T13_08_01_Rudraksh S - Confident & Clear Tutor_pvc_s50_sim75_v4.mp3.mpeg';
+  'C:\\Users\\meena\\Downloads\\ElevenLabs_2026-12-24T13_27_12_Rudraksh S - Confident & Clear Tutor_pvc_s50_sim75_v4.mp3.mpeg';
 
 async function main() {
   const inputPath = process.argv[2] ? path.resolve(process.argv[2]) : DEFAULT_AUDIO_PATH;
@@ -64,6 +64,9 @@ async function main() {
        audio_mime_type = EXCLUDED.audio_mime_type,
        audio_file_name = EXCLUDED.audio_file_name,
        require_audio_completion = true,
+       video_title = EXCLUDED.video_title,
+       video_url = NULL,
+       require_video_completion = false,
        is_demo = false,
        updated_at = NOW()`,
     'default',

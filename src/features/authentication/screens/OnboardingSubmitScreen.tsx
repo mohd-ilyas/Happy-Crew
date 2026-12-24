@@ -124,6 +124,8 @@ const OnboardingSubmitScreen: React.FC = () => {
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [driver, setDriver] = useState<DriverSummary | null>(null);
   const [media, setMedia] = useState<OnboardingMediaConfig | null>(null);
+  const [mediaLoadError, setMediaLoadError] = useState('');
+  const [audioLoadError, setAudioLoadError] = useState('');
   const [audioCompleted, setAudioCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const maxPlayedWebTimeRef = useRef(0);
@@ -139,7 +141,16 @@ const OnboardingSubmitScreen: React.FC = () => {
         ]);
         if (!active) return;
         if (driverRes.status === 'fulfilled') setDriver(driverRes.value.driver);
-        if (mediaRes.status === 'fulfilled') setMedia(mediaRes.value.media);
+        if (mediaRes.status === 'fulfilled') {
+          setMedia(mediaRes.value.media);
+          setMediaLoadError('');
+        } else {
+          setMediaLoadError(
+            mediaRes.reason instanceof Error
+              ? mediaRes.reason.message
+              : 'Unable to load onboarding audio configuration.',
+          );
+        }
       } catch {
         // Ignore if not loaded yet
       } finally {
@@ -197,17 +208,30 @@ const OnboardingSubmitScreen: React.FC = () => {
           <Text style={styles.infoText}>{t('onboardingInstructionsBody')}</Text>
         </View>
 
+        {mediaLoadError ? (
+          <View style={styles.infoBlock}>
+            <Text style={styles.errorText}>{mediaLoadError}</Text>
+          </View>
+        ) : null}
+
         {media && resolvedAudioUrl ? (
           <View style={styles.infoBlock}>
             <Text style={[styles.infoText, { fontWeight: '700', marginBottom: 8 }]}>
               {media.audioTitle}
             </Text>
             {Platform.OS === 'web' ? (
-              <View style={{ marginBottom: 6 }}>
+              <View style={{ width: '100%', minHeight: 48, marginBottom: 6 }}>
                 <audio
                   controls
+                  preload="metadata"
                   controlsList="nodownload noplaybackrate"
                   src={resolvedAudioUrl}
+                  onCanPlay={() => setAudioLoadError('')}
+                  onError={() =>
+                    setAudioLoadError(
+                      'Unable to play audio stream. Please ensure the latest backend is running/deployed.',
+                    )
+                  }
                   onTimeUpdate={(e) => {
                     const el = e.currentTarget;
                     if (!el.seeking && el.currentTime > maxPlayedWebTimeRef.current) {
@@ -221,7 +245,7 @@ const OnboardingSubmitScreen: React.FC = () => {
                     }
                   }}
                   onEnded={() => setAudioCompleted(true)}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', height: 48, minHeight: 48, display: 'block' }}
                 />
               </View>
             ) : (
@@ -231,6 +255,9 @@ const OnboardingSubmitScreen: React.FC = () => {
                 onComplete={() => setAudioCompleted(true)}
               />
             )}
+            {audioLoadError ? (
+              <Text style={[styles.errorText, { marginTop: 4 }]}>{audioLoadError}</Text>
+            ) : null}
             {audioGateBlocked ? (
               <Text style={[styles.errorText, { marginTop: 6 }]}>
                 Please listen to the complete audio to enable Finish Registration.
