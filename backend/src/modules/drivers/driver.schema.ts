@@ -141,6 +141,7 @@ export const serviceSchema = z.object({
 });
 
 export const vehicleSchema = z.object({
+  vehicleId: z.string().uuid().optional(),
   category: z.enum(['twoWheeler', 'threeWheeler', 'fourWheeler', 'passengerGoodsAuto']),
   ownershipType: z.enum(['own', 'friendsFamily', 'rent']),
   ownerConsent: z.boolean().default(false),

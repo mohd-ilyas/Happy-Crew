@@ -448,7 +448,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 2);
 
     const kyc = await prisma.$transaction(async (tx) => {
-      const [profile, existing] = await Promise.all([
+      const [profile, existing, csPersonalRows] = await Promise.all([
         tx.driverProfile.findUnique({
           where: { id: driverId },
           select: { onboardingStatus: true },
@@ -457,7 +457,16 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
           where: { driverId },
           select: { aadhaarNumber: true, panNumber: true, verified: true, kycStatus: true },
         }),
+        tx.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
+          'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+          driverId,
+        ).catch(() => []),
       ]);
+
+      const csPersonalDetails = csPersonalRows[0]?.rejection_details ?? {};
+      const isPersonalRejected =
+        existing?.kycStatus === 'rejected' ||
+        (profile?.onboardingStatus === 'rejected' && Boolean(csPersonalDetails.personal));
 
       if (existing?.kycStatus === 'approved' || existing?.verified) {
         throw new AppError(
@@ -467,7 +476,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
         );
       }
 
-      if (existing?.kycStatus === 'pending' && profile?.onboardingStatus !== 'draft') {
+      if (existing?.kycStatus === 'pending' && !isPersonalRejected && profile?.onboardingStatus !== 'draft') {
         throw new AppError(
           403,
           'Personal KYC is pending verification and cannot be edited.',
@@ -513,6 +522,12 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
         select: { id: true, drivingLicenseNumber: true, verified: true, kycStatus: true, updatedAt: true },
       });
 
+      await tx.$executeRawUnsafe(
+        `UPDATE public.cs_kyc_reviews
+         SET rejection_details = COALESCE(rejection_details, '{}'::jsonb) - 'personalReviewedAt' - 'personal'
+         WHERE driver_id = $1`,
+        driverId,
+      ).catch(() => {});
       await onboardingProgressService.markStepCompleted(driverId, 2, tx);
       return saved;
     });
@@ -665,23 +680,37 @@ driverRouter.put('/service', validate({ body: serviceSchema }), async (req, res,
 driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
+    await assertNotBlocked(driverId);
     await onboardingProgressService.assertPreviousStepCompleted(driverId, 5);
-    const vehicleData = buildVehicleData(req.body);
+    const { vehicleId, ...vehicleInput } = req.body;
+    const vehicleData = buildVehicleData(vehicleInput);
 
-    const [profile, existing, csReviewRows] = await Promise.all([
+    const [profile, csReviewRows] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: driverId },
         select: { onboardingStatus: true },
-      }),
-      prisma.driverVehicle.findFirst({
-        where: { driverId, category: vehicleData.category },
-        select: { id: true, kycStatus: true },
       }),
       prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
         'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
         driverId,
       ).catch(() => []),
     ]);
+
+    let existing: { id: string; kycStatus: string } | null = null;
+    if (vehicleId) {
+      existing = await prisma.driverVehicle.findFirst({
+        where: { id: vehicleId, driverId },
+        select: { id: true, kycStatus: true },
+      });
+      if (!existing) {
+        throw new AppError(404, 'Vehicle not found', 'VEHICLE_NOT_FOUND');
+      }
+    } else if (profile?.onboardingStatus === 'draft') {
+      existing = await prisma.driverVehicle.findFirst({
+        where: { driverId, category: vehicleData.category },
+        select: { id: true, kycStatus: true },
+      });
+    }
 
     const csVehiclesMap =
       (csReviewRows[0]?.rejection_details?.vehicles as
@@ -718,6 +747,15 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
             data: { driverId, ...vehicleData, kycStatus: 'pending', rejectionReason: null },
             select: { id: true, category: true, ownershipType: true, kycStatus: true, updatedAt: true },
           });
+      if (existing) {
+        await tx.$executeRawUnsafe(
+          `UPDATE public.cs_kyc_reviews
+           SET rejection_details = COALESCE(rejection_details, '{}'::jsonb) #- ARRAY['vehicles', $2]
+           WHERE driver_id = $1`,
+          driverId,
+          existing.id,
+        ).catch(() => {});
+      }
       await onboardingProgressService.markStepCompleted(driverId, 5, tx);
       return saved;
     });
@@ -730,6 +768,68 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
     }
 
     res.json({ vehicle });
+  } catch (err) {
+    next(err);
+  }
+});
+
+driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
+  try {
+    const driverId = req.user!.id;
+    await assertNotBlocked(driverId);
+    const { vehicleId } = req.params;
+
+    const [existing, csReviewRows] = await Promise.all([
+      prisma.driverVehicle.findFirst({
+        where: { id: vehicleId, driverId },
+        select: { id: true, kycStatus: true },
+      }),
+      prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
+        'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+        driverId,
+      ).catch(() => []),
+    ]);
+
+    if (!existing) {
+      throw new AppError(404, 'Vehicle not found', 'VEHICLE_NOT_FOUND');
+    }
+
+    const csVehiclesMap =
+      (csReviewRows[0]?.rejection_details?.vehicles as
+        | Record<string, { status?: string }>
+        | undefined) ?? {};
+    const csStatus = csVehiclesMap[existing.id]?.status?.toUpperCase();
+    const effectiveVehicleStatus =
+      existing.kycStatus === 'pending' && csStatus
+        ? csStatus === 'APPROVED'
+          ? 'approved'
+          : csStatus === 'REJECTED'
+            ? 'rejected'
+            : 'pending'
+        : existing.kycStatus;
+
+    if (effectiveVehicleStatus === 'pending') {
+      throw new AppError(
+        403,
+        'Pending vehicle cannot be deleted while verification is in progress.',
+        'VEHICLE_DELETE_FORBIDDEN',
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.driverVehicle.delete({
+        where: { id: existing.id },
+      });
+      await tx.$executeRawUnsafe(
+        `UPDATE public.cs_kyc_reviews
+         SET rejection_details = COALESCE(rejection_details, '{}'::jsonb) #- ARRAY['vehicles', $2]
+         WHERE driver_id = $1`,
+        driverId,
+        existing.id,
+      ).catch(() => {});
+    });
+
+    res.json({ deleted: true, vehicleId: existing.id });
   } catch (err) {
     next(err);
   }

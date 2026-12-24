@@ -220,14 +220,14 @@ const PersonalKycViewScreen: React.FC = () => {
 
   const isApproved = kycStatus === 'approved';
   const isRejected = kycStatus === 'rejected';
-  const isEditable = !isBlocked && (!hasSavedKyc || (isRejected && isResubmitting));
+  const isEditable = !isBlocked && (!hasSavedKyc || isRejected);
 
   const aadhaarIsValid =
     /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, '')) ||
-    (isResubmitting && /^\*+\d{4}$/.test(identity.aadhaarNumber.trim()));
+    ((isRejected || isResubmitting) && /^\*+\d{4}$/.test(identity.aadhaarNumber.trim()));
   const panIsValid =
     /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber) ||
-    (isResubmitting && /^\*+[A-Z0-9]{4}$/.test(identity.panNumber.trim()));
+    ((isRejected || isResubmitting) && /^\*+[A-Z0-9]{4}$/.test(identity.panNumber.trim()));
   const dlIsValid = identity.drivingLicenseNumber.trim().length >= 6;
   const canSave = isEditable && aadhaarIsValid && panIsValid && dlIsValid;
 
@@ -342,10 +342,10 @@ const PersonalKycViewScreen: React.FC = () => {
                     : 'Account Blocked — KYC resubmission is paused.'}
                 </Text>
               </View>
-            ) : isRejected && !isResubmitting ? (
+            ) : isRejected ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
-                  Personal KYC Rejected — Tap Resubmit below to update and re-upload your details.
+                  Personal KYC Rejected — Edit your details or re-upload documents below and submit for approval.
                 </Text>
               </View>
             ) : isApproved ? (
@@ -459,18 +459,7 @@ const PersonalKycViewScreen: React.FC = () => {
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-            {!isBlocked && isRejected && !isResubmitting ? (
-              <Pressable
-                style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
-                onPress={() => {
-                  setErrorMessage('');
-                  setIsResubmitting(true);
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={styles.continueButtonText}>RESUBMIT</Text>
-              </Pressable>
-            ) : isEditable ? (
+            {isEditable ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.continueButton,
@@ -485,7 +474,7 @@ const PersonalKycViewScreen: React.FC = () => {
                   <ActivityIndicator color={palette.inverseText} />
                 ) : (
                   <Text style={styles.continueButtonText}>
-                    {isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE KYC'}
+                    {isRejected || isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE KYC'}
                   </Text>
                 )}
               </Pressable>

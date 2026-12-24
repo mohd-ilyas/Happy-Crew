@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -102,6 +102,9 @@ const ManageVehiclesScreen: React.FC = () => {
   const [savedVehicles, setSavedVehicles] = useState<SavedVehicleItem[]>([]);
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
+  const [vehicleToDelete, setVehicleToDelete] = useState<{ item: SavedVehicleItem; index: number } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -196,7 +199,28 @@ const ManageVehiclesScreen: React.FC = () => {
     navigation.navigate('VehicleDetails', {
       fromManage: true,
       readOnly: isBlocked || item.kycStatus !== 'rejected',
+      vehicleId: item.id,
     });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!vehicleToDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const token = await requireSessionToken();
+      await apiRequest(`/api/drivers/vehicles/${encodeURIComponent(vehicleToDelete.item.id)}`, {
+        method: 'DELETE',
+        token,
+      });
+      setSavedVehicles((prev) => prev.filter((v) => v.id !== vehicleToDelete.item.id));
+      setVehicleToDelete(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete vehicle');
+      setVehicleToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleAddVehicle = () => {
@@ -226,6 +250,7 @@ const ManageVehiclesScreen: React.FC = () => {
         ) : savedVehicles.length > 0 ? (
           savedVehicles.map((item, idx) => {
             const status = item.kycStatus ?? 'pending';
+            const canDelete = !isBlocked && (status === 'approved' || status === 'rejected');
             const statusLabel =
               status === 'approved'
                 ? 'APPROVED'
@@ -240,23 +265,41 @@ const ManageVehiclesScreen: React.FC = () => {
                   : palette.mutedText;
 
             return (
-              <Pressable
+              <View
                 key={item.id}
-                style={({ pressed }) => [
+                style={[
                   styles.vehicleCard,
                   { borderColor: status === 'rejected' ? '#DC2626' : palette.border, backgroundColor: palette.surface },
-                  pressed && styles.pressed,
                 ]}
-                onPress={() => openSavedVehicle(item)}
-                accessibilityRole="button"
               >
-                <Text style={[styles.vehicleCardText, { color: palette.text }]}>
-                  Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
-                </Text>
-                <Text style={[styles.statusBadgeText, { color: statusColor }]}>
-                  {statusLabel}
-                </Text>
-              </Pressable>
+                <Pressable
+                  style={({ pressed }) => [styles.vehicleCardMain, pressed && styles.pressed]}
+                  onPress={() => openSavedVehicle(item)}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.vehicleCardText, { color: palette.text }]}>
+                    Vehicle {idx + 1} [{CATEGORY_LABELS[item.category] ?? item.category}]
+                  </Text>
+                  <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                    {statusLabel}
+                  </Text>
+                </Pressable>
+                {canDelete ? (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.deleteButton,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      setDeleteError('');
+                      setVehicleToDelete({ item, index: idx + 1 });
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.deleteButtonText}>Delete</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             );
           })
         ) : (
@@ -264,7 +307,64 @@ const ManageVehiclesScreen: React.FC = () => {
             No vehicle added yet. Tap Add Vehicle below to register your vehicle.
           </Text>
         )}
+        {deleteError ? (
+          <Text style={{ color: '#DC2626', fontSize: 13, fontWeight: '600', textAlign: 'center' }}>
+            {deleteError}
+          </Text>
+        ) : null}
       </ScrollView>
+
+      <Modal
+        visible={Boolean(vehicleToDelete)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deleting) setVehicleToDelete(null);
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <Text style={[styles.modalTitle, { color: palette.text }]}>Delete Vehicle?</Text>
+            <Text style={[styles.modalBody, { color: palette.mutedText }]}>
+              {vehicleToDelete
+                ? `Are you sure you want to delete Vehicle ${vehicleToDelete.index} [${
+                    CATEGORY_LABELS[vehicleToDelete.item.category] ?? vehicleToDelete.item.category
+                  }]?`
+                : ''}
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.modalBtn,
+                  { borderColor: palette.border },
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => setVehicleToDelete(null)}
+                disabled={deleting}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.modalBtnText, { color: palette.text }]}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.modalBtn,
+                  { borderColor: '#DC2626', backgroundColor: '#DC2626' },
+                  pressed && styles.pressed,
+                ]}
+                onPress={handleConfirmDelete}
+                disabled={deleting}
+                accessibilityRole="button"
+              >
+                {deleting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={[styles.modalBtnText, { color: '#FFFFFF' }]}>Delete</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Pressable
         style={({ pressed }) => [
@@ -308,8 +408,68 @@ const baseStyles = StyleSheet.create({
   vehicleCard: {
     borderWidth: 2,
     borderRadius: 10,
-    paddingVertical: 18,
+    paddingVertical: 14,
     paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  vehicleCardMain: {
+    flex: 1,
+  },
+  deleteButton: {
+    borderWidth: 1.5,
+    borderColor: '#DC2626',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  deleteButtonText: {
+    color: '#DC2626',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 20,
+    gap: 12,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  modalBody: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 6,
+  },
+  modalBtn: {
+    borderWidth: 1.5,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    minWidth: 84,
+    alignItems: 'center',
+  },
+  modalBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   vehicleCardText: {
     fontSize: 15,
