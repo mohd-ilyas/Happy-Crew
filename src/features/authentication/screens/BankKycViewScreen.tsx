@@ -240,7 +240,7 @@ const BankKycViewScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Bank Account KYC" showAudio={false} />
+      <AppHeader title={t('bankAccountKycTitle')} showAudio={false} />
       <ScrollView contentContainerStyle={localStyles.container} showsVerticalScrollIndicator={false}>
 
         {loading ? (
@@ -249,29 +249,35 @@ const BankKycViewScreen: React.FC = () => {
           <View style={styles.form}>
             <View style={styles.infoBlock}>
               <Text style={[styles.infoText, { fontWeight: '700' }]}>
-                {`Status : ${bankStatus.toUpperCase()}`}
+                {`${t('statusLabel')} : ${
+                  bankStatus === 'approved'
+                    ? t('statusApproved')
+                    : bankStatus === 'rejected'
+                      ? t('statusRejected')
+                      : t('statusPending')
+                }`}
               </Text>
             </View>
             {isBlocked ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
                   {blockReason
-                    ? `Account Blocked (${blockReason}) — Bank KYC edits are paused.`
-                    : 'Account Blocked — Bank KYC edits are paused.'}
+                    ? `${t('accountBlockedTitle')} (${blockReason})`
+                    : t('accountBlockedTitle')}
                 </Text>
               </View>
             ) : isRejected ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
                   {rejectionReason
-                    ? `Bank KYC Rejected\nReason: ${rejectionReason}\nEdit your mandatory details below and submit for approval.`
-                    : 'Bank KYC Rejected — Edit your mandatory details below and submit for approval.'}
+                    ? `${t('bankKycRejected')}\n${t('accountBlockedReasonPrefix')} ${rejectionReason}`
+                    : t('bankKycRejectedNotice')}
                 </Text>
               </View>
             ) : isApproved ? (
               <View style={styles.infoBlock}>
                 <Text style={[styles.infoText, { fontWeight: '700' }]}>
-                  Bank KYC Approved — You can still edit your bank details if needed.
+                  {t('bankKycApprovedNotice')}
                 </Text>
               </View>
             ) : null}
@@ -345,8 +351,8 @@ const BankKycViewScreen: React.FC = () => {
                 ) : (
                   <Text style={styles.continueButtonText}>
                     {isApproved || isRejected || isResubmitting
-                      ? 'SUBMIT FOR APPROVAL'
-                      : 'SAVE BANK KYC'}
+                      ? t('submitForApproval').toUpperCase()
+                      : t('saveBankKyc')}
                   </Text>
                 )}
               </Pressable>
@@ -375,7 +381,7 @@ const BankKycViewScreen: React.FC = () => {
             ]}
           >
             <Text style={[styles.languageTitle, { textAlign: 'center', marginBottom: 10 }]}>
-              Submitted!
+              {t('submittedTitle')}
             </Text>
             <Text
               style={[
@@ -383,7 +389,7 @@ const BankKycViewScreen: React.FC = () => {
                 { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
               ]}
             >
-              Your bank details have been submitted and sent for approval.
+              {t('bankKycSubmittedBody')}
             </Text>
             <Pressable
               style={({ pressed }) => [

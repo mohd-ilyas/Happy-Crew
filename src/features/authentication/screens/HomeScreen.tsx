@@ -32,9 +32,6 @@ type KycStatus = 'pending' | 'approved' | 'rejected' | null;
 
 let homeChannelSeq = 0;
 
-const AUDIO_ANNOUNCEMENT =
-  'Happy Crew. Welcome back. Your profile is under verification. We will let you know once your verification is completed.';
-
 // ------------------------------------------------------
 // Notification Icon
 // ------------------------------------------------------
@@ -107,7 +104,7 @@ const HomeScreen: React.FC = () => {
 
   const { palette } = useTheme();
   const themedStyles = useThemedStyles(styles);
-  const { t } = useLang();
+  const { lang, t } = useLang();
 
   const {
     form,
@@ -202,7 +199,7 @@ const HomeScreen: React.FC = () => {
     };
   }, [driverId]);
 
-  useAudioScreen(AUDIO_ANNOUNCEMENT);
+  useAudioScreen(t('homeAudioInstructions'));
 
   // ----------------------------------------------------
   // Synchronize Driver Information
@@ -683,9 +680,10 @@ const HomeScreen: React.FC = () => {
               style={[
                 styles.brand,
                 { color: palette.inverseText },
+                lang === 'te' && { lineHeight: 18 },
               ]}
             >
-              Happy{'\n'}Crew
+              {t('brandLogoLines')}
             </Text>
           </View>
 
@@ -752,8 +750,8 @@ const HomeScreen: React.FC = () => {
               ]}
             >
               {driverName
-                ? `Hey ${driverName.split(' ')[0]}!`
-                : 'Welcome!'}
+                ? t('heyNameGreeting').replace('{name}', driverName.split(' ')[0])
+                : t('welcomeGreeting')}
             </Text>
 
             <Text
@@ -762,7 +760,7 @@ const HomeScreen: React.FC = () => {
                 { color: palette.text },
               ]}
             >
-              Welcome Back
+              {t('welcomeBack')}
             </Text>
           </View>
 
@@ -779,7 +777,7 @@ const HomeScreen: React.FC = () => {
                 isOnline && styles.toggleLabelActive,
               ]}
             >
-              Online
+              {t('onlineLabel')}
             </Text>
 
             <Pressable
@@ -828,7 +826,7 @@ const HomeScreen: React.FC = () => {
                 !isOnline && styles.toggleLabelActive,
               ]}
             >
-              Offline
+              {t('offlineLabel')}
             </Text>
           </View>
         </View>
@@ -853,7 +851,7 @@ const HomeScreen: React.FC = () => {
                     { color: palette.text },
                   ]}
                 >
-                  History
+                  {t('menuHistory')}
                 </Text>
 
                 <Text
@@ -874,7 +872,7 @@ const HomeScreen: React.FC = () => {
                     { color: '#DC2626' },
                   ]}
                 >
-                  Your Account is Blocked
+                  {t('accountBlockedTitle')}
                 </Text>
 
                 <Text
@@ -884,8 +882,8 @@ const HomeScreen: React.FC = () => {
                   ]}
                 >
                   {blockReason
-                    ? `Reason: ${blockReason}\n\nAll profile, vehicle, and KYC activities are paused. You can still change theme, language, or logout.`
-                    : 'All profile, vehicle, and KYC activities are paused. You can still change theme, language, or logout.'}
+                    ? `${t('accountBlockedReasonPrefix')} ${blockReason}\n\n${t('accountBlockedBody')}`
+                    : t('accountBlockedBody')}
                 </Text>
               </>
             ) : allKycReady ? (
@@ -897,7 +895,7 @@ const HomeScreen: React.FC = () => {
                     { color: palette.text },
                   ]}
                 >
-                  {"You're all set for your first ride in Happy Crew"}
+                  {t('allSetFirstRide')}
                 </Text>
 
                 {!isOnline ? (
@@ -907,7 +905,7 @@ const HomeScreen: React.FC = () => {
                       { color: palette.text },
                     ]}
                   >
-                    Go online to get ride requests
+                    {t('goOnlineForRequests')}
                   </Text>
                 ) : null}
               </>
@@ -925,7 +923,7 @@ const HomeScreen: React.FC = () => {
                       { color: '#16A34A', fontWeight: '700', marginBottom: 4 },
                     ]}
                   >
-                    Personal KYC Approved
+                    {t('personalKycApproved')}
                   </Text>
                 ) : null}
                 <Text
@@ -936,19 +934,19 @@ const HomeScreen: React.FC = () => {
                 >
                   {[
                     personalStatus === 'rejected'
-                      ? 'Personal KYC Rejected'
+                      ? t('personalKycRejected')
                       : null,
 
                     bankStatus === 'rejected'
-                      ? 'Bank KYC Rejected'
+                      ? t('bankKycRejected')
                       : null,
 
                     hasRejectedVehicle
-                      ? 'Vehicle KYC Rejected'
+                      ? t('vehicleKycRejected')
                       : null,
                   ]
                     .filter(Boolean)
-                    .join(' • ')}
+                    .join(' • ') || t('profileNeedsAttention')}
                 </Text>
 
                 <Text
@@ -958,8 +956,8 @@ const HomeScreen: React.FC = () => {
                   ]}
                 >
                   {rejectionReasons.length > 0
-                    ? `${rejectionReasons.join('\n')}\nPlease open Profile → KYC to edit the rejected details and resubmit.`
-                    : 'Please open Profile → KYC to edit the rejected details and resubmit.'}
+                    ? `${rejectionReasons.join('\n')}\n${t('openProfileKycToEdit')}`
+                    : t('openProfileKycToEdit')}
                 </Text>
               </>
             ) : (
@@ -972,8 +970,8 @@ const HomeScreen: React.FC = () => {
                   ]}
                 >
                   {personalStatus === 'approved'
-                    ? 'Personal KYC Approved'
-                    : 'Your Profile is under verification'}
+                    ? t('personalKycApproved')
+                    : t('profileUnderVerification')}
                 </Text>
 
                 <Text
@@ -983,8 +981,8 @@ const HomeScreen: React.FC = () => {
                   ]}
                 >
                   {personalStatus === 'approved'
-                    ? 'Your Bank or Vehicle KYC is still under verification.'
-                    : 'We will let you know once your verification is completed'}
+                    ? t('bankOrVehicleUnderVerification')
+                    : t('verificationNotifyLater')}
                 </Text>
               </>
             )}
@@ -1063,7 +1061,7 @@ const HomeScreen: React.FC = () => {
             { color: palette.text },
           ]}
         >
-          {'\u00A9'} All Rights Reserved with EvoRES Technology LLP
+          {'\u00A9'} {t('companyFooterLlp')}
         </Text>
       </View>
 
@@ -1093,7 +1091,7 @@ const HomeScreen: React.FC = () => {
                 { color: palette.text },
               ]}
             >
-              Notifications
+              {t('notificationsTitle')}
             </Text>
 
             <ScrollView
@@ -1326,7 +1324,7 @@ const HomeScreen: React.FC = () => {
               accessibilityRole="button"
             >
               <Text style={themedStyles.notificationCloseText}>
-                CLOSE
+                {t('close').toUpperCase()}
               </Text>
             </Pressable>
           </View>
@@ -1441,6 +1439,8 @@ const styles = StyleSheet.create({
   },
 
   welcome: {
+    flex: 1,
+    minWidth: 0,
     gap: 4,
   },
 

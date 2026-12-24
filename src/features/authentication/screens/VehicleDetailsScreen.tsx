@@ -40,7 +40,17 @@ function isVehicleOlderThan15Years(dateStr?: string): boolean {
   return today > cutoff;
 }
 
-const COMMERCIAL_SERVICE_OPTIONS = ['Intercity', 'Intracity', 'Both'] as const;
+const COMMERCIAL_SERVICE_OPTIONS = [
+  { value: 'Intercity', labelKey: 'serviceIntercity' },
+  { value: 'Intracity', labelKey: 'serviceIntracity' },
+  { value: 'Both', labelKey: 'commercialServiceBoth' },
+] as const;
+
+const COMMERCIAL_SERVICE_LABEL_MAP: Record<string, TranslationKey> = {
+  Intercity: 'serviceIntercity',
+  Intracity: 'serviceIntracity',
+  Both: 'commercialServiceBoth',
+};
 
 const VehicleDetailsScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
@@ -334,7 +344,7 @@ const VehicleDetailsScreen: React.FC = () => {
         {readOnly ? (
           <View style={styles.infoBlock}>
             <Text style={[styles.infoText, { fontWeight: '700' }]}>
-              Vehicle details are locked and read-only.
+              {t('vehicleReadOnlyNotice')}
             </Text>
           </View>
         ) : fromManage && vehicleId && rejectionReason ? (
@@ -391,12 +401,12 @@ const VehicleDetailsScreen: React.FC = () => {
             : null}
           {vehicleCategory === 'fourWheeler' && serviceTier === 'commercialVehicle' ? (
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>SELECT YOUR SERVICES</Text>
+              <Text style={styles.fieldLabel}>{t('selectYourServices').toUpperCase()}</Text>
               <Pressable
                 style={styles.fieldBox}
                 onPress={() => setShowCommercialServiceModal(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Select Your Services"
+                accessibilityLabel={t('selectYourServices')}
               >
                 <Text
                   style={[
@@ -406,7 +416,12 @@ const VehicleDetailsScreen: React.FC = () => {
                       : styles.pickerPlaceholder,
                   ]}
                 >
-                  {vehicleValues.commercialServiceType || 'Select Your Services'}
+                  {vehicleValues.commercialServiceType
+                    ? t(
+                        COMMERCIAL_SERVICE_LABEL_MAP[vehicleValues.commercialServiceType] ??
+                          'selectYourServices',
+                      )
+                    : t('selectYourServices')}
                 </Text>
                 <Text style={styles.dropdownChevron}>▼</Text>
               </Pressable>
@@ -592,7 +607,9 @@ const VehicleDetailsScreen: React.FC = () => {
                 />
               ) : null}
               <View style={styles.ownerConsentBlock}>
-                <Text style={[styles.fieldLabel, styles.ownerConsentHeading]}>Consent :</Text>
+                <Text style={[styles.fieldLabel, styles.ownerConsentHeading]}>
+                  {t('consentHeading')}
+                </Text>
                 <View style={styles.ownerConsentRow}>
                   <Text style={styles.ownerConsentText}>{t('ownerConsentMessage')}</Text>
                   <Pressable
@@ -612,7 +629,7 @@ const VehicleDetailsScreen: React.FC = () => {
                         ownerConsent && styles.checkboxChecked,
                       ]}
                     />
-                    <Text style={styles.ownerConsentRequired}>* Required</Text>
+                    <Text style={styles.ownerConsentRequired}>{t('requiredMarker')}</Text>
                   </Pressable>
                 </View>
                 {vehicleStepError === 'ownerConsentRequired' ? (
@@ -761,7 +778,7 @@ const VehicleDetailsScreen: React.FC = () => {
               <ActivityIndicator color={palette.inverseText} />
             ) : (
               <Text style={styles.continueButtonText}>
-                {fromManage ? 'SUBMIT FOR APPROVAL' : t('continue').toUpperCase()}
+                {fromManage ? t('submitForApproval').toUpperCase() : t('continue').toUpperCase()}
               </Text>
             )}
           </Pressable>
@@ -779,22 +796,22 @@ const VehicleDetailsScreen: React.FC = () => {
           onPress={() => setShowCommercialServiceModal(false)}
         >
           <View style={styles.languageSheet}>
-            <Text style={styles.languageTitle}>Select Your Services</Text>
-            {COMMERCIAL_SERVICE_OPTIONS.map((option) => (
+            <Text style={styles.languageTitle}>{t('selectYourServices')}</Text>
+            {COMMERCIAL_SERVICE_OPTIONS.map(({ value, labelKey }) => (
               <Pressable
-                key={option}
+                key={value}
                 style={styles.languageRow}
                 onPress={() => {
-                  updateVehicle('commercialServiceType', option);
+                  updateVehicle('commercialServiceType', value);
                   setShowCommercialServiceModal(false);
                 }}
                 accessibilityRole="radio"
                 accessibilityState={{
-                  selected: vehicleValues.commercialServiceType === option,
+                  selected: vehicleValues.commercialServiceType === value,
                 }}
               >
-                <Text style={styles.languageName}>{option}</Text>
-                {vehicleValues.commercialServiceType === option ? (
+                <Text style={styles.languageName}>{t(labelKey)}</Text>
+                {vehicleValues.commercialServiceType === value ? (
                   <Text style={styles.languageTick}>✓</Text>
                 ) : null}
               </Pressable>
@@ -816,7 +833,7 @@ const VehicleDetailsScreen: React.FC = () => {
               style={styles.languageSearchInput}
               value={registrationStateSearch}
               onChangeText={setRegistrationStateSearch}
-              placeholder="Search state"
+              placeholder={t('searchState')}
               placeholderTextColor="#777777"
               autoCorrect={false}
             />

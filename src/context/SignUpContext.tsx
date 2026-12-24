@@ -616,7 +616,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               onPress={captureWebPhoto}
               accessibilityRole="button"
             >
-              <Text style={styles.continueButtonText}>CAPTURE</Text>
+              <Text style={styles.continueButtonText}>{t('capture').toUpperCase()}</Text>
             </Pressable>
             <Pressable
               style={[styles.languageRow, { justifyContent: 'center', marginTop: 8 }]}

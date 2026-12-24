@@ -423,7 +423,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
           }}
         >
           <View style={[styles.languageSheet, { padding: 20 }]} onStartShouldSetResponder={() => true}>
-            <Text style={styles.languageTitle}>Do you want to logout?</Text>
+            <Text style={styles.languageTitle}>{t('logoutConfirmTitle')}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <Pressable
                 style={[
@@ -433,9 +433,11 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                 onPress={() => setShowLogoutModal(false)}
                 disabled={loggingOut}
                 accessibilityRole="button"
-                accessibilityLabel="Cancel"
+                accessibilityLabel={t('cancel')}
               >
-                <Text style={[styles.continueButtonText, { color: palette.text }]}>CANCEL</Text>
+                <Text style={[styles.continueButtonText, { color: palette.text }]}>
+                  {t('cancel').toUpperCase()}
+                </Text>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [
@@ -446,10 +448,10 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
                 onPress={() => void handleConfirmLogout()}
                 disabled={loggingOut}
                 accessibilityRole="button"
-                accessibilityLabel="Logout"
+                accessibilityLabel={t('logout')}
               >
                 <Text style={styles.continueButtonText}>
-                  {loggingOut ? 'LOGGING OUT...' : 'LOGOUT'}
+                  {loggingOut ? t('loggingOut').toUpperCase() : t('logout').toUpperCase()}
                 </Text>
               </Pressable>
             </View>

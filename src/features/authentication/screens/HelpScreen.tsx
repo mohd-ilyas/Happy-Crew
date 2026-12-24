@@ -35,7 +35,7 @@ const HelpScreen: React.FC = () => {
           </Text>
         </View>
         <Text style={[s.placeholder, { color: palette.mutedText }]}>
-          — Happy Crew, EvoRES Technology LLP —
+          {t('helpFooterTagline')}
         </Text>
       </ScrollView>
     </SafeAreaView>

@@ -41,8 +41,8 @@ const ForgotPasswordOtpScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [statusMessage, setStatusMessage] = useState(
     channel === 'mobile'
-      ? `If an account exists, a 6-digit OTP has been sent to +91 ${contact}.`
-      : `If an account exists, a 6-digit OTP has been sent to ${contact}.`,
+      ? t('forgotOtpMobileNotice').replace('{contact}', contact)
+      : t('forgotOtpEmailNotice').replace('{contact}', contact),
   );
 
   useAudioScreen(t('otpInstructions'));
@@ -105,7 +105,7 @@ const ForgotPasswordOtpScreen: React.FC = () => {
       });
       setOtp('');
       setCountdown(res.resendAfterSeconds ?? 60);
-      setStatusMessage('A new verification code has been sent if an account matches.');
+      setStatusMessage(t('forgotOtpResentNotice'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to resend OTP. Please try again.');
     } finally {
@@ -176,7 +176,7 @@ const ForgotPasswordOtpScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel={t('resendOtp')}
             >
-              <Text style={s.resend}>{resending ? 'Sending...' : t('resendOtp')}</Text>
+              <Text style={s.resend}>{resending ? t('sending') : t('resendOtp')}</Text>
             </Pressable>
           )}
         </View>

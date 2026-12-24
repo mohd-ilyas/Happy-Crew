@@ -118,13 +118,13 @@ const ResetPasswordScreen: React.FC = () => {
           <Text style={s.backText}>← {t('back')}</Text>
         </Pressable>
 
-        <Text style={s.title}>Set New Password</Text>
+        <Text style={s.title}>{t('setNewPasswordTitle')}</Text>
         <Text style={s.subtitle}>
-          Create a strong new password for your Happy Crew account.
+          {t('setNewPasswordSubtitle')}
         </Text>
 
         <View style={s.fieldGroup}>
-          <Text style={s.label}>NEW PASSWORD *</Text>
+          <Text style={s.label}>{`${t('newPasswordLabel').toUpperCase()} *`}</Text>
           <View style={s.passwordBox}>
             <TextInput
               style={s.passwordInput}
@@ -160,7 +160,7 @@ const ResetPasswordScreen: React.FC = () => {
         </View>
 
         <View style={s.fieldGroup}>
-          <Text style={s.label}>CONFIRM NEW PASSWORD *</Text>
+          <Text style={s.label}>{`${t('confirmNewPasswordLabel').toUpperCase()} *`}</Text>
           <View style={s.passwordBox}>
             <TextInput
               style={s.passwordInput}
@@ -195,7 +195,7 @@ const ResetPasswordScreen: React.FC = () => {
           {updating ? (
             <ActivityIndicator color={palette.inverseText} />
           ) : (
-            <Text style={s.submitBtnText}>UPDATE PASSWORD</Text>
+            <Text style={s.submitBtnText}>{t('updatePasswordButton').toUpperCase()}</Text>
           )}
         </Pressable>
       </ScrollView>
@@ -203,10 +203,9 @@ const ResetPasswordScreen: React.FC = () => {
       <Modal visible={showSuccessModal} transparent animationType="fade">
         <View style={s.modalBackdrop}>
           <View style={s.modalCard}>
-            <Text style={s.modalTitle}>Password Updated Successfully</Text>
+            <Text style={s.modalTitle}>{t('passwordUpdatedTitle')}</Text>
             <Text style={s.modalBody}>
-              Your password has been updated successfully. You can continue login with your updated
-              password.
+              {t('passwordUpdatedBody')}
             </Text>
             <Pressable
               style={s.submitBtn}
@@ -215,9 +214,9 @@ const ResetPasswordScreen: React.FC = () => {
                 navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
               }}
               accessibilityRole="button"
-              accessibilityLabel="Continue to Login"
+              accessibilityLabel={t('continueToLogin')}
             >
-              <Text style={s.submitBtnText}>CONTINUE TO LOGIN</Text>
+              <Text style={s.submitBtnText}>{t('continueToLogin').toUpperCase()}</Text>
             </Pressable>
           </View>
         </View>

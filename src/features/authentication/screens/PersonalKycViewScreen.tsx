@@ -310,8 +310,8 @@ const PersonalKycViewScreen: React.FC = () => {
       <Text style={styles.fieldLabel}>{title.toUpperCase()}</Text>
       <View style={styles.cameraUploadRow}>
         {[
-          { apiField: leftApiField, label: 'Front' },
-          { apiField: rightApiField, label: 'Back' },
+          { apiField: leftApiField, label: t('front') },
+          { apiField: rightApiField, label: t('backSide') },
         ].map((side) => {
           const uploadedName = uploadedDocs[side.apiField];
           return (
@@ -344,9 +344,16 @@ const PersonalKycViewScreen: React.FC = () => {
   );
 
 
+  const statusLabel =
+    kycStatus === 'approved'
+      ? t('statusApproved')
+      : kycStatus === 'rejected'
+        ? t('statusRejected')
+        : t('statusPending');
+
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Personal KYC" showAudio={false} />
+      <AppHeader title={t('personalKycTitle')} showAudio={false} />
       <ScrollView contentContainerStyle={localStyles.container} showsVerticalScrollIndicator={false}>
 
         {loading ? (
@@ -355,29 +362,29 @@ const PersonalKycViewScreen: React.FC = () => {
           <View style={styles.form}>
             <View style={styles.infoBlock}>
               <Text style={[styles.infoText, { fontWeight: '700' }]}>
-                {`Status : ${kycStatus.toUpperCase()}`}
+                {`${t('statusLabel')} : ${statusLabel}`}
               </Text>
             </View>
             {isBlocked ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
                   {blockReason
-                    ? `Account Blocked (${blockReason}) — KYC resubmission is paused.`
-                    : 'Account Blocked — KYC resubmission is paused.'}
+                    ? `${t('accountBlockedTitle')} (${blockReason})`
+                    : t('accountBlockedTitle')}
                 </Text>
               </View>
             ) : isRejected ? (
               <View style={[styles.infoBlock, { borderColor: '#DC2626' }]}>
                 <Text style={[styles.infoText, { color: '#DC2626', fontWeight: '700' }]}>
                   {rejectionReason
-                    ? `Personal KYC Rejected\nReason: ${rejectionReason}\nEdit your mandatory details below and submit for approval.`
-                    : 'Personal KYC Rejected — Edit your details or re-upload documents below and submit for approval.'}
+                    ? `${t('personalKycRejected')}\n${t('accountBlockedReasonPrefix')} ${rejectionReason}`
+                    : t('personalKycRejectedNotice')}
                 </Text>
               </View>
             ) : isApproved ? (
               <View style={styles.infoBlock}>
                 <Text style={[styles.infoText, { fontWeight: '700' }]}>
-                  Personal KYC Approved — Details are locked and verified.
+                  {t('personalKycApprovedNotice')}
                 </Text>
               </View>
             ) : null}
@@ -389,12 +396,12 @@ const PersonalKycViewScreen: React.FC = () => {
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, aadhaarNumber: formatAadhaarInput(v) }))
               }
-              placeholder="Not provided"
+              placeholder={t('notProvided')}
               keyboardType="number-pad"
             />
 
             {!isEditable ? (
-              renderReadOnlyDualRow('Aadhaar Card Upload', 'aadhaar_front', 'aadhaar_back')
+              renderReadOnlyDualRow(t('aadhaarUpload'), 'aadhaar_front', 'aadhaar_back')
             ) : (
               <>
                 <Text style={styles.fieldLabel}>{`${t('aadhaarUpload').toUpperCase()} *`}</Text>
@@ -410,12 +417,12 @@ const PersonalKycViewScreen: React.FC = () => {
               value={identity.panNumber}
               editable={isEditable}
               onChangeText={(v) => setIdentity((c) => ({ ...c, panNumber: formatPanInput(v) }))}
-              placeholder="Not provided"
+              placeholder={t('notProvided')}
               autoCapitalize="characters"
             />
 
             {!isEditable ? (
-              renderReadOnlyDualRow('PAN Card Upload', 'pan_front', 'pan_back')
+              renderReadOnlyDualRow(t('panUpload'), 'pan_front', 'pan_back')
             ) : (
               <>
                 <Text style={styles.fieldLabel}>{`${t('panUpload').toUpperCase()} *`}</Text>
@@ -433,32 +440,32 @@ const PersonalKycViewScreen: React.FC = () => {
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, drivingLicenseNumber: v.toUpperCase() }))
               }
-              placeholder="Not provided"
+              placeholder={t('notProvided')}
               autoCapitalize="characters"
             />
 
             {!isEditable ? (
               <>
-                {renderReadOnlyDualRow('DL Upload', 'driving_license_front', 'driving_license_back')}
+                {renderReadOnlyDualRow(t('drivingLicenseUpload'), 'driving_license_front', 'driving_license_back')}
                 {uploadedDocs.fitness_certificate ? (
                   <Pressable
                     style={{ marginBottom: 10 }}
-                    onPress={() => void handleViewRemoteDoc('fitness_certificate', 'Fitness Certificate')}
+                    onPress={() => void handleViewRemoteDoc('fitness_certificate', t('fitnessCertificateUpload'))}
                     accessibilityRole="button"
                   >
                     <Text style={[styles.infoText, { textDecorationLine: 'underline' }]}>
-                      View Fitness Certificate: {uploadedDocs.fitness_certificate}
+                      {`${t('viewFitnessCertificate')}: ${uploadedDocs.fitness_certificate}`}
                     </Text>
                   </Pressable>
                 ) : null}
                 {uploadedDocs.police_noc ? (
                   <Pressable
                     style={{ marginBottom: 10 }}
-                    onPress={() => void handleViewRemoteDoc('police_noc', 'Police NOC Certificate')}
+                    onPress={() => void handleViewRemoteDoc('police_noc', t('policeNocUpload'))}
                     accessibilityRole="button"
                   >
                     <Text style={[styles.infoText, { textDecorationLine: 'underline' }]}>
-                      View Police NOC: {uploadedDocs.police_noc}
+                      {`${t('viewPoliceNoc')}: ${uploadedDocs.police_noc}`}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -506,7 +513,9 @@ const PersonalKycViewScreen: React.FC = () => {
                   <ActivityIndicator color={palette.inverseText} />
                 ) : (
                   <Text style={styles.continueButtonText}>
-                    {isRejected || isResubmitting ? 'SUBMIT FOR APPROVAL' : 'SAVE KYC'}
+                    {isRejected || isResubmitting
+                      ? t('submitForApproval').toUpperCase()
+                      : t('saveKyc')}
                   </Text>
                 )}
               </Pressable>
@@ -535,7 +544,7 @@ const PersonalKycViewScreen: React.FC = () => {
             ]}
           >
             <Text style={[styles.languageTitle, { textAlign: 'center', marginBottom: 10 }]}>
-              Submitted!
+              {t('submittedTitle')}
             </Text>
             <Text
               style={[
@@ -543,7 +552,7 @@ const PersonalKycViewScreen: React.FC = () => {
                 { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
               ]}
             >
-              Your personal KYC details have been submitted for approval.
+              {t('personalKycSubmittedBody')}
             </Text>
             <Pressable
               style={({ pressed }) => [

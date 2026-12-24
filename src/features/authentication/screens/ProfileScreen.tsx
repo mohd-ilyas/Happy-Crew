@@ -6,6 +6,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
+import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest } from '../../../services/api';
@@ -60,6 +61,7 @@ const BottomIcon: React.FC<{
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
   const { form, setForm, crewId: contextCrewId, setCrewId: setContextCrewId, setIdentity, setBank, setServiceOption, setServiceTier, setVehicleCategory, resetAllSignUp } = useSignUp();
@@ -67,7 +69,7 @@ const ProfileScreen: React.FC = () => {
   const [crewId, setCrewId] = useState(contextCrewId);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [noVehicleAdded, setNoVehicleAdded] = useState(false);
-  const [incompleteSteps, setIncompleteSteps] = useState<{ label: string; route: 'KycDetails' | 'BankDetails' }[]>([]);
+  const [incompleteSteps, setIncompleteSteps] = useState<{ labelKey: 'completePersonalKyc' | 'completeBankKyc'; route: 'KycDetails' | 'BankDetails' }[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -110,9 +112,9 @@ const ProfileScreen: React.FC = () => {
             setCrewId(driver.crewId);
             setContextCrewId(driver.crewId);
           }
-          const missing: { label: string; route: 'KycDetails' | 'BankDetails' }[] = [];
-          if (!driver.kyc) missing.push({ label: 'Complete Personal KYC', route: 'KycDetails' });
-          if (!driver.bank) missing.push({ label: 'Complete Bank Account KYC', route: 'BankDetails' });
+          const missing: { labelKey: 'completePersonalKyc' | 'completeBankKyc'; route: 'KycDetails' | 'BankDetails' }[] = [];
+          if (!driver.kyc) missing.push({ labelKey: 'completePersonalKyc', route: 'KycDetails' });
+          if (!driver.bank) missing.push({ labelKey: 'completeBankKyc', route: 'BankDetails' });
           setIncompleteSteps(missing);
           const hasVehicle = (driver.vehicles && driver.vehicles.length > 0) || Boolean(driver.vehicle);
           setNoVehicleAdded(!hasVehicle);
@@ -168,17 +170,17 @@ const ProfileScreen: React.FC = () => {
     }, [setBank, setContextCrewId, setForm, setIdentity, setServiceOption, setServiceTier, setVehicleCategory]),
   );
 
- const menu = [
-    'Wallet',
-    'History',
-    'KYC',
-    'Customer Support',
-    'Help',
-    'Announcements',
-    'Settings',
-    'Terms & Conditions',
-    'About',
-  ];
+  const menu = [
+    { key: 'Wallet', label: t('menuWallet') },
+    { key: 'History', label: t('menuHistory') },
+    { key: 'KYC', label: t('menuKyc') },
+    { key: 'Customer Support', label: t('menuCustomerSupport') },
+    { key: 'Help', label: t('menuHelp') },
+    { key: 'Announcements', label: t('menuAnnouncements') },
+    { key: 'Settings', label: t('menuSettings') },
+    { key: 'Terms & Conditions', label: t('termsHeading') },
+    { key: 'About', label: t('menuAbout') },
+  ] as const;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
@@ -208,12 +210,14 @@ const ProfileScreen: React.FC = () => {
           <View style={styles.profileDetails}>
             <Text style={[styles.profileName, { color: palette.text }]}>{driverName || ' '}</Text>
             <Text style={[styles.profileMeta, { color: palette.mutedText }]}>
-              No ratings yet
+              {t('noRatingsYet')}
             </Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
-            <Text style={[styles.crewIdLabel, { color: palette.text }]}>CREW ID</Text>
-            <Text style={[styles.crewIdValue, { color: palette.mutedText }]}>{crewId || 'Not available'}</Text>
+            <Text style={[styles.crewIdLabel, { color: palette.text }]}>{t('crewIdLabel')}</Text>
+            <Text style={[styles.crewIdValue, { color: palette.mutedText }]}>
+              {crewId || t('notAvailable')}
+            </Text>
           </View>
         </Pressable>
         {incompleteSteps.length > 0 || noVehicleAdded ? (
@@ -226,7 +230,7 @@ const ProfileScreen: React.FC = () => {
                 accessibilityRole="button"
               >
                 <Text style={[styles.incompleteLink, { color: palette.text }]}>
-                  • {stepItem.label} →
+                  • {t(stepItem.labelKey)} →
                 </Text>
               </Pressable>
             ))}
@@ -237,7 +241,7 @@ const ProfileScreen: React.FC = () => {
                 accessibilityRole="button"
               >
                 <Text style={[styles.incompleteLink, { color: palette.text }]}>
-                  No vehicle added yet. Tap KYC and in Manage Vehicles add your vehicle.
+                  {t('noVehicleAddedBanner')}
                 </Text>
               </Pressable>
             ) : null}
@@ -245,20 +249,20 @@ const ProfileScreen: React.FC = () => {
         ) : null}
         {menu.map((item) => (
           <Pressable
-            key={item}
+            key={item.key}
             style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
             onPress={() => {
-              if (item === 'Settings') navigation.navigate('Settings');
-              else if (item === 'Help' || item === 'Customer Support') navigation.navigate('Help');
-              else if (item === 'Terms & Conditions') navigation.navigate('Terms');
-              else if (item === 'KYC') navigation.navigate('KycHub');
-              else if (item === 'Wallet' || item === 'History') {
-                navigation.navigate('FeaturePlaceholder', { title: item });
+              if (item.key === 'Settings') navigation.navigate('Settings');
+              else if (item.key === 'Help' || item.key === 'Customer Support') navigation.navigate('Help');
+              else if (item.key === 'Terms & Conditions') navigation.navigate('Terms');
+              else if (item.key === 'KYC') navigation.navigate('KycHub');
+              else if (item.key === 'Wallet' || item.key === 'History') {
+                navigation.navigate('FeaturePlaceholder', { title: item.label });
               }
             }}
             accessibilityRole="button"
           >
-            <Text style={[styles.menuText, { color: palette.text }]}>{item}</Text>
+            <Text style={[styles.menuText, { color: palette.text }]}>{item.label}</Text>
           </Pressable>
         ))}
         <Pressable
@@ -270,7 +274,7 @@ const ProfileScreen: React.FC = () => {
           }}
           accessibilityRole="button"
         >
-          <Text style={[styles.menuText, { color: palette.text }]}>Logout</Text>
+          <Text style={[styles.menuText, { color: palette.text }]}>{t('logout')}</Text>
         </Pressable>
       </ScrollView>
 
@@ -304,7 +308,7 @@ const ProfileScreen: React.FC = () => {
           </Pressable>
         </View>
         <Text style={[styles.footer, { color: palette.text }]}>
-          {'\u00A9'} All Rights Reserved with EvoRES Technology LLP
+          {'\u00A9'} {t('companyFooterLlp')}
         </Text>
       </View>
     </SafeAreaView>

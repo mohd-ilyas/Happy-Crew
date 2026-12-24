@@ -5,6 +5,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
+import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -13,18 +14,19 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'KycHub'>;
 
 const KycHubScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
 
   const items: { label: string; route: 'PersonalKycView' | 'ManageVehicles' | 'BankKycView' }[] = [
-    { label: 'Personal KYC', route: 'PersonalKycView' },
-    { label: 'Manage Vehicles & KYC', route: 'ManageVehicles' },
-    { label: 'Bank Account KYC', route: 'BankKycView' },
+    { label: t('personalKycTitle'), route: 'PersonalKycView' },
+    { label: t('manageVehiclesAndKyc'), route: 'ManageVehicles' },
+    { label: t('bankAccountKycTitle'), route: 'BankKycView' },
   ];
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="KYC" showAudio={false} />
+      <AppHeader title={t('kycTitle')} showAudio={false} />
 
       <View style={styles.body}>
         {items.map((item) => (
@@ -44,7 +46,7 @@ const KycHubScreen: React.FC = () => {
       </View>
 
       <Text style={[styles.footer, { color: palette.mutedText }]}>
-        © All Rights Reserved with EvoRES Technology LLP
+        © {t('companyFooterLlp')}
       </Text>
     </ScreenContainer>
   );

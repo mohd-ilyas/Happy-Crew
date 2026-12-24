@@ -102,9 +102,9 @@ const ForgotPasswordScreen: React.FC = () => {
             <Text style={s.backText}>← {t('back')}</Text>
           </Pressable>
 
-          <Text style={s.title}>Forgot Password?</Text>
+          <Text style={s.title}>{t('forgotPasswordHeading')}</Text>
           <Text style={s.subtitle}>
-            Choose how you would like to receive your verification code.
+            {t('forgotPasswordSubtitle')}
           </Text>
 
           <View style={s.optionList}>
@@ -121,8 +121,8 @@ const ForgotPasswordScreen: React.FC = () => {
                 {channel === 'mobile' ? <View style={s.radioInner} /> : null}
               </View>
               <View style={s.optionTextWrap}>
-                <Text style={s.optionTitle}>Registered Mobile Number</Text>
-                <Text style={s.optionHint}>Receive a 6-digit SMS OTP on +91 mobile</Text>
+                <Text style={s.optionTitle}>{t('registeredMobileLabel')}</Text>
+                <Text style={s.optionHint}>{t('registeredMobileHint')}</Text>
               </View>
             </Pressable>
 
@@ -139,15 +139,15 @@ const ForgotPasswordScreen: React.FC = () => {
                 {channel === 'email' ? <View style={s.radioInner} /> : null}
               </View>
               <View style={s.optionTextWrap}>
-                <Text style={s.optionTitle}>Registered Email Address</Text>
-                <Text style={s.optionHint}>Receive a 6-digit verification code via email</Text>
+                <Text style={s.optionTitle}>{t('registeredEmailLabel')}</Text>
+                <Text style={s.optionHint}>{t('registeredEmailHint')}</Text>
               </View>
             </Pressable>
           </View>
 
           {channel === 'mobile' ? (
             <View style={s.fieldGroup}>
-              <Text style={s.label}>REGISTERED MOBILE NUMBER</Text>
+              <Text style={s.label}>{t('registeredMobileLabel').toUpperCase()}</Text>
               <View style={s.mobileRow}>
                 <View style={s.countryBox}>
                   <Text style={s.countryText}>+91</Text>
@@ -170,7 +170,7 @@ const ForgotPasswordScreen: React.FC = () => {
             </View>
           ) : (
             <View style={s.fieldGroup}>
-              <Text style={s.label}>REGISTERED EMAIL ADDRESS</Text>
+              <Text style={s.label}>{t('registeredEmailLabel').toUpperCase()}</Text>
               <TextInput
                 style={s.emailInput}
                 value={email}

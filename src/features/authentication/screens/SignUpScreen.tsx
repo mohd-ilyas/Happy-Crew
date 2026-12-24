@@ -26,6 +26,7 @@ import {
   FormField,
   FormValues,
   Gender,
+  KNOWN_LANGUAGE_LABEL_KEYS,
   KNOWN_LANGUAGE_OPTIONS,
   OtpTarget,
   signUpStyles,
@@ -87,9 +88,16 @@ const SignUpScreen: React.FC = () => {
   const selectedKnownLanguages = form.languages
     ? form.languages.split(',').map((language) => language.trim()).filter(Boolean)
     : [];
-  const filteredKnownLanguages = KNOWN_LANGUAGE_OPTIONS.filter((language) =>
-    language.toLowerCase().includes(knownLanguageSearch.trim().toLowerCase()),
-  );
+  const getKnownLanguageLabel = (language: string) =>
+    KNOWN_LANGUAGE_LABEL_KEYS[language] ? t(KNOWN_LANGUAGE_LABEL_KEYS[language]) : language;
+  const filteredKnownLanguages = KNOWN_LANGUAGE_OPTIONS.filter((language) => {
+    const query = knownLanguageSearch.trim().toLowerCase();
+    if (!query) return true;
+    return (
+      language.toLowerCase().includes(query) ||
+      getKnownLanguageLabel(language).toLowerCase().includes(query)
+    );
+  });
   const mobileHasTenDigits = /^\d{10}$/.test(form.mobile);
   const hasEmailInput = Boolean(form.gmail.trim());
   const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.gmail.trim());
@@ -557,28 +565,28 @@ const SignUpScreen: React.FC = () => {
     if (!isComplete || !gender) {
       setSubmitMessage('');
       const missingLabels: Record<string, string> = {
-        fullName: 'Full Name (min 3 letters)',
-        mobile: '10-digit Mobile Number',
-        username: 'Username (min 4 characters)',
-        password: 'Password (min 6 characters)',
-        confirmPassword: 'Confirm Password',
-        dob: 'Date of Birth (18+)',
-        gender: 'Gender',
-        languages: 'Languages Known',
-        gmail: 'Valid Gmail',
+        fullName: t('fullName'),
+        mobile: t('mobileNumber'),
+        username: t('username'),
+        password: t('password'),
+        confirmPassword: t('confirmPassword'),
+        dob: t('dateOfBirth'),
+        gender: t('yourGender'),
+        languages: t('languagesKnown'),
+        gmail: t('gmailOptional'),
       };
       const missed = Object.keys(nextErrors).map((k) => missingLabels[k] ?? k);
-      showAlert('Missing Details', `Please check:\n• ${missed.join('\n• ')}`);
+      showAlert(t('missingDetailsTitle'), `${t('pleaseCheckPrefix')}\n• ${missed.join('\n• ')}`);
       return;
     }
 
     if (!registeredInThisFlow && (!mobileVerified || !mobileVerificationToken)) {
-      showAlert('Mobile Verification Required', t('mobileVerificationRequired'));
+      showAlert(t('missingDetailsTitle'), t('mobileVerificationRequired'));
       return;
     }
 
     if (!registeredInThisFlow && hasEmailInput && (!emailVerified || !emailVerificationToken)) {
-      showAlert('Email Verification Required', t('emailVerificationRequired'));
+      showAlert(t('missingDetailsTitle'), t('emailVerificationRequired'));
       return;
     }
 
@@ -714,7 +722,7 @@ const SignUpScreen: React.FC = () => {
                   numberOfLines={1}
                   style={[styles.otpButtonText, mobileVerified && { color: '#FFFFFF' }]}
                 >
-                  {mobileVerified ? '✓ Verified' : t('getOtp').toUpperCase()}
+                  {mobileVerified ? t('verifiedBadge') : t('getOtp').toUpperCase()}
                 </Text>
               )}
             </Pressable>
@@ -787,7 +795,7 @@ const SignUpScreen: React.FC = () => {
                   numberOfLines={1}
                   style={[styles.otpButtonText, emailVerified && { color: '#FFFFFF' }]}
                 >
-                  {emailVerified ? '✓ Verified' : t('getOtp').toUpperCase()}
+                  {emailVerified ? t('verifiedBadge') : t('getOtp').toUpperCase()}
                 </Text>
               )}
             </Pressable>
@@ -1007,11 +1015,13 @@ const SignUpScreen: React.FC = () => {
                 <View style={styles.inlineLanguageChips}>
                   {selectedKnownLanguages.map((language) => (
                     <View key={language} style={styles.inlineLanguageChip}>
-                      <Text style={styles.inlineLanguageChipText}>{language}</Text>
+                      <Text style={styles.inlineLanguageChipText}>
+                        {getKnownLanguageLabel(language)}
+                      </Text>
                       <Pressable
                         onPress={() => toggleKnownLanguage(language)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Remove ${language}`}
+                        accessibilityLabel={`Remove ${getKnownLanguageLabel(language)}`}
                       >
                         <Text style={styles.inlineLanguageChipRemove}>×</Text>
                       </Pressable>
@@ -1080,7 +1090,7 @@ const SignUpScreen: React.FC = () => {
               termsAccepted && { color: '#16803C' },
             ]}
           >
-            {termsAccepted ? 'ACCEPTED ✓' : 'READ & ACCEPT '}
+            {termsAccepted ? t('termsAcceptedBadge') : t('termsReadAndAccept')}
           </Text>
         </Pressable>
 
@@ -1123,11 +1133,11 @@ const SignUpScreen: React.FC = () => {
               <View style={styles.modalChipRow}>
                 {selectedKnownLanguages.map((language) => (
                   <View key={language} style={styles.modalChip}>
-                    <Text style={styles.modalChipText}>{language}</Text>
+                    <Text style={styles.modalChipText}>{getKnownLanguageLabel(language)}</Text>
                     <Pressable
                       onPress={() => toggleKnownLanguage(language)}
                       accessibilityRole="button"
-                      accessibilityLabel={`Remove ${language}`}
+                      accessibilityLabel={`Remove ${getKnownLanguageLabel(language)}`}
                     >
                       <Text style={styles.modalChipRemove}>×</Text>
                     </Pressable>
@@ -1138,7 +1148,7 @@ const SignUpScreen: React.FC = () => {
                   onPress={() => updateField('languages', '')}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.clearLanguagesText}>Clear all ×</Text>
+                  <Text style={styles.clearLanguagesText}>{`${t('clearAll')} ×`}</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -1146,7 +1156,7 @@ const SignUpScreen: React.FC = () => {
               style={styles.languageSearchInput}
               value={knownLanguageSearch}
               onChangeText={setKnownLanguageSearch}
-              placeholder="Search language"
+              placeholder={t('searchLanguage')}
               placeholderTextColor="#777777"
               autoCorrect={false}
             />
@@ -1161,13 +1171,13 @@ const SignUpScreen: React.FC = () => {
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: selected }}
                   >
-                    <Text style={styles.languageName}>{language}</Text>
+                    <Text style={styles.languageName}>{getKnownLanguageLabel(language)}</Text>
                     {selected ? <Text style={styles.languageTick}>✓</Text> : null}
                   </Pressable>
                 );
               })}
               {filteredKnownLanguages.length === 0 ? (
-                <Text style={styles.noOptionsText}>No options</Text>
+                <Text style={styles.noOptionsText}>{t('noOptions')}</Text>
               ) : null}
             </ScrollView>
             <Pressable
@@ -1203,7 +1213,7 @@ const SignUpScreen: React.FC = () => {
             ]}
           >
             <Text style={[styles.languageTitle, { textAlign: 'center', marginBottom: 10 }]}>
-              Congratulations!
+              {t('accountCreatedTitle')}
             </Text>
             <Text
               style={[
@@ -1211,7 +1221,7 @@ const SignUpScreen: React.FC = () => {
                 { textAlign: 'center', lineHeight: 20, marginBottom: 22 },
               ]}
             >
-              Your account has been successfully created.{'\n'}You can log in with your credentials later.
+              {t('accountCreatedBody')}
             </Text>
             <Pressable
               style={({ pressed }) => [

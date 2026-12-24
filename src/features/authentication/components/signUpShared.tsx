@@ -224,6 +224,20 @@ export const KNOWN_LANGUAGE_OPTIONS = [
   'Urdu',
 ] as const;
 
+export const KNOWN_LANGUAGE_LABEL_KEYS: Record<string, TranslationKey> = {
+  English: 'knownLangEnglish',
+  Hindi: 'knownLangHindi',
+  Telugu: 'knownLangTelugu',
+  Tamil: 'knownLangTamil',
+  Kannada: 'knownLangKannada',
+  Malayalam: 'knownLangMalayalam',
+  Marathi: 'knownLangMarathi',
+  Bengali: 'knownLangBengali',
+  Gujarati: 'knownLangGujarati',
+  Punjabi: 'knownLangPunjabi',
+  Urdu: 'knownLangUrdu',
+};
+
 export const INDIAN_STATES_AND_UTS = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa',
   'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala',
@@ -929,7 +943,8 @@ export const signUpStyles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     columnGap: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
   continueButtonText: {
     color: WHITE,
@@ -1088,6 +1103,7 @@ export const signUpStyles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 12,
+    marginBottom: 8,
     gap: 6,
   },
   modalChip: {

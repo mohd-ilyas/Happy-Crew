@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import { AudioButton, BackButton } from '../icons/HeaderIcons';
+import { useLang } from '../../context/LangContext';
 import { useTheme } from '../../context/ThemeContext';
 
 interface AppHeaderProps {
@@ -19,6 +20,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   showAudio = true,
 }) => {
   const navigation = useNavigation();
+  const { lang } = useLang();
   const { palette } = useTheme();
 
   const handleBack = () => {
@@ -35,7 +37,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     <View style={[styles.header, { backgroundColor: palette.inverseBackground }]}>
       <View style={styles.left}>
         {showBack ? <BackButton onPress={handleBack} accessibilityLabel="Back" /> : null}
-        <Text style={[styles.title, { color: palette.inverseText }]} numberOfLines={1}>
+        <Text
+          style={[styles.title, { color: palette.inverseText }, lang === 'te' && { fontSize: 18 }]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
       </View>

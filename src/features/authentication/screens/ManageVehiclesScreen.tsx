@@ -5,6 +5,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
+import { TranslationKey } from '../../../localization';
+import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
@@ -68,11 +70,11 @@ function formatIsoToDdMmYyyy(iso?: string | null): string {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  two_wheeler: '2 Wheeler',
-  three_wheeler: '3 Wheeler',
-  four_wheeler: '4 Wheeler',
-  passenger_goods_auto: 'Passenger / Goods Auto',
+const CATEGORY_LABEL_KEYS: Record<string, TranslationKey> = {
+  two_wheeler: 'serviceTwoWheelerCard',
+  three_wheeler: 'serviceThreeWheelerCard',
+  four_wheeler: 'serviceFourWheelerCard',
+  passenger_goods_auto: 'autoType',
 };
 
 const CATEGORY_TO_FRONT: Record<string, VehicleCategory> = {
@@ -90,6 +92,7 @@ const OWNERSHIP_TO_FRONT: Record<string, OwnershipType> = {
 
 const ManageVehiclesScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
   const {
@@ -243,15 +246,15 @@ const ManageVehiclesScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Manage Vehicle & KYC" showAudio={false} />
+      <AppHeader title={t('manageVehicleAndKycTitle')} showAudio={false} />
 
       <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 20 }}>
         {isBlocked ? (
           <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 12 }}>
             <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
               {blockReason
-                ? `Account Blocked (${blockReason}) — Adding or resubmitting vehicles is paused.`
-                : 'Account Blocked — Adding or resubmitting vehicles is paused.'}
+                ? `${t('accountBlockedReasonPrefix')} ${blockReason} — ${t('accountBlockedBody')}`
+                : t('accountBlockedBody')}
             </Text>
           </View>
         ) : null}
@@ -264,16 +267,19 @@ const ManageVehiclesScreen: React.FC = () => {
             const canDelete = !isBlocked && (status === 'approved' || status === 'rejected');
             const statusLabel =
               status === 'approved'
-                ? 'APPROVED'
+                ? t('statusApproved')
                 : status === 'rejected'
-                  ? 'REJECTED — TAP TO RESUBMIT'
-                  : 'PENDING';
+                  ? t('rejectedTapToResubmit')
+                  : t('statusPending');
             const statusColor =
               status === 'approved'
                 ? '#16A34A'
                 : status === 'rejected'
                   ? '#DC2626'
                   : palette.mutedText;
+            const categoryLabel = CATEGORY_LABEL_KEYS[item.category]
+              ? t(CATEGORY_LABEL_KEYS[item.category])
+              : item.category;
 
             return (
               <View
@@ -289,14 +295,14 @@ const ManageVehiclesScreen: React.FC = () => {
                   accessibilityRole="button"
                 >
                   <Text style={[styles.vehicleCardText, { color: palette.text }]}>
-                    Vehicle {displayNumber} [{CATEGORY_LABELS[item.category] ?? item.category}]
+                    {`${t('vehicleLabel')} ${displayNumber} [${categoryLabel}]`}
                   </Text>
                   <Text style={[styles.statusBadgeText, { color: statusColor }]}>
                     {statusLabel}
                   </Text>
                   {status === 'rejected' && item.rejectionReason ? (
                     <Text style={{ color: '#DC2626', fontSize: 12, marginTop: 4 }}>
-                      {`Reason: ${item.rejectionReason}`}
+                      {`${t('accountBlockedReasonPrefix')} ${item.rejectionReason}`}
                     </Text>
                   ) : null}
                 </Pressable>
@@ -320,7 +326,7 @@ const ManageVehiclesScreen: React.FC = () => {
           })
         ) : (
           <Text style={[styles.emptyText, { color: palette.mutedText }]}>
-            No vehicle added yet. Tap Add Vehicle below to register your vehicle.
+            {t('noVehiclesAdded')}
           </Text>
         )}
         {deleteError ? (
@@ -344,7 +350,9 @@ const ManageVehiclesScreen: React.FC = () => {
             <Text style={[styles.modalBody, { color: palette.mutedText }]}>
               {vehicleToDelete
                 ? `Are you sure you want to delete Vehicle ${vehicleToDelete.index} [${
-                    CATEGORY_LABELS[vehicleToDelete.item.category] ?? vehicleToDelete.item.category
+                    CATEGORY_LABEL_KEYS[vehicleToDelete.item.category]
+                      ? t(CATEGORY_LABEL_KEYS[vehicleToDelete.item.category])
+                      : vehicleToDelete.item.category
                   }]?`
                 : ''}
             </Text>
@@ -359,7 +367,7 @@ const ManageVehiclesScreen: React.FC = () => {
                 disabled={deleting}
                 accessibilityRole="button"
               >
-                <Text style={[styles.modalBtnText, { color: palette.text }]}>Cancel</Text>
+                <Text style={[styles.modalBtnText, { color: palette.text }]}>{t('cancel')}</Text>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [
@@ -393,7 +401,7 @@ const ManageVehiclesScreen: React.FC = () => {
         disabled={isBlocked}
         accessibilityRole="button"
       >
-        <Text style={[styles.addButtonText, { color: palette.text }]}>Add Vehicle</Text>
+        <Text style={[styles.addButtonText, { color: palette.text }]}>{t('addVehicle')}</Text>
       </Pressable>
     </ScreenContainer>
   );

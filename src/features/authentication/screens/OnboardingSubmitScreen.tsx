@@ -73,10 +73,10 @@ const OnboardingSubmitScreen: React.FC = () => {
 
   const missingItems: string[] = [];
   if (driver) {
-    if (!driver.kyc) missingItems.push('KYC Details (Step 2)');
-    if (!driver.bank) missingItems.push('Bank Details (Step 3)');
-    if (!driver.serviceOption) missingItems.push('Service Selection (Step 4)');
-    if (!driver.vehicle) missingItems.push('Vehicle Details (Step 5)');
+    if (!driver.kyc) missingItems.push(t('kycStepSummary'));
+    if (!driver.bank) missingItems.push(t('bankStepSummary'));
+    if (!driver.serviceOption) missingItems.push(t('serviceStepSummary'));
+    if (!driver.vehicle) missingItems.push(t('vehicleStepSummary'));
   }
 
   const audioGateBlocked = Boolean(
@@ -197,7 +197,7 @@ const OnboardingSubmitScreen: React.FC = () => {
             {missingItems.length > 0 ? (
               <>
                 <Text style={[styles.infoText, { fontWeight: '700', marginBottom: 4 }]}>
-                  Incomplete / Pending Items:
+                  {t('incompletePendingItems')}
                 </Text>
                 {missingItems.map((item) => (
                   <Text key={item} style={styles.infoText}>
@@ -206,7 +206,7 @@ const OnboardingSubmitScreen: React.FC = () => {
                 ))}
               </>
             ) : (
-              <Text style={styles.successText}>All onboarding steps are complete.</Text>
+              <Text style={styles.successText}>{t('allOnboardingComplete')}</Text>
             )}
           </View>
         ) : null}
@@ -224,7 +224,7 @@ const OnboardingSubmitScreen: React.FC = () => {
           {submitting ? (
             <ActivityIndicator color={palette.inverseText} />
           ) : (
-            <Text style={styles.continueButtonText}>FINISH REGISTRATION</Text>
+            <Text style={styles.continueButtonText}>{t('finishRegistration').toUpperCase()}</Text>
           )}
         </Pressable>
         {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}

@@ -141,7 +141,7 @@ const LoginScreen: React.FC = () => {
   const handleGetLoginOtp = async () => {
     if (otpSending) return;
     if (!/^[6-9]\d{9}$/.test(mobile)) {
-      showAlert('Invalid Mobile Number', t('validationMobile'));
+      showAlert(t('invalidMobileTitle'), t('validationMobile'));
       return;
     }
 
@@ -199,7 +199,7 @@ const LoginScreen: React.FC = () => {
 
 
       if (authError || !data.user || !data.session?.access_token) {
-        showAlert('Login Failed', 'Incorrect username or password');
+        showAlert(t('loginFailedTitle'), 'Incorrect username or password');
         return;
       }
 
@@ -295,9 +295,13 @@ const LoginScreen: React.FC = () => {
                   style={[
                     styles.logoText,
                     isCompactWidth && { fontSize: 25, lineHeight: 27 },
+                    lang === 'te' && {
+                      fontSize: isCompactWidth ? 22 : 24,
+                      lineHeight: isCompactWidth ? 30 : 33,
+                    },
                   ]}
                 >
-                  Happy{`\n`}Crew
+                  {t('brandLogoLines')}
                 </Text>
               </View>
               <Text style={styles.tagline}>{t('tagline').toUpperCase()}</Text>
@@ -403,7 +407,7 @@ const LoginScreen: React.FC = () => {
                 accessibilityLabel={t('login')}
               >
                 <Text style={styles.loginButtonText}>
-                  {loading ? 'LOGGING IN...' : t('login').toUpperCase()}
+                  {loading ? t('loggingIn').toUpperCase() : t('login').toUpperCase()}
                 </Text>
               </Pressable>
 
@@ -567,6 +571,10 @@ const baseStyles = StyleSheet.create({
     lineHeight: 29,
     fontWeight: '800',
     textAlign: 'center',
+  },
+  logoTextTelugu: {
+    fontSize: 24,
+    lineHeight: 33,
   },
   tagline: {
     marginTop: 10,

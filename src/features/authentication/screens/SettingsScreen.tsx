@@ -18,7 +18,7 @@ const SettingsScreen: React.FC = () => {
 
   return (
     <ScreenContainer style={styles.screen}>
-      <AppHeader title="Settings" showAudio={false} />
+      <AppHeader title={t('settingsTitle')} showAudio={false} />
 
       <ScrollView
         style={styles.scrollView}
@@ -33,9 +33,9 @@ const SettingsScreen: React.FC = () => {
             ]}
           >
             <View style={styles.cardText}>
-              <Text style={[styles.cardTitle, { color: palette.text }]}>Theme</Text>
+              <Text style={[styles.cardTitle, { color: palette.text }]}>{t('themeLabel')}</Text>
               <Text style={[styles.cardSubtitle, { color: palette.mutedText }]}>
-                {mode === 'dark' ? 'Dark theme enabled' : 'Light theme enabled'}
+                {mode === 'dark' ? t('darkThemeEnabled') : t('lightThemeEnabled')}
               </Text>
             </View>
             <Pressable
@@ -50,7 +50,7 @@ const SettingsScreen: React.FC = () => {
               accessibilityLabel={t(mode === 'light' ? 'switchToDarkTheme' : 'switchToLightTheme')}
             >
               <Text style={[styles.actionChipText, { color: palette.inverseText }]}>
-                {mode === 'dark' ? 'DARK' : 'LIGHT'}
+                {mode === 'dark' ? t('themeDarkLabel') : t('themeLightLabel')}
               </Text>
             </Pressable>
           </View>
@@ -62,7 +62,7 @@ const SettingsScreen: React.FC = () => {
             ]}
           >
             <View style={styles.cardText}>
-              <Text style={[styles.cardTitle, { color: palette.text }]}>App Language</Text>
+              <Text style={[styles.cardTitle, { color: palette.text }]}>{t('appLanguage')}</Text>
               <Text style={[styles.cardSubtitle, { color: palette.mutedText }]}>
                 {currentLanguageName}
               </Text>
@@ -97,13 +97,13 @@ const SettingsScreen: React.FC = () => {
             ]}
             onPress={() => {}}
             accessibilityRole="button"
-            accessibilityLabel="Delete Account"
+            accessibilityLabel={t('deleteAccount')}
           >
-            <Text style={styles.deleteButtonText}>DELETE ACCOUNT</Text>
+            <Text style={styles.deleteButtonText}>{t('deleteAccount')}</Text>
           </Pressable>
 
           <Text style={[styles.footer, { color: palette.mutedText }]}>
-            {'\u00A9'} All Rights Reserved with EvoRES Technology LLP
+            {'\u00A9'} {t('companyFooterLlp')}
           </Text>
         </View>
       </ScrollView>

@@ -176,7 +176,9 @@ const OtpVerifyScreen: React.FC = () => {
       >
         <View style={s.topContent}>
           <Text style={s.title}>{t('verifyOtp')}</Text>
-          <Text style={s.subtitle}>{`Enter the 6-digit code sent to +91 ${mobile}`}</Text>
+          <Text style={s.subtitle}>
+            {t('otpSentToMobilePrefix').replace('{mobile}', mobile)}
+          </Text>
 
           {/* 6-Digit OTP Boxes */}
           <Pressable
@@ -238,7 +240,7 @@ const OtpVerifyScreen: React.FC = () => {
                 accessibilityLabel={t('resendOtp')}
               >
                 <Text style={s.resendText}>
-                  {resending ? 'Sending...' : t('resendOtp')}
+                  {resending ? t('sending') : t('resendOtp')}
                 </Text>
               </Pressable>
             )}
@@ -258,12 +260,12 @@ const OtpVerifyScreen: React.FC = () => {
             {verifying ? (
               <ActivityIndicator color={palette.inverseText} />
             ) : (
-              <Text style={s.verifyBtnText}>Continue  →</Text>
+              <Text style={s.verifyBtnText}>{`${t('continue')}  →`}</Text>
             )}
           </Pressable>
 
           <View style={s.footer}>
-            <Text style={s.footerText}>All Rights Reserved with EvoRES Technology</Text>
+            <Text style={s.footerText}>{t('companyFooter')}</Text>
           </View>
         </View>
       </ScrollView>

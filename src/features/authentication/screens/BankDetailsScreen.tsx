@@ -113,17 +113,17 @@ const BankDetailsScreen: React.FC = () => {
           label={`${t('ifscCode')} *`}
           value={bank.ifscCode}
           onChangeText={(value) => updateBank('ifscCode', value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))}
-          placeholder="e.g. SBIN0001234"
+          placeholder={t('ifscPlaceholder')}
           autoCapitalize="characters"
           maxLength={11}
           error={
             bank.ifscCode.length > 0 && !ifscIsValid
-              ? 'Invalid IFSC format. Example: SBIN0001234'
+              ? t('ifscInvalidError')
               : undefined
           }
         />
         <Text style={styles.otpNotice}>
-          IFSC format: e.g. SBIN0001234 (4 letters + 0 + 6 alphanumeric characters)
+          {t('ifscFormatHint')}
         </Text>
         <FormField
           label={`${t('branchName')} *`}

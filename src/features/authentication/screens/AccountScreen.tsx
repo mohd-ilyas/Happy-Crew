@@ -18,6 +18,7 @@ import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
+import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest, requireSessionToken } from '../../../services/api';
@@ -53,6 +54,7 @@ const AccountField: React.FC<AccountFieldProps> = ({
   placeholder = 'Not provided',
   onChangeText,
 }) => {
+  const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
   return (
@@ -63,7 +65,7 @@ const AccountField: React.FC<AccountFieldProps> = ({
         value={value}
         editable={editable}
         onChangeText={onChangeText}
-        placeholder={editable ? placeholder : 'Not provided'}
+        placeholder={editable ? placeholder : t('notProvided')}
         placeholderTextColor={palette.placeholder}
       />
     </View>
@@ -216,6 +218,7 @@ const AccountDateField: React.FC<{
 
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
   const { form, setForm, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
@@ -477,7 +480,7 @@ const AccountScreen: React.FC = () => {
       setContactVerified(true);
       setContactChangeToken(proof);
       setContactCountdown(0);
-      setContactStatus('Verified');
+      setContactStatus(t('verifiedBadge'));
     } catch (err) {
       setContactError(err instanceof Error ? err.message : 'Invalid or expired OTP.');
     } finally {
@@ -501,7 +504,7 @@ const AccountScreen: React.FC = () => {
         setProfile((prev) => ({ ...prev, mobileNumber: res.mobile }));
         setForm((prev) => ({ ...prev, mobile: res.mobile }));
         setContactModalKind(null);
-        showNotice('Success', 'Your mobile number has been updated successfully.');
+        showNotice(t('successTitle'), t('mobileUpdatedSuccess'));
       } else {
         const normalized = newContactValue.trim().toLowerCase();
         const res = await apiRequest<{ email: string }>('/api/drivers/contact/email/confirm', {
@@ -512,7 +515,7 @@ const AccountScreen: React.FC = () => {
         setProfile((prev) => ({ ...prev, email: res.email }));
         setForm((prev) => ({ ...prev, gmail: res.email }));
         setContactModalKind(null);
-        showNotice('Success', 'Your email address has been updated successfully.');
+        showNotice(t('successTitle'), t('emailUpdatedSuccess'));
       }
     } catch (err) {
       setContactError(err instanceof Error ? err.message : 'Unable to update contact.');
@@ -578,7 +581,7 @@ const AccountScreen: React.FC = () => {
           }));
         }
         setIsEditing(false);
-        setSaveNoticeText('Profile changes saved successfully.');
+        setSaveNoticeText(t('profileSavedSuccess'));
         setShowSaveNotice(true);
       } catch (err) {
         setSaveNoticeText(err instanceof Error ? err.message : 'Unable to save profile changes.');
@@ -630,7 +633,7 @@ const AccountScreen: React.FC = () => {
       setNewPassword('');
       setConfirmNewPassword('');
       setShowChangePasswordModal(false);
-      showNotice('Success', 'Password updated successfully.');
+      showNotice(t('successTitle'), t('passwordUpdatedSuccess'));
     } catch (err: any) {
       setPasswordError(err?.message ?? 'Unable to update password.');
     } finally {
@@ -656,7 +659,7 @@ const AccountScreen: React.FC = () => {
           accessibilityRole="button"
           accessibilityLabel={isEditing ? 'Save profile changes' : 'Edit profile'}
         >
-          <Text style={styles.saveText}>{isEditing ? 'SAVE' : 'EDIT'}</Text>
+          <Text style={styles.saveText}>{isEditing ? t('save').toUpperCase() : t('edit').toUpperCase()}</Text>
         </Pressable>
       </View>
 
@@ -665,8 +668,8 @@ const AccountScreen: React.FC = () => {
           <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 10, marginBottom: 12 }}>
             <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
               {blockReason
-                ? `Account Blocked (${blockReason}) — Profile editing is paused.`
-                : 'Account Blocked — Profile editing is paused.'}
+                ? `${t('accountBlockedTitle')} (${blockReason})`
+                : t('accountBlockedTitle')}
             </Text>
           </View>
         ) : null}
@@ -690,11 +693,11 @@ const AccountScreen: React.FC = () => {
           </View>
           <View style={styles.profileDetails}>
             <Text style={styles.profileName}>{profile.fullName || ' '}</Text>
-            <Text style={styles.profileMeta}>No ratings yet</Text>
+            <Text style={styles.profileMeta}>{t('noRatingsYet')}</Text>
           </View>
           <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
-            <Text style={styles.crewIdLabel}>CREW ID</Text>
-            <Text style={styles.crewIdValue}>{crewId || 'Not available'}</Text>
+            <Text style={styles.crewIdLabel}>{t('crewIdLabel')}</Text>
+            <Text style={styles.crewIdValue}>{crewId || t('notAvailable')}</Text>
           </View>
         </View>
 
@@ -705,20 +708,20 @@ const AccountScreen: React.FC = () => {
         ) : null}
 
         <AccountField
-          label="Full name as per Aadhaar"
+          label={t('fullName')}
           value={profile.fullName}
           editable={isEditing && canEditIdentityFields}
-          placeholder="Enter full name"
+          placeholder={t('enterFullName')}
           onChangeText={(value) => updateProfile('fullName', value)}
         />
         <View style={styles.field}>
-          <Text style={styles.label}>REGISTERED MOBILE NUMBER</Text>
+          <Text style={styles.label}>{t('registeredMobileLabel').toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput
               style={[styles.input, { flex: 1 }]}
               value={profile.mobileNumber}
               editable={false}
-              placeholder="Not provided"
+              placeholder={t('notProvided')}
               placeholderTextColor={palette.placeholder}
             />
             <Pressable
@@ -728,19 +731,19 @@ const AccountScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel="Edit registered mobile number"
             >
-              <Text style={styles.saveText}>EDIT</Text>
+              <Text style={styles.saveText}>{t('edit').toUpperCase()}</Text>
             </Pressable>
           </View>
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>REGISTERED EMAIL ADDRESS</Text>
+          <Text style={styles.label}>{t('registeredEmailLabel').toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput
               style={[styles.input, { flex: 1 }]}
               value={profile.email}
               editable={false}
-              placeholder="Not provided"
+              placeholder={t('notProvided')}
               placeholderTextColor={palette.placeholder}
             />
             <Pressable
@@ -750,20 +753,20 @@ const AccountScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel="Edit registered email address"
             >
-              <Text style={styles.saveText}>EDIT</Text>
+              <Text style={styles.saveText}>{t('edit').toUpperCase()}</Text>
             </Pressable>
           </View>
         </View>
         <AccountField
-          label="Username"
+          label={t('username')}
           value={profile.username}
           editable={isEditing}
-          placeholder="Enter username"
+          placeholder={t('enterUsername')}
           onChangeText={(value) => updateProfile('username', value)}
         />
 
         <View style={styles.field}>
-          <Text style={styles.label}>PASSWORD</Text>
+          <Text style={styles.label}>{t('password').toUpperCase()}</Text>
           <Pressable
             style={styles.changePasswordButton}
             onPress={() => {
@@ -771,31 +774,31 @@ const AccountScreen: React.FC = () => {
               setShowChangePasswordModal(true);
             }}
             accessibilityRole="button"
-            accessibilityLabel="Change Password"
+            accessibilityLabel={t('changePassword')}
           >
-            <Text style={styles.changePasswordText}>CHANGE PASSWORD</Text>
+            <Text style={styles.changePasswordText}>{t('changePassword').toUpperCase()}</Text>
           </Pressable>
         </View>
 
         <View style={styles.row}>
           <AccountDateField
-            label="DOB"
+            label={t('dateOfBirth')}
             value={profile.dateOfBirth}
             editable={isEditing && canEditIdentityFields}
             onChangeText={(value) => updateProfile('dateOfBirth', value)}
           />
           <View style={styles.fieldSmall}>
-            <Text style={styles.label}>AGE</Text>
+            <Text style={styles.label}>{t('age').toUpperCase()}</Text>
             <TextInput
               style={styles.input}
-              value={computedAge || 'Not available'}
+              value={computedAge || t('notAvailable')}
               editable={false}
             />
           </View>
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>YOUR GENDER</Text>
+          <Text style={styles.label}>{t('yourGender').toUpperCase()}</Text>
           <View style={styles.row}>
             {(['male', 'female'] as const).map((option) => {
               const selected = profile.gender === option;
@@ -812,7 +815,7 @@ const AccountScreen: React.FC = () => {
                   accessibilityState={{ selected }}
                 >
                   <Text style={[styles.genderText, selected && styles.genderTextSelected]}>
-                    {option === 'male' ? 'MALE' : 'FEMALE'}
+                    {option === 'male' ? t('male').toUpperCase() : t('female').toUpperCase()}
                   </Text>
                 </Pressable>
               );
@@ -821,20 +824,20 @@ const AccountScreen: React.FC = () => {
         </View>
 
         <AccountField
-          label="Languages Known"
+          label={t('languagesKnown')}
           value={profile.languagesKnown}
           editable={isEditing}
-          placeholder="Enter languages known"
+          placeholder={t('languagesKnown')}
           onChangeText={(value) => updateProfile('languagesKnown', value)}
         />
         <AccountField
-          label="Your Referral Code"
+          label={t('yourReferralCode')}
           value={crewId || profile.referralCode}
           editable={false}
-          placeholder="Not available"
+          placeholder={t('notAvailable')}
         />
 
-        <Text style={styles.footer}>© All Rights Reserved with EvoRES Technology LLP</Text>
+        <Text style={styles.footer}>© {t('companyFooterLlp')}</Text>
       </ScrollView>
 
       <Modal
@@ -849,36 +852,36 @@ const AccountScreen: React.FC = () => {
             onPress={() => setShowChangePasswordModal(false)}
           />
           <View style={styles.passwordModalCard}>
-            <Text style={styles.passwordModalTitle}>Change Password</Text>
+            <Text style={styles.passwordModalTitle}>{t('changePassword')}</Text>
 
-            <Text style={styles.label}>CURRENT PASSWORD</Text>
+            <Text style={styles.label}>{t('currentPassword').toUpperCase()}</Text>
             <TextInput
               style={[styles.input, styles.modalInput]}
               value={currentPassword}
               onChangeText={setCurrentPassword}
-              placeholder="Enter current password"
+              placeholder={t('enterCurrentPassword')}
               placeholderTextColor={palette.placeholder}
               secureTextEntry
               autoCapitalize="none"
             />
 
-            <Text style={styles.label}>NEW PASSWORD</Text>
+            <Text style={styles.label}>{t('newPasswordLabel').toUpperCase()}</Text>
             <TextInput
               style={[styles.input, styles.modalInput]}
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="Enter new password"
+              placeholder={t('enterNewPassword')}
               placeholderTextColor={palette.placeholder}
               secureTextEntry
               autoCapitalize="none"
             />
 
-            <Text style={styles.label}>CONFIRM NEW PASSWORD</Text>
+            <Text style={styles.label}>{t('confirmNewPasswordLabel').toUpperCase()}</Text>
             <TextInput
               style={[styles.input, styles.modalInput]}
               value={confirmNewPassword}
               onChangeText={setConfirmNewPassword}
-              placeholder="Re-enter new password"
+              placeholder={t('reenterNewPassword')}
               placeholderTextColor={palette.placeholder}
               secureTextEntry
               autoCapitalize="none"
@@ -892,7 +895,7 @@ const AccountScreen: React.FC = () => {
                 onPress={() => setShowChangePasswordModal(false)}
                 accessibilityRole="button"
               >
-                <Text style={styles.modalCancelText}>CANCEL</Text>
+                <Text style={styles.modalCancelText}>{t('cancel').toUpperCase()}</Text>
               </Pressable>
               <Pressable
                 style={styles.modalUpdateButton}
@@ -901,7 +904,7 @@ const AccountScreen: React.FC = () => {
                 accessibilityRole="button"
               >
                 <Text style={styles.modalUpdateText}>
-                  {savingPassword ? 'SAVING...' : 'UPDATE'}
+                  {savingPassword ? t('saving').toUpperCase() : t('update').toUpperCase()}
                 </Text>
               </Pressable>
             </View>
@@ -919,25 +922,29 @@ const AccountScreen: React.FC = () => {
           <View style={styles.passwordModalCard}>
             <Text style={styles.passwordModalTitle}>
               {contactModalKind === 'mobile'
-                ? 'Change Mobile Number'
-                : 'Change Email Address'}
+                ? t('changeMobileNumber')
+                : t('changeEmailAddress')}
             </Text>
 
             <Text style={styles.label}>
-              {contactModalKind === 'mobile' ? 'CURRENT MOBILE' : 'CURRENT EMAIL'}
+              {contactModalKind === 'mobile'
+                ? t('currentMobile').toUpperCase()
+                : t('currentEmail').toUpperCase()}
             </Text>
             <TextInput
               style={[styles.input, styles.modalInput]}
               value={
                 contactModalKind === 'mobile'
-                  ? profile.mobileNumber || 'Not provided'
-                  : profile.email || 'Not provided'
+                  ? profile.mobileNumber || t('notProvided')
+                  : profile.email || t('notProvided')
               }
               editable={false}
             />
 
             <Text style={styles.label}>
-              {contactModalKind === 'mobile' ? 'NEW MOBILE NUMBER' : 'NEW EMAIL ADDRESS'}
+              {contactModalKind === 'mobile'
+                ? t('newMobileNumber').toUpperCase()
+                : t('newEmailAddress').toUpperCase()}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 10 }}>
               <TextInput
@@ -945,7 +952,7 @@ const AccountScreen: React.FC = () => {
                 value={newContactValue}
                 onChangeText={handleNewContactInput}
                 placeholder={
-                  contactModalKind === 'mobile' ? '10-digit mobile number' : 'name@example.com'
+                  contactModalKind === 'mobile' ? t('tenDigitNumber') : 'name@example.com'
                 }
                 placeholderTextColor={palette.placeholder}
                 keyboardType={contactModalKind === 'mobile' ? 'phone-pad' : 'email-address'}
@@ -965,7 +972,7 @@ const AccountScreen: React.FC = () => {
                   <ActivityIndicator color={palette.inverseText} size="small" />
                 ) : (
                   <Text style={styles.saveText}>
-                    {contactVerified ? 'VERIFIED' : 'SEND OTP'}
+                    {contactVerified ? t('verifiedBadge') : t('sendOtp')}
                   </Text>
                 )}
               </Pressable>
@@ -973,7 +980,7 @@ const AccountScreen: React.FC = () => {
 
             {contactOtpSent && !contactVerified ? (
               <>
-                <Text style={styles.label}>ENTER 6-DIGIT OTP</Text>
+                <Text style={styles.label}>{t('enterSixDigitOtp').toUpperCase()}</Text>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                   <TextInput
                     style={[styles.input, styles.editableInput, { flex: 1 }]}
@@ -982,7 +989,7 @@ const AccountScreen: React.FC = () => {
                       setContactOtpCode(v.replace(/\D/g, '').slice(0, 6));
                       setContactError('');
                     }}
-                    placeholder="6-digit OTP"
+                    placeholder={t('sixDigitOtpPlaceholder')}
                     placeholderTextColor={palette.placeholder}
                     keyboardType="number-pad"
                     maxLength={6}
@@ -994,7 +1001,7 @@ const AccountScreen: React.FC = () => {
                     accessibilityRole="button"
                   >
                     <Text style={styles.modalUpdateText}>
-                      {contactVerifying ? 'VERIFYING...' : 'VERIFY'}
+                      {contactVerifying ? t('verifyingStatus') : t('verifyButton')}
                     </Text>
                   </Pressable>
                 </View>
@@ -1002,7 +1009,7 @@ const AccountScreen: React.FC = () => {
                 <View style={{ alignItems: 'flex-end', marginBottom: 8 }}>
                   {contactCountdown > 0 ? (
                     <Text style={{ fontSize: 11, color: palette.mutedText }}>
-                      {`Resend OTP in ${contactCountdown}s`}
+                      {t('resendOtpCountdown').replace('{seconds}', String(contactCountdown))}
                     </Text>
                   ) : (
                     <Pressable
@@ -1011,7 +1018,7 @@ const AccountScreen: React.FC = () => {
                       accessibilityRole="button"
                     >
                       <Text style={{ fontSize: 12, fontWeight: '700', color: palette.text, textDecorationLine: 'underline' }}>
-                        Resend OTP
+                        {t('resendOtp')}
                       </Text>
                     </Pressable>
                   )}
@@ -1021,7 +1028,7 @@ const AccountScreen: React.FC = () => {
 
             {contactVerified ? (
               <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534', marginBottom: 8 }}>
-                ✓ Verified
+                {t('verifiedBadge')}
               </Text>
             ) : contactStatus ? (
               <Text style={{ fontSize: 11, color: palette.mutedText, marginBottom: 8 }}>
@@ -1038,7 +1045,7 @@ const AccountScreen: React.FC = () => {
                 disabled={contactSaving}
                 accessibilityRole="button"
               >
-                <Text style={styles.modalCancelText}>CANCEL</Text>
+                <Text style={styles.modalCancelText}>{t('cancel').toUpperCase()}</Text>
               </Pressable>
               <Pressable
                 style={[
@@ -1050,7 +1057,7 @@ const AccountScreen: React.FC = () => {
                 accessibilityRole="button"
               >
                 <Text style={styles.modalUpdateText}>
-                  {contactSaving ? 'SAVING...' : 'SAVE'}
+                  {contactSaving ? t('saving').toUpperCase() : t('save').toUpperCase()}
                 </Text>
               </Pressable>
             </View>

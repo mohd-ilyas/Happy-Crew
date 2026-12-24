@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, ImageSourcePropType, Pressable, Text, View } 
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 
+import { TranslationKey } from '../../../localization';
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -22,20 +23,20 @@ type Navigation = NativeStackNavigationProp<AuthStackParamList, 'ServiceSelectio
 
 const VEHICLE_TYPE_CARDS: readonly {
   option: ServiceOption;
-  label: string;
+  labelKey: TranslationKey;
   category: VehicleCategory;
 }[] = [
-  { option: '2W', label: '2 Wheeler', category: 'twoWheeler' },
-  { option: '3W', label: '3 Wheeler', category: 'threeWheeler' },
-  { option: '4W', label: '4 Wheeler', category: 'fourWheeler' },
+  { option: '2W', labelKey: 'serviceTwoWheelerCard', category: 'twoWheeler' },
+  { option: '3W', labelKey: 'serviceThreeWheelerCard', category: 'threeWheeler' },
+  { option: '4W', labelKey: 'serviceFourWheelerCard', category: 'fourWheeler' },
 ];
 
 const FOUR_WHEELER_TIERS: readonly {
   tier: ServiceTier;
-  label: string;
+  labelKey: TranslationKey;
 }[] = [
-  { tier: 'commercialVehicle', label: 'Commercial Vehicle' },
-  { tier: 'privateVehicle', label: 'Private Vehicle' },
+  { tier: 'commercialVehicle', labelKey: 'commercialVehicleCard' },
+  { tier: 'privateVehicle', labelKey: 'privateVehicleCard' },
 ];
 
 const SERVICE_CARD_IMAGES: Record<ServiceOption | ServiceTier, ImageSourcePropType> = {
@@ -150,52 +151,58 @@ const ServiceSelectionScreen: React.FC = () => {
 
         {showFourWheelerTier ? (
           <View style={styles.driverServiceCards}>
-            {FOUR_WHEELER_TIERS.map(({ tier, label }) => (
-              <Pressable
-                key={tier}
-                style={[
-                  styles.driverServiceCard,
-                  serviceTier === tier && styles.driverServiceCardSelected,
-                ]}
-                onPress={() => {
-                  setServiceTier(tier);
-                  setVehicleStepError('');
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: serviceTier === tier }}
-                accessibilityLabel={label}
-              >
-                <ServiceCardIcon kind={tier} tintColor={palette.text} />
-                <Text style={styles.driverServiceCardText}>{label}</Text>
-              </Pressable>
-            ))}
+            {FOUR_WHEELER_TIERS.map(({ tier, labelKey }) => {
+              const label = t(labelKey);
+              return (
+                <Pressable
+                  key={tier}
+                  style={[
+                    styles.driverServiceCard,
+                    serviceTier === tier && styles.driverServiceCardSelected,
+                  ]}
+                  onPress={() => {
+                    setServiceTier(tier);
+                    setVehicleStepError('');
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: serviceTier === tier }}
+                  accessibilityLabel={label}
+                >
+                  <ServiceCardIcon kind={tier} tintColor={palette.text} />
+                  <Text style={styles.driverServiceCardText}>{label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : (
           <View style={styles.driverServiceCards}>
-            {VEHICLE_TYPE_CARDS.map(({ option, label, category }) => (
-              <Pressable
-                key={option}
-                style={[
-                  styles.driverServiceCard,
-                  serviceOption === option && styles.driverServiceCardSelected,
-                ]}
-                onPress={() => {
-                  if (serviceOption !== option) {
-                    resetVehicleDetails();
-                    setServiceTier(null);
-                  }
-                  setServiceOption(option);
-                  setVehicleCategory(category);
-                  setVehicleStepError('');
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: serviceOption === option }}
-                accessibilityLabel={label}
-              >
-                <ServiceCardIcon kind={option} tintColor={palette.text} />
-                <Text style={styles.driverServiceCardText}>{label}</Text>
-              </Pressable>
-            ))}
+            {VEHICLE_TYPE_CARDS.map(({ option, labelKey, category }) => {
+              const label = t(labelKey);
+              return (
+                <Pressable
+                  key={option}
+                  style={[
+                    styles.driverServiceCard,
+                    serviceOption === option && styles.driverServiceCardSelected,
+                  ]}
+                  onPress={() => {
+                    if (serviceOption !== option) {
+                      resetVehicleDetails();
+                      setServiceTier(null);
+                    }
+                    setServiceOption(option);
+                    setVehicleCategory(category);
+                    setVehicleStepError('');
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: serviceOption === option }}
+                  accessibilityLabel={label}
+                >
+                  <ServiceCardIcon kind={option} tintColor={palette.text} />
+                  <Text style={styles.driverServiceCardText}>{label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         )}
 

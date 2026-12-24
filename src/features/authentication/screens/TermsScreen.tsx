@@ -146,7 +146,7 @@ const TermsScreen: React.FC = () => {
               onPress={() => void loadTerms()}
               accessibilityRole="button"
             >
-              <Text style={[s.retryText, { color: palette.text }]}>RETRY</Text>
+              <Text style={[s.retryText, { color: palette.text }]}>{t('retry').toUpperCase()}</Text>
             </Pressable>
           </View>
         ) : (
@@ -193,7 +193,9 @@ const TermsScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Accept Terms & Conditions"
           >
-            <Text style={[s.acceptButtonText, { color: palette.inverseText }]}>ACCEPT</Text>
+            <Text style={[s.acceptButtonText, { color: palette.inverseText }]}>
+              {t('accept').toUpperCase()}
+            </Text>
           </Pressable>
         </View>
       ) : null}
