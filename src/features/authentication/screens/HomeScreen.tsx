@@ -148,6 +148,19 @@ const HomeScreen: React.FC = () => {
     useState(false);
 
   const [rejectionReasons, setRejectionReasons] = useState<string[]>([]);
+  const [personalRejectionReason, setPersonalRejectionReason] = useState('');
+  const [bankRejectionReason, setBankRejectionReason] = useState('');
+  const [vehicleSummaries, setVehicleSummaries] = useState<
+    {
+      id: string;
+      vehicleNumber?: number | null;
+      kycStatus: Exclude<KycStatus, null>;
+      rejectionReason?: string | null;
+    }[]
+  >([]);
+  const [dbNotifications, setDbNotifications] = useState<
+    { id: string; type: string; title: string; message: string; createdAt?: string }[]
+  >([]);
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
 
@@ -191,15 +204,25 @@ const HomeScreen: React.FC = () => {
 
         vehicles?: {
           id: string;
+          vehicleNumber?: number | null;
           kycStatus?: Exclude<KycStatus, null>;
           rejectionReason?: string | null;
         }[];
 
         vehicle?: {
           id: string;
+          vehicleNumber?: number | null;
           kycStatus?: Exclude<KycStatus, null>;
           rejectionReason?: string | null;
         } | null;
+
+        notifications?: {
+          id: string;
+          type: string;
+          title: string;
+          message: string;
+          createdAt?: string;
+        }[];
       };
     }>('/api/drivers/me', { token });
 
@@ -255,6 +278,21 @@ const HomeScreen: React.FC = () => {
     setBankStatus(bStatus);
 
     setHasRejectedVehicle(rejectedVehicle);
+    setPersonalRejectionReason(
+      pStatus === 'rejected' ? (driver.kyc?.rejectionReason ?? '') : ''
+    );
+    setBankRejectionReason(
+      bStatus === 'rejected' ? (driver.bank?.rejectionReason ?? '') : ''
+    );
+    setVehicleSummaries(
+      vehicleList.map((v) => ({
+        id: v.id,
+        vehicleNumber: v.vehicleNumber,
+        kycStatus: v.kycStatus ?? 'pending',
+        rejectionReason: v.rejectionReason ?? null,
+      }))
+    );
+    setDbNotifications(driver.notifications ?? []);
 
     const reasons: string[] = [];
     if (pStatus === 'rejected' && driver.kyc?.rejectionReason) {
@@ -416,6 +454,20 @@ const HomeScreen: React.FC = () => {
             event: '*',
             schema: 'public',
             table: 'driver_vehicles',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          () => {
+            if (!active) return;
+
+            void syncDriverSummary().catch(() => {});
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'driver_notifications',
             filter: `driver_id=eq.${driverId}`,
           },
           () => {
@@ -991,31 +1043,229 @@ const HomeScreen: React.FC = () => {
               Notifications
             </Text>
 
-            <View
-              style={[
-                styles.notificationItem,
-                { borderColor: palette.border },
-              ]}
+            <ScrollView
+              style={{ maxHeight: 420 }}
+              showsVerticalScrollIndicator={false}
             >
-              <Text
-                style={[
-                  styles.notificationItemTitle,
-                  { color: palette.text },
-                ]}
-              >
-                Profile Verification Pending
-              </Text>
+              {isBlocked ? (
+                <View
+                  style={[
+                    styles.notificationItem,
+                    { borderColor: '#DC2626', marginBottom: 10 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.notificationItemTitle,
+                      { color: '#DC2626' },
+                    ]}
+                  >
+                    Account Blocked [BLOCKED]
+                  </Text>
+                  <Text
+                    style={[
+                      styles.notificationItemBody,
+                      { color: palette.text },
+                    ]}
+                  >
+                    {blockReason
+                      ? `Reason: ${blockReason}`
+                      : 'Your account has been paused by support.'}
+                  </Text>
+                </View>
+              ) : null}
 
-              <Text
-                style={[
-                  styles.notificationItemBody,
-                  { color: palette.text },
-                ]}
-              >
-                Your documents are under review. You will be
-                notified once approved.
-              </Text>
-            </View>
+              {dbNotifications.map((notif) => (
+                <View
+                  key={notif.id}
+                  style={[
+                    styles.notificationItem,
+                    { borderColor: palette.border, marginBottom: 10 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.notificationItemTitle,
+                      { color: '#16A34A' },
+                    ]}
+                  >
+                    {notif.title}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.notificationItemBody,
+                      { color: palette.text },
+                    ]}
+                  >
+                    {notif.message}
+                  </Text>
+                </View>
+              ))}
+
+              {personalStatus === 'approved' || personalStatus === 'rejected' ? (
+                <View
+                  style={[
+                    styles.notificationItem,
+                    {
+                      borderColor:
+                        personalStatus === 'rejected'
+                          ? '#DC2626'
+                          : palette.border,
+                      marginBottom: 10,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.notificationItemTitle,
+                      {
+                        color:
+                          personalStatus === 'approved'
+                            ? '#16A34A'
+                            : '#DC2626',
+                      },
+                    ]}
+                  >
+                    {`Personal KYC — ${personalStatus.toUpperCase()}`}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.notificationItemBody,
+                      { color: palette.text },
+                    ]}
+                  >
+                    {personalStatus === 'approved'
+                      ? 'Personal KYC has been approved.'
+                      : personalRejectionReason
+                        ? `Reason: ${personalRejectionReason}`
+                        : 'Personal KYC was rejected. Please edit and resubmit.'}
+                  </Text>
+                </View>
+              ) : null}
+
+              {bankStatus === 'approved' || bankStatus === 'rejected' ? (
+                <View
+                  style={[
+                    styles.notificationItem,
+                    {
+                      borderColor:
+                        bankStatus === 'rejected'
+                          ? '#DC2626'
+                          : palette.border,
+                      marginBottom: 10,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.notificationItemTitle,
+                      {
+                        color:
+                          bankStatus === 'approved'
+                            ? '#16A34A'
+                            : '#DC2626',
+                      },
+                    ]}
+                  >
+                    {`Bank KYC — ${bankStatus.toUpperCase()}`}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.notificationItemBody,
+                      { color: palette.text },
+                    ]}
+                  >
+                    {bankStatus === 'approved'
+                      ? 'Bank KYC has been approved.'
+                      : bankRejectionReason
+                        ? `Reason: ${bankRejectionReason}`
+                        : 'Bank KYC was rejected. Please edit and resubmit.'}
+                  </Text>
+                </View>
+              ) : null}
+
+              {vehicleSummaries
+                .filter((v) => v.kycStatus === 'approved' || v.kycStatus === 'rejected')
+                .map((v, idx) => {
+                  const label = `Vehicle ${v.vehicleNumber ?? idx + 1} KYC — ${v.kycStatus.toUpperCase()}`;
+                  return (
+                    <View
+                      key={v.id}
+                      style={[
+                        styles.notificationItem,
+                        {
+                          borderColor:
+                            v.kycStatus === 'rejected'
+                              ? '#DC2626'
+                              : palette.border,
+                          marginBottom: 10,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.notificationItemTitle,
+                          {
+                            color:
+                              v.kycStatus === 'approved'
+                                ? '#16A34A'
+                                : '#DC2626',
+                          },
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.notificationItemBody,
+                          { color: palette.text },
+                        ]}
+                      >
+                        {v.kycStatus === 'approved'
+                          ? `Vehicle ${v.vehicleNumber ?? idx + 1} KYC has been approved.`
+                          : v.rejectionReason
+                            ? `Reason: ${v.rejectionReason}`
+                            : `Vehicle ${v.vehicleNumber ?? idx + 1} KYC was rejected. Please edit and resubmit.`}
+                      </Text>
+                    </View>
+                  );
+                })}
+
+              {!isBlocked &&
+              personalStatus !== 'approved' &&
+              personalStatus !== 'rejected' &&
+              bankStatus !== 'approved' &&
+              bankStatus !== 'rejected' &&
+              !vehicleSummaries.some(
+                (v) => v.kycStatus === 'approved' || v.kycStatus === 'rejected',
+              ) &&
+              dbNotifications.length === 0 ? (
+                <View
+                  style={[
+                    styles.notificationItem,
+                    { borderColor: palette.border },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.notificationItemTitle,
+                      { color: palette.text },
+                    ]}
+                  >
+                    No Notifications
+                  </Text>
+
+                  <Text
+                    style={[
+                      styles.notificationItemBody,
+                      { color: palette.text },
+                    ]}
+                  >
+                    You have no notifications yet.
+                  </Text>
+                </View>
+              ) : null}
+            </ScrollView>
 
             <Pressable
               style={themedStyles.notificationCloseButton}

@@ -301,6 +301,7 @@ enum DocumentField {
   permit_document
   rental_agreement
   vehicle_fitness_certificate
+  vehicle_inside_photo
 }
 
 enum OtpPurpose {

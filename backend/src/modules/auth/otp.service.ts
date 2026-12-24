@@ -28,6 +28,7 @@ export interface OtpServiceDeps {
   generateOtp: (length: number) => string;
   now: () => Date;
   config: OtpServiceConfig;
+  isSignupMobileRegistered?: (mobile: string) => Promise<boolean>;
 }
 
 export interface SendOtpResponse {
@@ -134,6 +135,7 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     generateOtp: overrides.generateOtp ?? generateNumericOtp,
     now: overrides.now ?? (() => new Date()),
     config: overrides.config ?? getDefaultOtpConfig(),
+    isSignupMobileRegistered: overrides.isSignupMobileRegistered,
   };
 
   async function sendOtpForPurpose(
@@ -341,11 +343,32 @@ export function createOtpService(overrides: Partial<OtpServiceDeps> = {}) {
     return { challengeId: challenge.id, mobile, now };
   }
 
+  async function assertSignupMobileAvailable(rawMobile: string): Promise<void> {
+    const mobile = normalizeIndianMobile(rawMobile);
+    const checkRegistered =
+      deps.isSignupMobileRegistered ??
+      (!overrides.prisma
+        ? async (normalized: string) => {
+            const existing = await defaultPrisma.driverProfile.findUnique({
+              where: { mobile: normalized },
+              select: { id: true },
+            });
+            return Boolean(existing);
+          }
+        : undefined);
+
+    if (checkRegistered && (await checkRegistered(mobile))) {
+      throw new AppError(409, 'Mobile number already registered', 'MOBILE_ALREADY_REGISTERED');
+    }
+  }
+
   async function sendSignupOtp(rawMobile: string): Promise<SendOtpResponse> {
+    await assertSignupMobileAvailable(rawMobile);
     return sendOtpForPurpose(rawMobile, 'signup');
   }
 
   async function resendSignupOtp(rawMobile: string): Promise<SendOtpResponse> {
+    await assertSignupMobileAvailable(rawMobile);
     return resendOtpForPurpose(rawMobile, 'signup');
   }
 

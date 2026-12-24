@@ -533,4 +533,30 @@ describe('MSG91 Flow API & OTP Verification', () => {
         err instanceof AppError && err.statusCode === 400 && err.code === 'INVALID_MOBILE_VERIFICATION',
     );
   });
+
+  it('18. rejects signup OTP when mobile number is already registered without sending SMS', async () => {
+    const db = createInMemoryChallengePrisma();
+    let sendCalled = false;
+    const service = createOtpService({
+      prisma: db as never,
+      isSignupMobileRegistered: async (mobile) => mobile === '9876543210',
+      sendOtp: async () => {
+        sendCalled = true;
+        return { accepted: true, requestId: 'req_1' };
+      },
+      generateOtp: () => '583921',
+      now: () => new Date(1_700_000_000_000),
+      config: TEST_CONFIG,
+    });
+
+    await assert.rejects(
+      () => service.sendSignupOtp('9876543210'),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === 409 &&
+        err.code === 'MOBILE_ALREADY_REGISTERED' &&
+        err.message === 'Mobile number already registered',
+    );
+    assert.equal(sendCalled, false);
+  });
 });

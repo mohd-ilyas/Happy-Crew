@@ -112,7 +112,7 @@ function buildVehicleData(vehicle: VehicleInput) {
 
 driverRouter.get('/me', async (req, res, next) => {
   try {
-    const [profile, csReviewRows] = await Promise.all([
+    const [profile, csReviewRows, notificationRows] = await Promise.all([
       prisma.driverProfile.findUnique({
         where: { id: req.user!.id },
         include: {
@@ -134,6 +134,23 @@ driverRouter.get('/me', async (req, res, next) => {
       }),
       prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
         'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+        req.user!.id,
+      ).catch(() => []),
+      prisma.$queryRawUnsafe<
+        {
+          id: string;
+          type: string;
+          title: string;
+          message: string;
+          is_read: boolean;
+          created_at: Date;
+        }[]
+      >(
+        `SELECT id, type, title, message, is_read, created_at
+         FROM public.driver_notifications
+         WHERE driver_id = $1::uuid
+         ORDER BY created_at DESC
+         LIMIT 20`,
         req.user!.id,
       ).catch(() => []),
     ]);
@@ -218,6 +235,14 @@ driverRouter.get('/me', async (req, res, next) => {
         onboardingProgress,
         vehicles: resolvedVehicles,
         vehicle: resolvedVehicles[0] ?? null,
+        notifications: notificationRows.map((n) => ({
+          id: n.id,
+          type: n.type,
+          title: n.title,
+          message: n.message,
+          isRead: Boolean(n.is_read),
+          createdAt: n.created_at,
+        })),
         kyc: profile.kyc
           ? {
               ...profile.kyc,

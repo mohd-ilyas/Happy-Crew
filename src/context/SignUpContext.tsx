@@ -111,6 +111,18 @@ const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
   </Svg>
 );
 
+const ReloadIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+      stroke={color}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { t } = useLang();
   const styles = useThemedStyles(signUpStyles);
@@ -189,6 +201,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         'permitDocument',
         'rentalAgreement',
         'vehicleFitnessCertificate',
+        'vehicleInsidePhoto',
       ];
       for (const key of vehicleDocs) {
         delete next[key];
@@ -416,15 +429,15 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         <Pressable
           style={[
             styles.uploadButton,
-            !showDocumentLabel && styles.cameraDocumentUploadButton,
+            !showDocumentLabel && !hasUploaded && styles.cameraDocumentUploadButton,
             { flex: 1 },
           ]}
           onPress={triggerUpload}
           accessibilityRole="button"
-          accessibilityLabel={t(labelKey)}
+          accessibilityLabel={hasUploaded ? `Reupload ${t(labelKey)}` : t(labelKey)}
         >
           {hasUploaded || showDocumentLabel ? (
-            <Text style={styles.uploadButtonText} numberOfLines={1}>
+            <Text style={[styles.uploadButtonText, { flex: 1 }]} numberOfLines={1}>
               {asset
                 ? getDocumentName(asset)
                 : options?.uploadedFileName
@@ -432,30 +445,15 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   : t(labelKey)}
             </Text>
           ) : null}
-          {!hasUploaded ? (
+          {hasUploaded ? (
+            <ReloadIcon color={BLACK} />
+          ) : (
             <View style={styles.documentUploadPrompt}>
               <CameraIcon color={BLACK} />
               <Text style={styles.uploadAction}>{t('upload')}</Text>
             </View>
-          ) : null}
+          )}
         </Pressable>
-        {hasUploaded ? (
-          <Pressable
-            style={{
-              borderWidth: 2,
-              borderColor: BLACK,
-              paddingHorizontal: 10,
-              paddingVertical: 10,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-            onPress={triggerUpload}
-            accessibilityRole="button"
-            accessibilityLabel={`Reupload ${t(labelKey)}`}
-          >
-            <Text style={[styles.uploadAction, { fontSize: 11 }]}>REUPLOAD</Text>
-          </Pressable>
-        ) : null}
         {asset?.uri ? (
           <Pressable
             style={{
@@ -497,35 +495,21 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           onPress={() => void pickCameraPhoto(field)}
           disabled={disabled}
           accessibilityRole="button"
-          accessibilityLabel={t(accessibilityLabelKey)}
+          accessibilityLabel={
+            hasUploaded ? `Reupload ${t(accessibilityLabelKey)}` : t(accessibilityLabelKey)
+          }
           accessibilityState={{ disabled }}
         >
-          <CameraIcon color={disabled ? MUTED : BLACK} />
-          <Text style={styles.cameraUploadButtonText} numberOfLines={1}>
+          {!hasUploaded ? <CameraIcon color={disabled ? MUTED : BLACK} /> : null}
+          <Text style={[styles.cameraUploadButtonText, { flexShrink: 1 }]} numberOfLines={1}>
             {asset
               ? getDocumentName(asset)
               : uploadedFileName
                 ? uploadedFileName
                 : t(buttonLabelKey)}
           </Text>
+          {hasUploaded && !disabled ? <ReloadIcon color={BLACK} /> : null}
         </Pressable>
-        {hasUploaded && !disabled ? (
-          <Pressable
-            style={{
-              borderWidth: 2,
-              borderColor: BLACK,
-              paddingHorizontal: 8,
-              paddingVertical: 10,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-            onPress={() => void pickCameraPhoto(field)}
-            accessibilityRole="button"
-            accessibilityLabel={`Reupload ${t(accessibilityLabelKey)}`}
-          >
-            <Text style={[styles.uploadAction, { fontSize: 10 }]}>REUPLOAD</Text>
-          </Pressable>
-        ) : null}
         {asset?.uri ? (
           <Pressable
             style={{

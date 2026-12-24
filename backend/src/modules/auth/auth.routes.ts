@@ -394,6 +394,27 @@ authRouter.post(
       createdAuthUserId = authData.user.id;
       const crewId = await generateUniqueCrewId();
 
+      const rawReferralCode = body.referralCode?.trim() ?? '';
+      let matchedReferrer: { id: string; crewId: string | null } | null = null;
+      if (rawReferralCode) {
+        const referralDigits = rawReferralCode.replace(/\D/g, '');
+        matchedReferrer = await prisma.driverProfile.findFirst({
+          where: {
+            id: { not: authData.user.id },
+            OR: [
+              { crewId: { equals: rawReferralCode, mode: 'insensitive' } },
+              { username: { equals: rawReferralCode, mode: 'insensitive' } },
+              ...(referralDigits.length === 10 ? [{ mobile: referralDigits }] : []),
+            ],
+          },
+          select: { id: true, crewId: true },
+        });
+      }
+
+      const storedReferralCode = rawReferralCode
+        ? matchedReferrer?.crewId ?? rawReferralCode
+        : null;
+
       const driver = await prisma.$transaction(async (tx) => {
         const verifiedAt = await otpService.consumeRegistrationProof(
           tx,
@@ -422,7 +443,7 @@ authRouter.post(
             gender: body.gender,
             dob,
             languages: body.languages,
-            referralCode: body.referralCode || null,
+            referralCode: storedReferralCode,
             onboardingStatus: 'draft',
             mobileVerified: true,
             mobileVerifiedAt: verifiedAt,
@@ -442,6 +463,39 @@ authRouter.post(
           },
         });
       });
+
+      if (matchedReferrer) {
+        await prisma.$executeRawUnsafe(`
+          CREATE TABLE IF NOT EXISTS public.driver_notifications (
+            id TEXT PRIMARY KEY,
+            driver_id UUID NOT NULL REFERENCES public.driver_profiles(id) ON DELETE CASCADE,
+            type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+            is_read BOOLEAN NOT NULL DEFAULT false,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          )
+        `).catch(() => {});
+        const notificationId = `${Date.now()}-${driver.id}`;
+        await prisma.$executeRawUnsafe(
+          `INSERT INTO public.driver_notifications (
+             id, driver_id, type, title, message, metadata, is_read, created_at
+           )
+           VALUES ($1, $2::uuid, $3, $4, $5, $6::jsonb, false, NOW())`,
+          notificationId,
+          matchedReferrer.id,
+          'referral',
+          'Thank You for Referring!',
+          `Thank you for referring ${body.fullName} (${crewId}) to Happy Ride.`,
+          JSON.stringify({
+            referredDriverId: driver.id,
+            referredCrewId: crewId,
+            referredName: body.fullName,
+            referralCodeUsed: storedReferralCode,
+          }),
+        ).catch(() => {});
+      }
 
       res.status(201).json({ driver: { ...driver, authEmail } });
     } catch (err) {

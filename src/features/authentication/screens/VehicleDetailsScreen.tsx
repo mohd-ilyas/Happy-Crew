@@ -207,6 +207,12 @@ const VehicleDetailsScreen: React.FC = () => {
       if (!hasDoc('vehicleLeft', 'vehicle_left')) missing.push('Vehicle Left Photo');
       if (!hasDoc('vehicleRight', 'vehicle_right')) missing.push('Vehicle Right Photo');
       if (!hasDoc('vehicleWithRider', 'vehicle_with_rider')) missing.push('Vehicle With Rider Photo');
+      if (
+        vehicleCategory === 'fourWheeler' &&
+        !hasDoc('vehicleInsidePhoto', 'vehicle_inside_photo')
+      ) {
+        missing.push('Vehicle Inside Photo');
+      }
     }
 
     if (missing.length > 0) {
@@ -230,6 +236,7 @@ const VehicleDetailsScreen: React.FC = () => {
           'vehicleLeft',
           'vehicleRight',
           'vehicleWithRider',
+          'vehicleInsidePhoto',
           'numberPlatePhoto',
           'rentalAgreement',
           'vehicleFitnessCertificate',
@@ -679,6 +686,11 @@ const VehicleDetailsScreen: React.FC = () => {
           {renderDocumentPicker('vehicleWithRider', 'vehicleWithRiderPhoto', true, undefined, {
             uploadedFileName: uploadedDocFields.vehicle_with_rider,
           })}
+          {vehicleCategory === 'fourWheeler'
+            ? renderDocumentPicker('vehicleInsidePhoto', 'vehicleInsidePhoto', true, undefined, {
+                uploadedFileName: uploadedDocFields.vehicle_inside_photo,
+              })
+            : null}
           <Text style={styles.vehicleSectionTitle}>{t('insuranceDetails').toUpperCase()}</Text>
           <Text style={styles.fieldLabel}>DOES THIS VEHICLE HAVE INSURANCE? *</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>

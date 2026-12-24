@@ -39,7 +39,8 @@ export type RegistrationDocumentField =
   | 'puccDocument'
   | 'permitDocument'
   | 'rentalAgreement'
-  | 'vehicleFitnessCertificate';
+  | 'vehicleFitnessCertificate'
+  | 'vehicleInsidePhoto';
 
 export type ServiceOption = '2W' | '3W' | '4W';
 export type ServiceTier = 'commercialVehicle' | 'privateVehicle';
