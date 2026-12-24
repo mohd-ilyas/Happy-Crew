@@ -227,13 +227,9 @@ const HomeScreen: React.FC = () => {
     setBlockReason(driver.blockReason ?? '');
 
     // Personal KYC status
-    const pStatus: KycStatus =
-      driver.kyc?.kycStatus ??
-      (driver.kyc?.verified
-        ? 'approved'
-        : driver.kyc
-          ? 'pending'
-          : null);
+    const pStatus: KycStatus = driver.kyc?.verified
+      ? 'approved'
+      : (driver.kyc?.kycStatus ?? (driver.kyc ? 'pending' : null));
 
     // Bank KYC status
     const bStatus: KycStatus =
@@ -378,6 +374,48 @@ const HomeScreen: React.FC = () => {
             event: '*',
             schema: 'public',
             table: 'cs_kyc_reviews',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          () => {
+            if (!active) return;
+
+            void syncDriverSummary().catch(() => {});
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'driver_kyc',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          () => {
+            if (!active) return;
+
+            void syncDriverSummary().catch(() => {});
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'driver_bank_details',
+            filter: `driver_id=eq.${driverId}`,
+          },
+          () => {
+            if (!active) return;
+
+            void syncDriverSummary().catch(() => {});
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'driver_vehicles',
             filter: `driver_id=eq.${driverId}`,
           },
           () => {
@@ -772,11 +810,20 @@ const HomeScreen: React.FC = () => {
             ) : (
               personalStatus === 'rejected' ||
               bankStatus === 'rejected' ||
-              hasRejectedVehicle ||
-              onboardingStatus === 'rejected'
+              hasRejectedVehicle
             ) ? (
               /* Rejected KYC */
               <>
+                {personalStatus === 'approved' ? (
+                  <Text
+                    style={[
+                      styles.verificationSubtext,
+                      { color: '#16A34A', fontWeight: '700', marginBottom: 4 },
+                    ]}
+                  >
+                    Personal KYC Approved
+                  </Text>
+                ) : null}
                 <Text
                   style={[
                     styles.verificationTitle,
@@ -797,7 +844,7 @@ const HomeScreen: React.FC = () => {
                       : null,
                   ]
                     .filter(Boolean)
-                    .join(' • ') || 'Your Profile Needs Attention'}
+                    .join(' • ')}
                 </Text>
 
                 <Text
