@@ -117,7 +117,7 @@ const NativeAudioPlayer: React.FC<{
 
 const OnboardingSubmitScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const [submitting, setSubmitting] = useState(false);
@@ -132,17 +132,24 @@ const OnboardingSubmitScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    maxPlayedWebTimeRef.current = 0;
+
     (async () => {
       try {
         const token = await requireSessionToken();
         const [driverRes, mediaRes] = await Promise.allSettled([
           apiRequest<{ driver: DriverSummary }>('/api/drivers/me', { token }),
-          apiRequest<{ media: OnboardingMediaConfig }>('/api/drivers/onboarding-media', { token }),
+          apiRequest<{ media: OnboardingMediaConfig }>(
+            `/api/drivers/onboarding-media?lang=${encodeURIComponent(lang)}`,
+            { token },
+          ),
         ]);
         if (!active) return;
         if (driverRes.status === 'fulfilled') setDriver(driverRes.value.driver);
         if (mediaRes.status === 'fulfilled') {
           setMedia(mediaRes.value.media);
+          setAudioCompleted(false);
+          setAudioLoadError('');
           setMediaLoadError('');
         } else {
           setMediaLoadError(
@@ -160,7 +167,7 @@ const OnboardingSubmitScreen: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [lang]);
 
   const missingItems: string[] = [];
   if (driver) {
@@ -222,6 +229,7 @@ const OnboardingSubmitScreen: React.FC = () => {
             {Platform.OS === 'web' ? (
               <View style={{ width: '100%', minHeight: 48, marginBottom: 6 }}>
                 <audio
+                  key={resolvedAudioUrl}
                   controls
                   preload="metadata"
                   controlsList="nodownload noplaybackrate"
@@ -250,6 +258,7 @@ const OnboardingSubmitScreen: React.FC = () => {
               </View>
             ) : (
               <NativeAudioPlayer
+                key={resolvedAudioUrl}
                 audioUrl={resolvedAudioUrl}
                 completed={audioCompleted}
                 onComplete={() => setAudioCompleted(true)}

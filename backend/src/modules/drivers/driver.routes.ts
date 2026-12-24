@@ -1025,9 +1025,10 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
   }
 });
 
-driverRouter.get('/onboarding-media', async (_req, res, next) => {
+driverRouter.get('/onboarding-media', async (req, res, next) => {
   try {
-    const media = await getOnboardingMediaFromDb();
+    const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+    const media = await getOnboardingMediaFromDb(lang);
     res.json({ media });
   } catch (err) {
     next(err);

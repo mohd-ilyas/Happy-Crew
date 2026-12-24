@@ -15,6 +15,7 @@ export interface TermsPayload {
 }
 
 export interface OnboardingMediaPayload {
+  language: string;
   audioTitle: string;
   audioUrl: string | null;
   audioDurationSeconds: number;
@@ -259,48 +260,64 @@ export interface OnboardingAudioFile {
   fileName: string;
 }
 
-export async function getOnboardingMediaFromDb(): Promise<OnboardingMediaPayload> {
-  if (!mediaTableEnsured) {
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS public.onboarding_training_media (
-        id TEXT PRIMARY KEY,
-        audio_title TEXT NOT NULL,
-        audio_url TEXT,
-        audio_data BYTEA,
-        audio_mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
-        audio_file_name TEXT,
-        audio_duration_seconds INTEGER NOT NULL DEFAULT 0,
-        require_audio_completion BOOLEAN NOT NULL DEFAULT false,
-        video_title TEXT NOT NULL,
-        video_url TEXT,
-        video_duration_seconds INTEGER NOT NULL DEFAULT 0,
-        require_video_completion BOOLEAN NOT NULL DEFAULT false,
-        is_demo BOOLEAN NOT NULL DEFAULT true,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-    await prisma.$executeRawUnsafe(`
-      ALTER TABLE public.onboarding_training_media
-        ADD COLUMN IF NOT EXISTS audio_data BYTEA,
-        ADD COLUMN IF NOT EXISTS audio_mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
-        ADD COLUMN IF NOT EXISTS audio_file_name TEXT
-    `);
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO public.onboarding_training_media (
-         id, audio_title, audio_url, audio_duration_seconds, require_audio_completion,
-         video_title, video_url, video_duration_seconds, require_video_completion, is_demo
-       )
-       VALUES ($1, $2, NULL, 0, false, $3, NULL, 0, false, true)
-       ON CONFLICT (id) DO NOTHING`,
-      'default',
-      'Happy Crew Onboarding Audio Briefing (Sample Demo)',
-      'Happy Crew Onboarding Walkthrough Video (Sample Demo)',
-    );
-    mediaTableEnsured = true;
+function normalizeMediaLang(rawLang?: string | null): string {
+  const cleaned = (rawLang ?? 'en').trim().toLowerCase();
+  if (cleaned === 'en' || cleaned === 'te' || cleaned === 'hi' || cleaned === 'ta' || cleaned === 'kn') {
+    return cleaned;
   }
+  return 'en';
+}
+
+async function ensureOnboardingMediaTable(): Promise<void> {
+  if (mediaTableEnsured) return;
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS public.onboarding_training_media (
+      id TEXT PRIMARY KEY,
+      language TEXT NOT NULL DEFAULT 'en',
+      audio_title TEXT NOT NULL,
+      audio_url TEXT,
+      audio_data BYTEA,
+      audio_mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
+      audio_file_name TEXT,
+      audio_duration_seconds INTEGER NOT NULL DEFAULT 0,
+      require_audio_completion BOOLEAN NOT NULL DEFAULT false,
+      video_title TEXT NOT NULL,
+      video_url TEXT,
+      video_duration_seconds INTEGER NOT NULL DEFAULT 0,
+      require_video_completion BOOLEAN NOT NULL DEFAULT false,
+      is_demo BOOLEAN NOT NULL DEFAULT true,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE public.onboarding_training_media
+      ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en',
+      ADD COLUMN IF NOT EXISTS audio_data BYTEA,
+      ADD COLUMN IF NOT EXISTS audio_mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
+      ADD COLUMN IF NOT EXISTS audio_file_name TEXT
+  `);
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO public.onboarding_training_media (
+       id, language, audio_title, audio_url, audio_duration_seconds, require_audio_completion,
+       video_title, video_url, video_duration_seconds, require_video_completion, is_demo
+     )
+     VALUES ($1, 'en', $2, NULL, 0, false, $3, NULL, 0, false, true)
+     ON CONFLICT (id) DO NOTHING`,
+    'default',
+    'Happy Crew Onboarding Audio Briefing (English)',
+    'Happy Crew Onboarding Walkthrough Video',
+  );
+  mediaTableEnsured = true;
+}
+
+export async function getOnboardingMediaFromDb(rawLang?: string): Promise<OnboardingMediaPayload> {
+  await ensureOnboardingMediaTable();
+  const requestedLang = normalizeMediaLang(rawLang);
 
   const rows = await prisma.$queryRawUnsafe<
     {
+      id: string;
+      language: string | null;
       audio_title: string;
       audio_url: string | null;
       has_audio_data: boolean;
@@ -313,24 +330,36 @@ export async function getOnboardingMediaFromDb(): Promise<OnboardingMediaPayload
       is_demo: boolean;
     }[]
   >(
-    `SELECT audio_title, audio_url, (audio_data IS NOT NULL) AS has_audio_data,
+    `SELECT id, language, audio_title, audio_url, (audio_data IS NOT NULL) AS has_audio_data,
             audio_duration_seconds, require_audio_completion,
             video_title, video_url, video_duration_seconds, require_video_completion, is_demo
      FROM public.onboarding_training_media
-     WHERE id = 'default'
+     WHERE (audio_data IS NOT NULL OR audio_url IS NOT NULL OR id = 'default')
+     ORDER BY
+       CASE
+         WHEN (id = $1 OR language = $1) AND (audio_data IS NOT NULL OR audio_url IS NOT NULL) THEN 0
+         WHEN (id = 'en' OR language = 'en') AND (audio_data IS NOT NULL OR audio_url IS NOT NULL) THEN 1
+         WHEN id = 'default' THEN 2
+         ELSE 3
+       END,
+       updated_at DESC
      LIMIT 1`,
+    requestedLang,
   );
 
   const row = rows[0];
-  const resolvedAudioUrl =
-    row?.audio_url ?? (row?.has_audio_data ? '/api/onboarding-media/audio' : null);
+  const resolvedLang = normalizeMediaLang(row?.language ?? (row?.id === 'default' ? 'en' : row?.id));
+  const resolvedAudioUrl = row?.has_audio_data
+    ? `/api/onboarding-media/audio?lang=${resolvedLang}`
+    : (row?.audio_url ?? null);
 
   return {
-    audioTitle: row?.audio_title ?? 'Happy Crew Onboarding Audio Briefing (Sample Demo)',
+    language: resolvedLang,
+    audioTitle: row?.audio_title ?? 'Happy Crew Onboarding Audio Briefing (English)',
     audioUrl: resolvedAudioUrl,
     audioDurationSeconds: Number(row?.audio_duration_seconds ?? 0),
     requireAudioCompletion: Boolean(row?.require_audio_completion),
-    videoTitle: row?.video_title ?? 'Happy Crew Onboarding Walkthrough Video (Sample Demo)',
+    videoTitle: row?.video_title ?? 'Happy Crew Onboarding Walkthrough Video',
     videoUrl: row?.video_url ?? null,
     videoDurationSeconds: Number(row?.video_duration_seconds ?? 0),
     requireVideoCompletion: Boolean(row?.require_video_completion),
@@ -338,8 +367,9 @@ export async function getOnboardingMediaFromDb(): Promise<OnboardingMediaPayload
   };
 }
 
-export async function getOnboardingAudioFromDb(): Promise<OnboardingAudioFile | null> {
-  await getOnboardingMediaFromDb();
+export async function getOnboardingAudioFromDb(rawLang?: string): Promise<OnboardingAudioFile | null> {
+  await ensureOnboardingMediaTable();
+  const requestedLang = normalizeMediaLang(rawLang);
   const rows = await prisma.$queryRawUnsafe<
     {
       audio_data: Uint8Array | Buffer | null;
@@ -349,8 +379,17 @@ export async function getOnboardingAudioFromDb(): Promise<OnboardingAudioFile | 
   >(
     `SELECT audio_data, audio_mime_type, audio_file_name
      FROM public.onboarding_training_media
-     WHERE id = 'default' AND audio_data IS NOT NULL
+     WHERE audio_data IS NOT NULL
+     ORDER BY
+       CASE
+         WHEN id = $1 OR language = $1 THEN 0
+         WHEN id = 'en' OR language = 'en' THEN 1
+         WHEN id = 'default' THEN 2
+         ELSE 3
+       END,
+       updated_at DESC
      LIMIT 1`,
+    requestedLang,
   );
 
   const row = rows[0];

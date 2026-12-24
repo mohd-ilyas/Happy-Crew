@@ -75,7 +75,8 @@ app.get('/api/terms', async (_req, res, next) => {
 
 app.get('/api/onboarding-media/audio', async (req, res, next) => {
   try {
-    const audio = await getOnboardingAudioFromDb();
+    const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+    const audio = await getOnboardingAudioFromDb(lang);
     if (!audio) {
       res.status(404).json({
         error: { code: 'AUDIO_NOT_FOUND', message: 'Onboarding audio not found' },
