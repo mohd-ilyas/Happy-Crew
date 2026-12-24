@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -161,6 +162,45 @@ const HomeScreen: React.FC = () => {
   const [dbNotifications, setDbNotifications] = useState<
     { id: string; type: string; title: string; message: string; createdAt?: string }[]
   >([]);
+  const [seenNotificationSignature, setSeenNotificationSignature] = useState('');
+  const [seenSignatureLoaded, setSeenSignatureLoaded] = useState(false);
+
+  const notificationKeys = [
+    isBlocked ? `blocked:${blockReason}` : null,
+    personalStatus === 'approved' || personalStatus === 'rejected'
+      ? `personal:${personalStatus}:${personalRejectionReason}`
+      : null,
+    bankStatus === 'approved' || bankStatus === 'rejected'
+      ? `bank:${bankStatus}:${bankRejectionReason}`
+      : null,
+    ...vehicleSummaries
+      .filter((v) => v.kycStatus === 'approved' || v.kycStatus === 'rejected')
+      .map((v) => `vehicle:${v.id}:${v.kycStatus}:${v.rejectionReason ?? ''}`),
+    ...dbNotifications.map((n) => `db:${n.id}`),
+  ].filter((item): item is string => Boolean(item));
+
+  const notificationSignature = notificationKeys.join('|');
+  const hasUnreadNotifications =
+    seenSignatureLoaded &&
+    notificationKeys.length > 0 &&
+    notificationSignature !== seenNotificationSignature;
+
+  useEffect(() => {
+    if (!driverId) return;
+    let active = true;
+    AsyncStorage.getItem(`happy_crew_seen_notifications_${driverId}`)
+      .then((stored) => {
+        if (!active) return;
+        setSeenNotificationSignature(stored ?? '');
+        setSeenSignatureLoaded(true);
+      })
+      .catch(() => {
+        if (active) setSeenSignatureLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [driverId]);
 
   useAudioScreen(AUDIO_ANNOUNCEMENT);
 
@@ -667,18 +707,31 @@ const HomeScreen: React.FC = () => {
               styles.bellFrame,
               { backgroundColor: palette.surface },
             ]}
-            onPress={() => setShowNotificationsModal(true)}
+            onPress={() => {
+              setShowNotificationsModal(true);
+              if (notificationSignature) {
+                setSeenNotificationSignature(notificationSignature);
+                if (driverId) {
+                  void AsyncStorage.setItem(
+                    `happy_crew_seen_notifications_${driverId}`,
+                    notificationSignature,
+                  ).catch(() => {});
+                }
+              }
+            }}
             accessibilityRole="button"
             accessibilityLabel="Notifications"
           >
             <BellIcon color={palette.text} />
 
-            <View
-              style={[
-                styles.bellDot,
-                { backgroundColor: palette.text },
-              ]}
-            />
+            {hasUnreadNotifications ? (
+              <View
+                style={[
+                  styles.bellDot,
+                  { backgroundColor: '#DC2626' },
+                ]}
+              />
+            ) : null}
           </Pressable>
         </View>
       </View>
@@ -1372,11 +1425,11 @@ const styles = StyleSheet.create({
 
   bellDot: {
     position: 'absolute',
-    top: 9,
-    right: 10,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    top: 8,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
 
   // Welcome

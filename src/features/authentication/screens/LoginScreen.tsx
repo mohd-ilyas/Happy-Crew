@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -63,6 +64,12 @@ const LoginScreen: React.FC = () => {
   } = useSignUp();
   const styles = useThemedStyles(baseStyles);
   const { focusField } = useAudio();
+  const { width, height } = useWindowDimensions();
+
+  const isCompactWidth = width < 360;
+  const isShortScreen = height < 700;
+  const isTabletOrDesktop = width >= 768;
+  const horizontalPad = isCompactWidth ? 16 : isTabletOrDesktop ? 32 : 24;
 
 
   const [mobile, setMobile] = useState('');
@@ -236,184 +243,208 @@ const LoginScreen: React.FC = () => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <View style={styles.headerLeading}>
-              <Pressable
-                style={[styles.languageButton, { backgroundColor: palette.surface }]}
-                onPress={() => setShowLanguageModal(true)}
-                accessibilityLabel={t('selectLanguageAccessibility')}
-              >
-                <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
-              </Pressable>
+          <View
+            style={[
+              styles.header,
+              { paddingHorizontal: isCompactWidth ? 12 : isTabletOrDesktop ? 28 : 16 },
+            ]}
+          >
+            <View style={styles.headerInner}>
+              <View style={styles.headerLeading}>
+                <Pressable
+                  style={[styles.languageButton, { backgroundColor: palette.surface }]}
+                  onPress={() => setShowLanguageModal(true)}
+                  accessibilityLabel={t('selectLanguageAccessibility')}
+                >
+                  <Text style={[styles.languageText, { color: palette.text }]}>{languageLabel}</Text>
+                </Pressable>
 
-
-              <ThemeButton />
-            </View>
-
-
-            <View style={styles.headerSpacer} />
-
-
-            <View style={styles.audioFrame}>
-              <AudioButton />
-            </View>
-          </View>
-
-
-          <View style={styles.brandArea}>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoText}>Happy{`\n`}Crew</Text>
-            </View>
-            <Text style={styles.tagline}>{t('tagline').toUpperCase()}</Text>
-          </View>
-
-
-          <View style={styles.form}>
-            <Text style={styles.sectionLabel}>{t('loginWithMobile').toUpperCase()}</Text>
-
-
-            <View style={styles.mobileRow}>
-              <View style={styles.countryBox}>
-                <Text style={styles.countryText}>+91</Text>
+                <ThemeButton />
               </View>
-              <TextInput
-                style={styles.mobileInput}
-                value={mobile}
-                onChangeText={(value) => setMobile(value.replace(/\D/g, '').slice(0, 10))}
-                placeholder={t('mobilePlaceholder')}
-                placeholderTextColor={palette.placeholder}
-                keyboardType="phone-pad"
-                maxLength={10}
-                autoCorrect={false}
-                accessibilityLabel={t('mobileAccessibility')}
-                onFocus={() => focusField(t('mobileNumber'))}
-              />
-              <Pressable
-                style={[styles.otpButton, (!mobileIsReady || otpSending) && styles.otpButtonDisabled]}
-                onPress={() => void handleGetLoginOtp()}
-                disabled={!mobileIsReady || otpSending}
-                accessibilityRole="button"
-                accessibilityLabel={t('getMobileOtpAccessibility')}
-                accessibilityState={{ disabled: !mobileIsReady || otpSending }}
+
+              <View style={styles.headerSpacer} />
+
+              <View style={styles.audioFrame}>
+                <AudioButton />
+              </View>
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.mainBody,
+              { paddingHorizontal: horizontalPad },
+            ]}
+          >
+            <View
+              style={[
+                styles.brandArea,
+                {
+                  marginTop: isShortScreen ? 14 : isTabletOrDesktop ? 32 : 22,
+                  marginBottom: isShortScreen ? 18 : 28,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.logoBox,
+                  isCompactWidth && { width: 136, height: 82 },
+                ]}
               >
-                {otpSending ? (
-                  <ActivityIndicator color={palette.inverseText} size="small" />
-                ) : (
-                  <Text style={styles.otpButtonText}>{t('getOtp').toUpperCase()}</Text>
-                )}
-              </Pressable>
+                <Text
+                  style={[
+                    styles.logoText,
+                    isCompactWidth && { fontSize: 25, lineHeight: 27 },
+                  ]}
+                >
+                  Happy{`\n`}Crew
+                </Text>
+              </View>
+              <Text style={styles.tagline}>{t('tagline').toUpperCase()}</Text>
             </View>
 
+            <View style={styles.form}>
+              <Text style={styles.sectionLabel}>{t('loginWithMobile').toUpperCase()}</Text>
 
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{t('or').toUpperCase()}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>{t('username').toUpperCase()}</Text>
-              <TextInput
-                style={styles.fieldInput}
-                value={username}
-                onChangeText={setUsername}
-                placeholder={t('usernamePlaceholder')}
-                placeholderTextColor={palette.placeholder}
-                autoCapitalize="none"
-                autoCorrect={false}
-                onFocus={() => focusField(t('username'))}
-              />
-            </View>
-
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>{t('password').toUpperCase()}</Text>
-              <View style={styles.passwordBox}>
+              <View style={styles.mobileRow}>
+                <View style={styles.countryBox}>
+                  <Text style={styles.countryText}>+91</Text>
+                </View>
                 <TextInput
-                  style={styles.passwordInput}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder={t('passwordPlaceholder')}
+                  style={styles.mobileInput}
+                  value={mobile}
+                  onChangeText={(value) => setMobile(value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder={t('mobilePlaceholder')}
                   placeholderTextColor={palette.placeholder}
-                  secureTextEntry={!showPassword}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  autoCorrect={false}
+                  accessibilityLabel={t('mobileAccessibility')}
+                  onFocus={() => focusField(t('mobileNumber'))}
+                />
+                <Pressable
+                  style={[styles.otpButton, (!mobileIsReady || otpSending) && styles.otpButtonDisabled]}
+                  onPress={() => void handleGetLoginOtp()}
+                  disabled={!mobileIsReady || otpSending}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('getMobileOtpAccessibility')}
+                  accessibilityState={{ disabled: !mobileIsReady || otpSending }}
+                >
+                  {otpSending ? (
+                    <ActivityIndicator color={palette.inverseText} size="small" />
+                  ) : (
+                    <Text style={styles.otpButtonText} numberOfLines={1}>
+                      {t('getOtp').toUpperCase()}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>{t('or').toUpperCase()}</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>{t('username').toUpperCase()}</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={username}
+                  onChangeText={setUsername}
+                  placeholder={t('usernamePlaceholder')}
+                  placeholderTextColor={palette.placeholder}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  onFocus={() => focusField(t('password'), true)}
-                />
-                <PasswordVisibilityButton
-                  style={styles.showButton}
-                  visible={showPassword}
-                  onPress={() => setShowPassword((visible) => !visible)}
+                  onFocus={() => focusField(t('username'))}
                 />
               </View>
-            </View>
 
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>{t('password').toUpperCase()}</Text>
+                <View style={styles.passwordBox}>
+                  <TextInput
+                    style={styles.passwordInput}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder={t('passwordPlaceholder')}
+                    placeholderTextColor={palette.placeholder}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onFocus={() => focusField(t('password'), true)}
+                  />
+                  <PasswordVisibilityButton
+                    style={styles.showButton}
+                    visible={showPassword}
+                    onPress={() => setShowPassword((visible) => !visible)}
+                  />
+                </View>
+              </View>
 
-            <Pressable
-              style={styles.forgotButton}
-              onPress={() => navigation.navigate('ForgotPassword')}
-              accessibilityRole="button"
-              accessibilityLabel={t('forgotPassword')}
-            >
-              <Text style={styles.linkText}>{t('forgotPassword')}</Text>
-            </Pressable>
-
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.loginButton,
-                loading && styles.otpButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-              onPress={handleLoginPress}
-              disabled={loading}
-              accessibilityRole="button"
-              accessibilityLabel={t('login')}
-            >
-              <Text style={styles.loginButtonText}>
-                {loading ? 'LOGGING IN...' : t('login').toUpperCase()}
-              </Text>
-            </Pressable>
-
-
-            <View style={styles.signUpArea}>
-              <Text style={styles.newHere}>{t('newHere')}</Text>
               <Pressable
-                style={({ pressed }) => [styles.signUpButton, pressed && styles.invertedPressed]}
-                onPress={() => {
-                  resetAllSignUp();
-                  navigation.navigate('SignUp');
-                }}
+                style={styles.forgotButton}
+                onPress={() => navigation.navigate('ForgotPassword')}
                 accessibilityRole="button"
-                accessibilityLabel={t('signUp')}
+                accessibilityLabel={t('forgotPassword')}
               >
-                <Text style={styles.signUpButtonText}>{t('signUp').toUpperCase()}</Text>
+                <Text style={styles.linkText}>{t('forgotPassword')}</Text>
               </Pressable>
 
+              <Pressable
+                style={({ pressed }) => [
+                  styles.loginButton,
+                  loading && styles.otpButtonDisabled,
+                  pressed && styles.pressed,
+                ]}
+                onPress={handleLoginPress}
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityLabel={t('login')}
+              >
+                <Text style={styles.loginButtonText}>
+                  {loading ? 'LOGGING IN...' : t('login').toUpperCase()}
+                </Text>
+              </Pressable>
 
-              <View style={styles.helpRow}>
+              <View style={styles.signUpArea}>
+                <Text style={styles.newHere}>{t('newHere')}</Text>
                 <Pressable
-                  onPress={() => navigation.navigate('Help')}
+                  style={({ pressed }) => [styles.signUpButton, pressed && styles.invertedPressed]}
+                  onPress={() => {
+                    resetAllSignUp();
+                    navigation.navigate('SignUp');
+                  }}
                   accessibilityRole="button"
-                  accessibilityLabel="Contact us"
+                  accessibilityLabel={t('signUp')}
                 >
-                  <Text style={styles.linkText}>Contact us</Text>
+                  <Text style={styles.signUpButtonText}>{t('signUp').toUpperCase()}</Text>
                 </Pressable>
-                <Text style={styles.linkSeparator}>|</Text>
-                <Pressable
-                  onPress={() => navigation.navigate('Terms')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('termsAndConditions')}
-                >
-                  <Text style={styles.linkText}>{t('termsAndConditions')}</Text>
-                </Pressable>
+
+                <View style={styles.helpRow}>
+                  <Pressable
+                    onPress={() => navigation.navigate('Help')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Contact us"
+                  >
+                    <Text style={styles.linkText}>Contact us</Text>
+                  </Pressable>
+                  <Text style={styles.linkSeparator}>|</Text>
+                  <Pressable
+                    onPress={() => navigation.navigate('Terms')}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('termsAndConditions')}
+                  >
+                    <Text style={styles.linkText}>{t('termsAndConditions')}</Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
           </View>
-          { <View style={styles.footer}>
+
+          <View style={styles.footer}>
             <Text style={styles.footerText}>© {t('companyFooter')}</Text>
-          </View> }
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -425,23 +456,25 @@ const LoginScreen: React.FC = () => {
         onRequestClose={() => setShowLanguageModal(false)}
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setShowLanguageModal(false)}>
-          <View style={styles.languageSheet}>
+          <Pressable style={styles.languageSheet} onPress={() => {}}>
             <Text style={styles.languageTitle}>{t('selectLanguage')}</Text>
-            {LANGUAGES.map((language) => (
-              <Pressable
-                key={language.code}
-                style={[styles.languageRow, lang === language.code && styles.languageRowActive]}
-                onPress={() => {
-                  setLang(language.code);
-                  setShowLanguageModal(false);
-                }}
-              >
-                <Text style={styles.languageNative}>{language.abbreviation}</Text>
-                <Text style={styles.languageName}>{t(language.label)}</Text>
-                {lang === language.code ? <Text style={styles.languageTick}>✓</Text> : null}
-              </Pressable>
-            ))}
-          </View>
+            <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+              {LANGUAGES.map((language) => (
+                <Pressable
+                  key={language.code}
+                  style={[styles.languageRow, lang === language.code && styles.languageRowActive]}
+                  onPress={() => {
+                    setLang(language.code);
+                    setShowLanguageModal(false);
+                  }}
+                >
+                  <Text style={styles.languageNative}>{language.abbreviation}</Text>
+                  <Text style={styles.languageName}>{t(language.label)}</Text>
+                  {lang === language.code ? <Text style={styles.languageTick}>✓</Text> : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Pressable>
         </Pressable>
       </Modal>
     </SafeAreaView>
@@ -462,7 +495,8 @@ const baseStyles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 0,
+    justifyContent: 'space-between',
+    paddingBottom: 8,
   },
   header: {
     minHeight: 68,
@@ -471,6 +505,11 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#000000',
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: 960,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -501,6 +540,13 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  mainBody: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   brandArea: {
     alignItems: 'center',
     marginTop: 20,
@@ -523,24 +569,25 @@ const baseStyles = StyleSheet.create({
     textAlign: 'center',
   },
   tagline: {
-    marginTop: 11,
+    marginTop: 10,
     color: BLACK,
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 2.2,
+    letterSpacing: 2,
+    textAlign: 'center',
   },
   form: {
-    paddingHorizontal: 24,
+    width: '100%',
   },
   sectionLabel: {
     color: BLACK,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.8,
     marginBottom: 8,
   },
   mobileRow: {
-    minHeight: 37,
+    minHeight: 46,
     borderWidth: 2,
     borderColor: BORDER,
     backgroundColor: WHITE,
@@ -548,7 +595,7 @@ const baseStyles = StyleSheet.create({
     alignItems: 'stretch',
   },
   countryBox: {
-    width: 42,
+    width: 46,
     borderRightWidth: 2,
     borderRightColor: BORDER,
     alignItems: 'center',
@@ -556,20 +603,22 @@ const baseStyles = StyleSheet.create({
   },
   countryText: {
     color: BLACK,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
   },
   mobileInput: {
     flex: 1,
-    height: 35,
-    paddingHorizontal: 9,
-    paddingVertical: 0,
+    minWidth: 0,
+    minHeight: 42,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     color: BLACK,
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '600',
   },
   otpButton: {
-    width: 66,
+    minWidth: 82,
+    paddingHorizontal: 12,
     backgroundColor: BLACK,
     borderLeftWidth: 2,
     borderLeftColor: BORDER,
@@ -581,14 +630,14 @@ const baseStyles = StyleSheet.create({
   },
   otpButtonText: {
     color: WHITE,
-    fontSize: 8,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 16,
+    marginVertical: 18,
   },
   dividerLine: {
     flex: 1,
@@ -599,51 +648,52 @@ const baseStyles = StyleSheet.create({
     color: BLACK,
     backgroundColor: PAGE_BACKGROUND,
     paddingHorizontal: 12,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.5,
   },
   fieldGroup: {
-    marginBottom: 12,
+    marginBottom: 14,
   },
   fieldLabel: {
     color: BLACK,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.4,
-    marginBottom: 5,
+    letterSpacing: 0.5,
+    marginBottom: 6,
   },
   fieldInput: {
-    height: 37,
+    minHeight: 46,
     borderWidth: 2,
     borderColor: BORDER,
     backgroundColor: WHITE,
     paddingHorizontal: 12,
-    paddingVertical: 0,
+    paddingVertical: 8,
     color: BLACK,
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '600',
   },
   passwordBox: {
-    minHeight: 37,
+    minHeight: 46,
     borderWidth: 2,
     borderColor: BORDER,
     backgroundColor: WHITE,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
   },
   passwordInput: {
     flex: 1,
-    height: 35,
+    minWidth: 0,
+    minHeight: 42,
     paddingHorizontal: 12,
-    paddingVertical: 0,
+    paddingVertical: 8,
     color: BLACK,
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '600',
   },
   showButton: {
-    height: 35,
-    minWidth: 38,
+    minHeight: 42,
+    minWidth: 46,
     borderLeftWidth: 2,
     borderLeftColor: BORDER,
     alignItems: 'center',
@@ -653,64 +703,68 @@ const baseStyles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginTop: -2,
     marginBottom: 18,
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   linkText: {
     color: BLACK,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     textDecorationLine: 'underline',
     textDecorationStyle: 'solid',
   },
   loginButton: {
-    minHeight: 38,
+    minHeight: 46,
     backgroundColor: BLACK,
     borderWidth: 2,
     borderColor: BLACK,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   loginButtonText: {
     color: WHITE,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 2,
   },
   signUpArea: {
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 22,
   },
   newHere: {
     color: BLACK,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    marginBottom: 7,
+    marginBottom: 8,
   },
   signUpButton: {
     width: '100%',
-    minHeight: 38,
+    minHeight: 46,
     borderWidth: 2,
     borderColor: BORDER,
     backgroundColor: WHITE,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   signUpButtonText: {
     color: BLACK,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 2,
   },
   helpRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    columnGap: 14,
+    rowGap: 8,
     marginTop: 18,
   },
   linkSeparator: {
     color: MUTED,
-    fontSize: 10,
+    fontSize: 12,
   },
   pressed: {
     opacity: 0.7,
@@ -719,26 +773,29 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#E5E5E5',
   },
   footer: {
-    minHeight: 45,
-    marginTop: 28,
+    minHeight: 44,
+    marginTop: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
   footerText: {
     color: BLACK,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
     textAlign: 'center',
   },
   modalBackdrop: {
     flex: 1,
+    padding: 20,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   languageSheet: {
-    width: 260,
+    width: '88%',
+    maxWidth: 340,
+    maxHeight: '80%',
     backgroundColor: WHITE,
     borderWidth: 2,
     borderColor: BORDER,
