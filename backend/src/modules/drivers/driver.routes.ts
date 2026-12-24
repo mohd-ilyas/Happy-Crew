@@ -830,10 +830,13 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
     await assertNotBlocked(driverId);
     const { vehicleId } = req.params;
 
-    const [existing, csReviewRows] = await Promise.all([
+    const [profile, existing, csReviewRows] = await Promise.all([
+      prisma.driverProfile.findUnique({
+        where: { id: driverId },
+        select: { crewId: true, fullName: true },
+      }),
       prisma.driverVehicle.findFirst({
         where: { id: vehicleId, driverId },
-        select: { id: true, kycStatus: true },
       }),
       prisma.$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
         'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
@@ -847,9 +850,10 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
 
     const csVehiclesMap =
       (csReviewRows[0]?.rejection_details?.vehicles as
-        | Record<string, { status?: string }>
+        | Record<string, { status?: string; reason?: string }>
         | undefined) ?? {};
-    const csStatus = csVehiclesMap[existing.id]?.status?.toUpperCase();
+    const csEntry = csVehiclesMap[existing.id];
+    const csStatus = csEntry?.status?.toUpperCase();
     const effectiveVehicleStatus =
       existing.kycStatus === 'pending' && csStatus
         ? csStatus === 'APPROVED'
@@ -867,7 +871,66 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
       );
     }
 
+    const finalStatus = effectiveVehicleStatus === 'approved' ? 'APPROVED' : 'REJECTED';
+    const finalReason =
+      finalStatus === 'REJECTED' ? (existing.rejectionReason ?? csEntry?.reason ?? null) : null;
+    const modelName =
+      [
+        existing.brandName,
+        existing.bikeModel ||
+          existing.carCategory ||
+          existing.autoType ||
+          existing.commercialServiceType ||
+          '',
+      ]
+        .filter(Boolean)
+        .join(' ') || null;
+
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS public.deleted_vehicles (
+        id TEXT PRIMARY KEY,
+        driver_id TEXT NOT NULL,
+        crew_id TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        vehicle_id TEXT NOT NULL,
+        vehicle_number INTEGER,
+        category TEXT NOT NULL,
+        ownership_type TEXT,
+        rc_number TEXT,
+        brand_name TEXT,
+        model_name TEXT,
+        vehicle_status TEXT NOT NULL,
+        rejection_reason TEXT,
+        vehicle_snapshot JSONB DEFAULT '{}'::jsonb,
+        deleted_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+
+    const archiveId = `${Date.now()}-${existing.id}`;
+
     await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `INSERT INTO public.deleted_vehicles (
+           id, driver_id, crew_id, full_name, vehicle_id, vehicle_number,
+           category, ownership_type, rc_number, brand_name, model_name,
+           vehicle_status, rejection_reason, vehicle_snapshot, deleted_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, NOW())`,
+        archiveId,
+        driverId,
+        profile?.crewId ?? driverId,
+        profile?.fullName ?? '',
+        existing.id,
+        existing.vehicleNumber ?? null,
+        existing.category,
+        existing.ownershipType,
+        existing.rcNumber ?? null,
+        existing.brandName ?? null,
+        modelName,
+        finalStatus,
+        finalReason,
+        JSON.stringify(existing),
+      );
       await tx.driverVehicle.delete({
         where: { id: existing.id },
       });
