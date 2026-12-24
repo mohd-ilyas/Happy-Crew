@@ -715,7 +715,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
     });
 
     await prisma.driverProfile.updateMany({
-      where: { id: driverId, onboardingStatus: { in: ['draft', 'rejected', 'approved'] } },
+      where: { id: driverId, onboardingStatus: { in: ['rejected', 'approved'] } },
       data: { onboardingStatus: 'pending_verification' },
     });
 

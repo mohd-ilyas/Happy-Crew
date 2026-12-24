@@ -83,7 +83,7 @@ const ForgotPasswordScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={s.safe}>
-      <LanguageAudioHeader />
+      <LanguageAudioHeader showAudioButton={false} />
       <KeyboardAvoidingView
         style={s.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

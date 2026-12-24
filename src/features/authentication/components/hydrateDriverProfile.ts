@@ -6,6 +6,7 @@ import {
   Gender,
   IdentityValues,
   OwnershipType,
+  RegistrationDocumentAsset,
   ServiceOption,
   ServiceTier,
   VehicleCategory,
@@ -80,6 +81,8 @@ interface DriverVehicleRecord {
   rentalAgencyNumber?: string | null;
   rentalAgencyAddress?: string | null;
   agreementExpiryDate?: string | null;
+  hasInsurance?: boolean | null;
+  insuranceAcknowledgement?: boolean;
 }
 
 interface DriverMeResponse {
@@ -97,6 +100,12 @@ interface DriverMeResponse {
     serviceTier: 'commercial_vehicle' | 'private_vehicle' | null;
     onboardingStatus: 'draft' | 'pending_verification' | 'approved' | 'rejected';
     onboardingProgress?: OnboardingProgressSummary;
+    documents?: {
+      id: string;
+      field: string;
+      fileName: string;
+      mimeType?: string;
+    }[];
     kyc: {
       aadhaarNumber: string;
       panNumber: string;
@@ -126,6 +135,10 @@ export interface HydrateSetters {
   setOwnershipType: React.Dispatch<React.SetStateAction<OwnershipType | null>>;
   setOwnerConsent: React.Dispatch<React.SetStateAction<boolean>>;
   setVehicleValues: React.Dispatch<React.SetStateAction<Partial<Record<VehicleField, string>>>>;
+  setDocuments?: React.Dispatch<
+    React.SetStateAction<Partial<Record<string, RegistrationDocumentAsset>>>
+  >;
+  setUploadedDocuments?: React.Dispatch<React.SetStateAction<Partial<Record<string, string>>>>;
 }
 
 const SERVICE_OPTION_FROM_API: Record<'two_wheeler' | 'three_wheeler' | 'four_wheeler', ServiceOption> = {
@@ -206,6 +219,15 @@ export async function hydrateDriverFromSession(
   }));
   setters.setGender(driver.gender ?? null);
   setters.setCrewId(driver.crewId ?? '');
+  setters.setDocuments?.({});
+
+  const uploadedDocsMap: Partial<Record<string, string>> = {};
+  for (const doc of driver.documents ?? []) {
+    if (doc.field && doc.fileName) {
+      uploadedDocsMap[doc.field] = doc.fileName;
+    }
+  }
+  setters.setUploadedDocuments?.(uploadedDocsMap);
 
   const drafts = driver.onboardingProgress?.drafts;
 
@@ -314,6 +336,8 @@ export async function hydrateDriverFromSession(
       rentalAgencyNumber: v.rentalAgencyNumber ?? '',
       rentalAgencyAddress: v.rentalAgencyAddress ?? '',
       agreementExpiryDate: formatApiDate(v.agreementExpiryDate),
+      hasInsurance: typeof v.hasInsurance === 'boolean' ? (v.hasInsurance ? 'yes' : 'no') : '',
+      insuranceAcknowledgement: v.insuranceAcknowledgement ? 'yes' : '',
     });
   } else if (drafts?.step5) {
     const cat = drafts.step5.vehicleCategory;

@@ -11,9 +11,6 @@ export type TranslationKey = keyof typeof en;
 export const LANGUAGES: { code: LangCode; label: TranslationKey; abbreviation: string }[] = [
   { code: 'en', label: 'languageEnglish', abbreviation: 'EN' },
   { code: 'te', label: 'languageTelugu', abbreviation: 'తె' },
-  { code: 'hi', label: 'languageHindi', abbreviation: 'हि' },
-  { code: 'ta', label: 'languageTamil', abbreviation: 'த' },
-  { code: 'kn', label: 'languageKannada', abbreviation: 'ಕ' },
 ];
 
 export const SPEECH_LOCALES: Record<LangCode, string> = {

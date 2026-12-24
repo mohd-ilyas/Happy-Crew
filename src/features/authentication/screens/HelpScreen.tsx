@@ -17,7 +17,7 @@ const HelpScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={s.safe}>
-      <AppHeader title="Contact Us" />
+      <AppHeader title="Contact Us" showAudio={false} />
       <ScrollView style={s.scrollView} contentContainerStyle={s.body}>
         <View style={[s.card, { borderColor: palette.border, backgroundColor: palette.surface }]}>
           <Text style={[s.heading, { color: palette.text }]}>Contact Us</Text>
@@ -34,9 +34,6 @@ const HelpScreen: React.FC = () => {
             Our team will get back to you.
           </Text>
         </View>
-        <Text style={[s.placeholder, { color: palette.mutedText }]}>
-          {t('helpFooterTagline')}
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );

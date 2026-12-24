@@ -1090,16 +1090,7 @@ const SignUpScreen: React.FC = () => {
           placeholder={t('optional')}
           onFocus={() => focusField(t('referralCode'), false, 'step1.referralCode')}
           autoCapitalize="characters"
-          labelAction={
-            <Pressable
-              style={styles.referralHelpButton}
-              onPress={() => navigation.navigate('ReferralDetails')}
-              accessibilityRole="button"
-              accessibilityLabel={t('referralDetailsTitle')}
-            >
-              <Text style={styles.referralHelpText}>?</Text>
-            </Pressable>
-          }
+
         />
 
         <Pressable

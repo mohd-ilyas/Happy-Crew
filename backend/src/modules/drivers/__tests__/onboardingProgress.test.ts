@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { describe, it } from 'node:test';
 import { AppError } from '../../../lib/errors.js';
+import { DOCUMENT_FIELD_MAP } from '../../documents/document.schema.js';
 import {
   buildOnboardingProgressSummary,
   createOnboardingProgressService,
@@ -277,5 +278,52 @@ describe('Persistent Onboarding Progress & Resume', () => {
     const afterCompletedStep5Edit = await service.getProgressForDriver('driver-1');
     assert.equal(afterCompletedStep5Edit.currentStep, 6);
     assert.equal(afterCompletedStep5Edit.completedSteps.step5, true);
+  });
+
+  it('10. restores Steps 4, 5, and 6 progress independently after logout and preserves incomplete drafts without advancing step', async () => {
+    const db = createInMemoryOnboardingPrisma([{ id: 'driver-4' }, { id: 'driver-5' }, { id: 'driver-6' }]);
+    const service = createOnboardingProgressService(db as never);
+
+    // Driver 4 completes Steps 1-3, saves Step 4 draft, logs out -> resumes Step 4
+    await service.markStepCompleted('driver-4', 2);
+    await service.markStepCompleted('driver-4', 3);
+    await service.saveDraft('driver-4', 4, { serviceOption: '4W', serviceTier: 'privateVehicle' });
+    const progress4 = await service.getProgressForDriver('driver-4');
+    assert.equal(progress4.currentStep, 4);
+    assert.equal(progress4.isOnboardingComplete, false);
+    assert.deepEqual(progress4.drafts.step4, { serviceOption: '4W', serviceTier: 'privateVehicle' });
+
+    // Driver 5 completes Step 4, saves Step 5 draft, logs out before Step 5 API completion -> resumes Step 5
+    await service.markStepCompleted('driver-5', 2);
+    await service.markStepCompleted('driver-5', 3);
+    await service.markStepCompleted('driver-5', 4);
+    await service.saveDraft('driver-5', 5, {
+      vehicleCategory: 'twoWheeler',
+      ownershipType: 'own',
+      vehicleValues: { rcNumber: 'TS09AB1234' },
+    });
+    const progress5 = await service.getProgressForDriver('driver-5');
+    assert.equal(progress5.currentStep, 5);
+    assert.equal(progress5.completedSteps.step4, true);
+    assert.equal(progress5.completedSteps.step5, false);
+    assert.equal(progress5.isOnboardingComplete, false);
+
+    // Driver 6 completes Step 5 without submitting Step 6 -> resumes Step 6
+    await service.markStepCompleted('driver-6', 2);
+    await service.markStepCompleted('driver-6', 3);
+    await service.markStepCompleted('driver-6', 4);
+    await service.markStepCompleted('driver-6', 5);
+    const progress6 = await service.getProgressForDriver('driver-6');
+    assert.equal(progress6.currentStep, 6);
+    assert.equal(progress6.completedSteps.step5, true);
+    assert.equal(progress6.completedSteps.step6, false);
+    assert.equal(progress6.isOnboardingComplete, false);
+  });
+
+  it('11. maps RC front and RC back to distinct document fields while keeping legacy vehicleRc readable', () => {
+    assert.equal(DOCUMENT_FIELD_MAP.vehicleRcFront, 'vehicle_rc_front');
+    assert.equal(DOCUMENT_FIELD_MAP.vehicleRcBack, 'vehicle_rc_back');
+    assert.equal(DOCUMENT_FIELD_MAP.vehicleRc, 'vehicle_rc');
+    assert.notEqual(DOCUMENT_FIELD_MAP.vehicleRcFront, DOCUMENT_FIELD_MAP.vehicleRcBack);
   });
 });

@@ -12,7 +12,13 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
-import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
+import {
+  apiRequest,
+  getAssetMetadata,
+  requireSessionToken,
+  showAlert,
+  uploadSelectedDocuments,
+} from '../../../services/api';
 import { SignUpShell } from '../components/SignUpShell';
 import { useOnboardingDraftAutosave } from '../components/useOnboardingDraftAutosave';
 import {
@@ -82,11 +88,14 @@ const VehicleDetailsScreen: React.FC = () => {
     setOwnerConsent,
     vehicleValues,
     documents,
+    uploadedDocuments,
+    setUploadedDocuments,
     updateVehicle,
     vehicleStepError,
     setVehicleStepError,
     openDatePicker,
     renderDocumentPicker,
+    renderCameraPicker,
   } = useSignUp();
 
   const [vehiclePickerField, setVehiclePickerField] = useState<VehiclePickerField | null>(null);
@@ -94,7 +103,7 @@ const VehicleDetailsScreen: React.FC = () => {
   const [registrationStateSearch, setRegistrationStateSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [uploadedDocFields, setUploadedDocFields] = useState<Record<string, string>>({});
+  const [fetchedDocFields, setFetchedDocFields] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!fromManage || readOnly || !vehicleId) return;
@@ -110,7 +119,7 @@ const VehicleDetailsScreen: React.FC = () => {
         for (const doc of driver.documents ?? []) {
           map[doc.field] = doc.fileName || 'Uploaded';
         }
-        setUploadedDocFields(map);
+        setFetchedDocFields(map);
       } catch {
         // Ignore transient fetch error
       }
@@ -119,6 +128,28 @@ const VehicleDetailsScreen: React.FC = () => {
       active = false;
     };
   }, [fromManage, readOnly, vehicleId]);
+
+  const uploadedDocFields: Record<string, string> = fromManage
+    ? vehicleId
+      ? fetchedDocFields
+      : {}
+    : (uploadedDocuments as Record<string, string>);
+
+  const clearUploadedDocField = (apiField: string) => {
+    if (fromManage) {
+      setFetchedDocFields((prev) => {
+        const next = { ...prev };
+        delete next[apiField];
+        return next;
+      });
+    } else {
+      setUploadedDocuments((prev) => {
+        const next = { ...prev };
+        delete next[apiField];
+        return next;
+      });
+    }
+  };
 
   useStopAudioOnBlur();
 
@@ -182,7 +213,7 @@ const VehicleDetailsScreen: React.FC = () => {
     const hasVal = (key: keyof typeof vehicleValues) =>
       Boolean(vehicleValues[key] && String(vehicleValues[key]).trim().length > 0);
     const hasDoc = (docKey: keyof typeof documents, apiField: string) =>
-      Boolean(documents[docKey]) || (Boolean(vehicleId) && Boolean(uploadedDocFields[apiField]));
+      Boolean(documents[docKey]) || Boolean(uploadedDocFields[apiField]);
 
     const missing: string[] = [];
     if (vehicleOlderThan15Years && !hasDoc('vehicleFitnessCertificate', 'vehicle_fitness_certificate')) {
@@ -203,7 +234,8 @@ const VehicleDetailsScreen: React.FC = () => {
 
     if (fromManage) {
       if (!hasVal('rcNumber')) missing.push('RC Number');
-      if (!hasDoc('vehicleRc', 'vehicle_rc')) missing.push('Vehicle RC Upload');
+      if (!hasDoc('vehicleRcFront', 'vehicle_rc_front')) missing.push('Vehicle RC Front Upload');
+      if (!hasDoc('vehicleRcBack', 'vehicle_rc_back')) missing.push('Vehicle RC Back Upload');
       if (!hasVal('chassisNumber')) missing.push('Chassis Number');
       if (!hasVal('makerClass')) missing.push('Maker Class');
       if (!hasVal('brandName')) missing.push('Brand Name');
@@ -257,22 +289,45 @@ const VehicleDetailsScreen: React.FC = () => {
     setSaving(true);
     try {
       const token = await requireSessionToken();
-      await uploadSelectedDocuments(
-        documents,
-        [
-          'vehicleRc',
-          'vehicleFront',
-          'vehicleBack',
-          'vehicleLeft',
-          'vehicleRight',
-          'vehicleWithRider',
-          'vehicleInsidePhoto',
-          'numberPlatePhoto',
-          'rentalAgreement',
-          'vehicleFitnessCertificate',
-        ],
-        token,
-      );
+      const vehicleUploadFields = [
+        'vehicleRcFront',
+        'vehicleRcBack',
+        'vehicleFront',
+        'vehicleBack',
+        'vehicleLeft',
+        'vehicleRight',
+        'vehicleWithRider',
+        'vehicleInsidePhoto',
+        'numberPlatePhoto',
+        'rentalAgreement',
+        'vehicleFitnessCertificate',
+      ] as const;
+      await uploadSelectedDocuments(documents, vehicleUploadFields, token);
+      if (!fromManage) {
+        const synced: Record<string, string> = {};
+        const apiFieldMap = {
+          vehicleRcFront: 'vehicle_rc_front',
+          vehicleRcBack: 'vehicle_rc_back',
+          vehicleFront: 'vehicle_front',
+          vehicleBack: 'vehicle_back',
+          vehicleLeft: 'vehicle_left',
+          vehicleRight: 'vehicle_right',
+          vehicleWithRider: 'vehicle_with_rider',
+          vehicleInsidePhoto: 'vehicle_inside_photo',
+          numberPlatePhoto: 'number_plate_photo',
+          rentalAgreement: 'rental_agreement',
+          vehicleFitnessCertificate: 'vehicle_fitness_certificate',
+        } as const;
+        for (const f of vehicleUploadFields) {
+          const asset = documents[f];
+          if (asset) {
+            synced[apiFieldMap[f]] = getAssetMetadata(asset).fileName;
+          }
+        }
+        if (Object.keys(synced).length > 0) {
+          setUploadedDocuments((prev) => ({ ...prev, ...synced }));
+        }
+      }
       await apiRequest('/api/drivers/vehicle', {
         method: 'PUT',
         token,
@@ -324,7 +379,7 @@ const VehicleDetailsScreen: React.FC = () => {
           >
             {selectedValue ? t(selectedValue as TranslationKey) : t(placeholderKey)}
           </Text>
-          <Text style={styles.dropdownChevron}>Γû╝</Text>
+          <Text style={styles.dropdownChevron}>V</Text>
         </Pressable>
       </View>
     );
@@ -444,10 +499,33 @@ const VehicleDetailsScreen: React.FC = () => {
             autoCapitalize="characters"
             onFocus={() => playTeluguAudio('vehicle.rcNumber')}
           />
-          {renderDocumentPicker('vehicleRc', 'vehicleRcUpload', true, undefined, {
-            uploadedFileName: uploadedDocFields.vehicle_rc,
-            onBeforePress: () => playTeluguAudio('vehicle.rcNumber'),
-          })}
+          <Text style={styles.fieldLabel}>{`${t('vehicleRcUpload').toUpperCase()} *`}</Text>
+          <View style={styles.cameraUploadRow}>
+            {renderCameraPicker(
+              'vehicleRcFront',
+              'front',
+              'vehicleRcFrontUpload',
+              readOnly,
+              uploadedDocFields.vehicle_rc_front ?? (readOnly ? uploadedDocFields.vehicle_rc : undefined),
+              {
+                allowFileOrCamera: true,
+                onBeforePress: () => playTeluguAudio('vehicle.rcNumber'),
+                onRemoved: () => clearUploadedDocField('vehicle_rc_front'),
+              },
+            )}
+            {renderCameraPicker(
+              'vehicleRcBack',
+              'backSide',
+              'vehicleRcBackUpload',
+              readOnly,
+              uploadedDocFields.vehicle_rc_back,
+              {
+                allowFileOrCamera: true,
+                onBeforePress: () => playTeluguAudio('vehicle.rcNumber'),
+                onRemoved: () => clearUploadedDocField('vehicle_rc_back'),
+              },
+            )}
+          </View>
           {([
             ['chassisNumber', 'vehicleChassisNumber'],
             ['makerClass', 'vehicleMakerClass'],
@@ -507,7 +585,7 @@ const VehicleDetailsScreen: React.FC = () => {
               >
                 {vehicleValues.registrationState || t('vehicleRegistrationState')}
               </Text>
-              <Text style={styles.dropdownChevron}>Γû╝</Text>
+              <Text style={styles.dropdownChevron}>V</Text>
             </Pressable>
           </View>
           {vehicleCategory === 'twoWheeler' ? (
@@ -737,9 +815,9 @@ const VehicleDetailsScreen: React.FC = () => {
           })}
           {vehicleCategory === 'fourWheeler'
             ? renderDocumentPicker('vehicleInsidePhoto', 'vehicleInsidePhoto', true, undefined, {
-                uploadedFileName: uploadedDocFields.vehicle_inside_photo,
-                onBeforePress: () => playTeluguAudio('vehicle.insidePhoto'),
-              })
+              uploadedFileName: uploadedDocFields.vehicle_inside_photo,
+              onBeforePress: () => playTeluguAudio('vehicle.insidePhoto'),
+            })
             : null}
           <Text style={styles.vehicleSectionTitle}>{t('insuranceDetails').toUpperCase()}</Text>
           <Text style={styles.fieldLabel}>DOES THIS VEHICLE HAVE INSURANCE? *</Text>

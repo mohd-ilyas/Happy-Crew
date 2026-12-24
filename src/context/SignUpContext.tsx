@@ -6,6 +6,8 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { TranslationKey } from '../localization';
 import { useLang } from './LangContext';
+import { apiRequest } from '../services/api';
+import { supabase } from '../features/authentication/screens/supabase';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import {
   BankValues,
@@ -46,6 +48,12 @@ interface SignUpContextValue {
   cameraError: TranslationKey | '';
   setCameraError: React.Dispatch<React.SetStateAction<TranslationKey | ''>>;
   documents: Partial<Record<RegistrationDocumentField, RegistrationDocumentAsset>>;
+  setDocuments: React.Dispatch<
+    React.SetStateAction<Partial<Record<RegistrationDocumentField, RegistrationDocumentAsset>>>
+  >;
+  uploadedDocuments: Partial<Record<string, string>>;
+  setUploadedDocuments: React.Dispatch<React.SetStateAction<Partial<Record<string, string>>>>;
+  removeDocument: (field: RegistrationDocumentField) => Promise<void>;
   bank: BankValues;
   setBank: React.Dispatch<React.SetStateAction<BankValues>>;
   serviceOption: ServiceOption | null;
@@ -85,7 +93,12 @@ interface SignUpContextValue {
     labelKey: TranslationKey,
     showDocumentLabel?: boolean,
     onPressHandler?: () => void,
-    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string; onBeforePress?: () => void },
+    options?: {
+      allowFileOrCamera?: boolean;
+      uploadedFileName?: string;
+      onBeforePress?: () => void;
+      onRemoved?: () => void;
+    },
   ) => React.ReactNode;
   renderCameraPicker: (
     field: RegistrationDocumentField,
@@ -93,10 +106,52 @@ interface SignUpContextValue {
     accessibilityLabelKey: TranslationKey,
     disabled?: boolean,
     uploadedFileName?: string,
+    options?: {
+      allowFileOrCamera?: boolean;
+      onBeforePress?: () => void;
+      onRemoved?: () => void;
+    },
   ) => React.ReactNode;
 }
 
+const DOCUMENT_API_FIELD_MAP: Record<RegistrationDocumentField, string> = {
+  aadhaarFront: 'aadhaar_front',
+  aadhaarBack: 'aadhaar_back',
+  panFront: 'pan_front',
+  panBack: 'pan_back',
+  drivingLicenseFront: 'driving_license_front',
+  drivingLicenseBack: 'driving_license_back',
+  fitnessCertificate: 'fitness_certificate',
+  policeNoc: 'police_noc',
+  vehicleRcFront: 'vehicle_rc_front',
+  vehicleRcBack: 'vehicle_rc_back',
+  vehicleFront: 'vehicle_front',
+  vehicleBack: 'vehicle_back',
+  vehicleLeft: 'vehicle_left',
+  vehicleRight: 'vehicle_right',
+  vehicleWithRider: 'vehicle_with_rider',
+  numberPlatePhoto: 'number_plate_photo',
+  profilePhoto: 'profile_photo',
+  insuranceDocument: 'insurance_document',
+  puccDocument: 'pucc_document',
+  permitDocument: 'permit_document',
+  rentalAgreement: 'rental_agreement',
+  vehicleFitnessCertificate: 'vehicle_fitness_certificate',
+  vehicleInsidePhoto: 'vehicle_inside_photo',
+};
+
 const SignUpContext = createContext<SignUpContextValue | undefined>(undefined);
+
+const RemoveIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M6 6l12 12M18 6L6 18"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
 
 const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -141,6 +196,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [documents, setDocuments] = useState<
     Partial<Record<RegistrationDocumentField, RegistrationDocumentAsset>>
   >({});
+  const [uploadedDocuments, setUploadedDocuments] = useState<Partial<Record<string, string>>>({});
   const [bank, setBank] = useState<BankValues>({
     upiId: '',
     bankAccountHolderName: '',
@@ -168,6 +224,9 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [previewDocument, setPreviewDocument] = useState<{
     uri: string;
     title: string;
+    field?: RegistrationDocumentField;
+    readOnly?: boolean;
+    onRemoved?: () => void;
   } | null>(null);
   const [sourcePickerField, setSourcePickerField] = useState<{
     field: RegistrationDocumentField;
@@ -189,7 +248,8 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setDocuments((current) => {
       const next = { ...current };
       const vehicleDocs: RegistrationDocumentField[] = [
-        'vehicleRc',
+        'vehicleRcFront',
+        'vehicleRcBack',
         'vehicleFront',
         'vehicleBack',
         'vehicleLeft',
@@ -208,6 +268,30 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       return next;
     });
+    setUploadedDocuments((current) => {
+      const next = { ...current };
+      const vehicleApiFields = [
+        'vehicle_rc',
+        'vehicle_rc_front',
+        'vehicle_rc_back',
+        'vehicle_front',
+        'vehicle_back',
+        'vehicle_left',
+        'vehicle_right',
+        'vehicle_with_rider',
+        'number_plate_photo',
+        'insurance_document',
+        'pucc_document',
+        'permit_document',
+        'rental_agreement',
+        'vehicle_fitness_certificate',
+        'vehicle_inside_photo',
+      ];
+      for (const apiField of vehicleApiFields) {
+        delete next[apiField];
+      }
+      return next;
+    });
   };
 
   const resetAllSignUp = () => {
@@ -219,6 +303,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIdentity({ aadhaarNumber: '', panNumber: '', drivingLicenseNumber: '' });
     setCameraError('');
     setDocuments({});
+    setUploadedDocuments({});
     setBank({
       upiId: '',
       bankAccountHolderName: '',
@@ -405,12 +490,70 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const removeDocument = async (field: RegistrationDocumentField) => {
+    const apiField = DOCUMENT_API_FIELD_MAP[field];
+    setDocuments((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setUploadedDocuments((current) => {
+      const next = { ...current };
+      delete next[apiField];
+      return next;
+    });
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (token) {
+        await apiRequest(`/api/documents/${encodeURIComponent(field)}`, {
+          method: 'DELETE',
+          token,
+        });
+      }
+    } catch {
+      // Local removal succeeded; ignore transient delete errors when offline or unuploaded
+    }
+  };
+
+  const openStoredDocumentPreview = async (
+    field: RegistrationDocumentField,
+    title: string,
+    readOnly = false,
+    onRemoved?: () => void,
+  ) => {
+    const localUri = documents[field]?.uri;
+    if (localUri) {
+      setPreviewDocument({ uri: localUri, title, field, readOnly, onRemoved });
+      return;
+    }
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const res = await apiRequest<{ viewUrl: string }>(
+        `/api/documents/${encodeURIComponent(field)}/view-url`,
+        { token },
+      );
+      setPreviewDocument({ uri: res.viewUrl, title, field, readOnly, onRemoved });
+    } catch {
+      // Ignore transient view URL errors
+    }
+  };
+
   const renderDocumentPicker = (
     field: RegistrationDocumentField,
     labelKey: TranslationKey,
     showDocumentLabel = true,
     onPressHandler?: () => void,
-    options?: { allowFileOrCamera?: boolean; uploadedFileName?: string; onBeforePress?: () => void },
+    options?: {
+      allowFileOrCamera?: boolean;
+      uploadedFileName?: string;
+      onBeforePress?: () => void;
+      onRemoved?: () => void;
+    },
   ) => {
     const asset = documents[field];
     const hasUploaded = Boolean(asset || options?.uploadedFileName);
@@ -455,7 +598,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             </View>
           )}
         </Pressable>
-        {asset?.uri ? (
+        {hasUploaded ? (
           <Pressable
             style={{
               borderWidth: 2,
@@ -465,11 +608,33 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               justifyContent: 'center',
               alignItems: 'center',
             }}
-            onPress={() => setPreviewDocument({ uri: asset.uri, title: t(labelKey) })}
+            onPress={() =>
+              void openStoredDocumentPreview(field, t(labelKey), false, options?.onRemoved)
+            }
             accessibilityRole="button"
             accessibilityLabel={`View ${t(labelKey)}`}
           >
             <EyeIcon color={BLACK} />
+          </Pressable>
+        ) : null}
+        {hasUploaded ? (
+          <Pressable
+            style={{
+              borderWidth: 2,
+              borderColor: BLACK,
+              paddingHorizontal: 10,
+              paddingVertical: 10,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={() => {
+              options?.onRemoved?.();
+              void removeDocument(field);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${t(labelKey)}`}
+          >
+            <RemoveIcon color={BLACK} />
           </Pressable>
         ) : null}
       </View>
@@ -482,9 +647,23 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     accessibilityLabelKey: TranslationKey,
     disabled = false,
     uploadedFileName?: string,
+    options?: {
+      allowFileOrCamera?: boolean;
+      onBeforePress?: () => void;
+      onRemoved?: () => void;
+    },
   ) => {
     const asset = documents[field];
     const hasUploaded = Boolean(asset || uploadedFileName);
+    const triggerUpload = () => {
+      options?.onBeforePress?.();
+      if (options?.allowFileOrCamera) {
+        setSourcePickerField({ field, title: t(accessibilityLabelKey) });
+      } else {
+        void pickCameraPhoto(field);
+      }
+    };
+
     return (
       <View key={field} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Pressable
@@ -493,7 +672,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             { flex: 1 },
             disabled && styles.cameraUploadButtonDisabled,
           ]}
-          onPress={() => void pickCameraPhoto(field)}
+          onPress={triggerUpload}
           disabled={disabled}
           accessibilityRole="button"
           accessibilityLabel={
@@ -511,7 +690,7 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           </Text>
           {hasUploaded && !disabled ? <ReloadIcon color={BLACK} /> : null}
         </Pressable>
-        {asset?.uri ? (
+        {hasUploaded ? (
           <Pressable
             style={{
               borderWidth: 2,
@@ -521,11 +700,38 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               justifyContent: 'center',
               alignItems: 'center',
             }}
-            onPress={() => setPreviewDocument({ uri: asset.uri, title: t(accessibilityLabelKey) })}
+            onPress={() =>
+              void openStoredDocumentPreview(
+                field,
+                t(accessibilityLabelKey),
+                disabled,
+                options?.onRemoved,
+              )
+            }
             accessibilityRole="button"
             accessibilityLabel={`View ${t(accessibilityLabelKey)}`}
           >
             <EyeIcon color={BLACK} />
+          </Pressable>
+        ) : null}
+        {hasUploaded && !disabled ? (
+          <Pressable
+            style={{
+              borderWidth: 2,
+              borderColor: BLACK,
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={() => {
+              options?.onRemoved?.();
+              void removeDocument(field);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${t(accessibilityLabelKey)}`}
+          >
+            <RemoveIcon color={BLACK} />
           </Pressable>
         ) : null}
       </View>
@@ -550,6 +756,10 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         cameraError,
         setCameraError,
         documents,
+        setDocuments,
+        uploadedDocuments,
+        setUploadedDocuments,
+        removeDocument,
         bank,
         setBank,
         serviceOption,
@@ -651,6 +861,21 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 resizeMode="contain"
               />
             ) : null}
+            {previewDocument?.field && !previewDocument.readOnly ? (
+              <Pressable
+                style={[styles.languageRow, { justifyContent: 'center', marginBottom: 8 }]}
+                onPress={() => {
+                  const targetField = previewDocument.field!;
+                  const onRemoved = previewDocument.onRemoved;
+                  setPreviewDocument(null);
+                  onRemoved?.();
+                  void removeDocument(targetField);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.languageName}>{t('removeDocument').toUpperCase()}</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
               onPress={() => setPreviewDocument(null)}
@@ -685,6 +910,17 @@ export const SignUpProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               accessibilityRole="button"
             >
               <Text style={styles.languageName}>Take Photo (Camera)</Text>
+            </Pressable>
+            <Pressable
+              style={styles.languageRow}
+              onPress={() => {
+                const field = sourcePickerField?.field;
+                setSourcePickerField(null);
+                if (field) void pickGalleryPhoto(field);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.languageName}>Choose from Gallery</Text>
             </Pressable>
             <Pressable
               style={styles.languageRow}

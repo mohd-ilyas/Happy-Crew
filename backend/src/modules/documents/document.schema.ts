@@ -11,6 +11,8 @@ export const DOCUMENT_FIELD_MAP: Record<string, DocumentField> = {
   fitnessCertificate: 'fitness_certificate',
   policeNoc: 'police_noc',
   vehicleRc: 'vehicle_rc',
+  vehicleRcFront: 'vehicle_rc_front',
+  vehicleRcBack: 'vehicle_rc_back',
   vehicleFront: 'vehicle_front',
   vehicleBack: 'vehicle_back',
   vehicleLeft: 'vehicle_left',

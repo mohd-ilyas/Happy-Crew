@@ -169,6 +169,9 @@
   "permitCategory": "పర్మిట్ వర్గం [తాత్కాలిక / ప్రత్యేక / ఇతర]",
   "permitExpiryDate": "గడువు ముగింపు తేదీ",
   "vehicleRcUpload": "RC అప్‌లోడ్ చేయండి",
+  "vehicleRcFrontUpload": "RC ముందు వైపు అప్‌లోడ్",
+  "vehicleRcBackUpload": "RC వెనుక వైపు అప్‌లోడ్",
+  "removeDocument": "తొలగించండి",
   "vehicleFrontPhoto": "వాహనం ముందు వైపు ఫోటో",
   "vehicleBackPhoto": "వాహనం వెనుక వైపు ఫోటో",
   "vehicleLeftPhoto": "వాహనం ఎడమ వైపు ఫోటో",
@@ -441,5 +444,6 @@
   "knownLangBengali": "బెంగాలీ",
   "knownLangGujarati": "గుజరాతీ",
   "knownLangPunjabi": "పంజాబీ",
-  "knownLangUrdu": "ఉర్దూ"
+  "knownLangUrdu": "ఉర్దూ",
+  "ContactUs": "సహాయం కావాలి ?"
 }

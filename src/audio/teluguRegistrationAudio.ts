@@ -28,6 +28,7 @@ export type TeluguRegistrationAudioKey =
   | 'step3.accountHolderName'
   | 'step3.ifscCode'
   | 'step3.branchName'
+  | 'step6.onboarding'
   | 'vehicleSelection.serviceSelection'
   | 'vehicle.type2W'
   | 'vehicle.type3W'
@@ -90,6 +91,7 @@ export const TELUGU_REGISTRATION_AUDIO: Record<TeluguRegistrationAudioKey, Audio
   'step3.accountHolderName': require('../../assets/audio/te/step3/on click Account Holder Name.mp3'),
   'step3.ifscCode': require('../../assets/audio/te/step3/on click IFSC CODE.mp3'),
   'step3.branchName': require('../../assets/audio/te/step3/on click BRANCH NAME.mp3'),
+  'step6.onboarding': require('../../assets/audio/te/step6/Step6.mpeg'),
   'vehicleSelection.serviceSelection': require('../../assets/audio/te/vehicle-selection/Vahanam Selection.mp3'),
   'vehicle.type2W': require('../../assets/audio/te/vehicle-selection/Vahanam Type 2W.mp3'),
   'vehicle.type3W': require('../../assets/audio/te/vehicle-selection/Vahanam Type 3W.mp3'),

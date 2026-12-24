@@ -117,14 +117,6 @@ const TermsScreen: React.FC = () => {
         <Text style={[s.headerTitle, { color: palette.inverseText }]} numberOfLines={1}>
           {termsData?.title || t('termsTitle')}
         </Text>
-        <Pressable
-          style={[s.languageButton, { backgroundColor: palette.surface }]}
-          onPress={() => setShowLanguageModal(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('selectLanguageAccessibility')}
-        >
-          <Text style={[s.languageText, { color: palette.text }]}>{languageLabel}</Text>
-        </Pressable>
       </View>
 
       <ScrollView

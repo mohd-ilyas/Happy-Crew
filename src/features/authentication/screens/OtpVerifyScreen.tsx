@@ -48,6 +48,9 @@ const OtpVerifyScreen: React.FC = () => {
     setOwnershipType,
     setOwnerConsent,
     setVehicleValues,
+    setDocuments,
+    setUploadedDocuments,
+    resetAllSignUp,
   } = useSignUp();
 
   const { mobile, resendAfterSeconds = 60 } = route.params;
@@ -103,6 +106,8 @@ const OtpVerifyScreen: React.FC = () => {
         throw new Error(authError?.message ?? 'Could not establish login session.');
       }
 
+      resetAllSignUp();
+
       const targetRoute = await hydrateDriverFromSession(data.session.access_token, {
         setForm,
         setCrewId,
@@ -115,6 +120,8 @@ const OtpVerifyScreen: React.FC = () => {
         setOwnershipType,
         setOwnerConsent,
         setVehicleValues,
+        setDocuments,
+        setUploadedDocuments,
       });
 
       navigation.reset({

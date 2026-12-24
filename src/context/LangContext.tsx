@@ -12,7 +12,7 @@ interface LangContextValue {
 
 const LangContext = createContext<LangContextValue>({
   lang: 'en',
-  setLang: () => {},
+  setLang: () => { },
   t: (key) => getTranslation('en', key),
 });
 

@@ -1,9 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useNavigation } from '@react-navigation/native';
+import { Asset } from 'expo-asset';
+import { AudioSource, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { TELUGU_REGISTRATION_AUDIO } from '../../../audio/teluguRegistrationAudio';
+import { useAudio, useStopAudioOnBlur } from '../../../context/AudioContext';
 import { useLang } from '../../../context/LangContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
@@ -26,6 +29,7 @@ type DriverSummary = {
 };
 
 type OnboardingMediaConfig = {
+  language?: string;
   audioTitle: string;
   audioUrl: string | null;
   audioDurationSeconds: number;
@@ -45,13 +49,87 @@ function formatTimeSeconds(seconds: number): string {
 }
 
 const NativeAudioPlayer: React.FC<{
-  audioUrl: string;
+  audioSource: AudioSource;
+  autoPlay: boolean;
   completed: boolean;
+  onBeforePlay?: () => void;
   onComplete: () => void;
-}> = ({ audioUrl, completed, onComplete }) => {
+}> = ({ audioSource, autoPlay, completed, onBeforePlay, onComplete }) => {
   const styles = useThemedStyles(signUpStyles);
-  const player = useAudioPlayer(audioUrl);
+  const isFocused = useIsFocused();
+  const [resolvedNativeAsset, setResolvedNativeAsset] = useState<{
+    moduleId: number;
+    source: AudioSource;
+  } | null>(null);
+  const resolvedSource =
+    typeof audioSource !== 'number'
+      ? audioSource
+      : resolvedNativeAsset?.moduleId === audioSource
+        ? resolvedNativeAsset.source
+        : null;
+  const player = useAudioPlayer(resolvedSource);
   const status = useAudioPlayerStatus(player);
+  const autoPlayedRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    autoPlayedRef.current = false;
+
+    if (typeof audioSource !== 'number') {
+      return () => {
+        active = false;
+      };
+    }
+
+    (async () => {
+      try {
+        let asset = Asset.fromModule(audioSource);
+        if (!asset.localUri || asset.localUri.startsWith('file:///android_res/')) {
+          if (!asset.type) {
+            asset = new Asset({
+              name: asset.name,
+              type: 'mpeg',
+              hash: asset.hash,
+              uri: asset.uri,
+            });
+          }
+          await asset.downloadAsync();
+        }
+        const uri = asset.localUri ?? asset.uri;
+        if (active) {
+          setResolvedNativeAsset({
+            moduleId: audioSource,
+            source: uri ? { uri, assetId: audioSource } : audioSource,
+          });
+        }
+      } catch {
+        if (active) {
+          setResolvedNativeAsset({ moduleId: audioSource, source: audioSource });
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [audioSource]);
+
+  useEffect(() => {
+    if (!isFocused || !autoPlay) {
+      try {
+        player.pause();
+      } catch {
+        // Ignore pause cleanup errors
+      }
+    }
+  }, [autoPlay, isFocused, player]);
+
+  useEffect(() => {
+    if (!autoPlay || !isFocused || autoPlayedRef.current || !status.isLoaded) return;
+    autoPlayedRef.current = true;
+    onBeforePlay?.();
+    player.play();
+  }, [autoPlay, isFocused, onBeforePlay, player, status.isLoaded]);
 
   useEffect(() => {
     if (completed) return;
@@ -73,6 +151,7 @@ const NativeAudioPlayer: React.FC<{
           if (status.playing) {
             player.pause();
           } else {
+            onBeforePlay?.();
             if (duration > 0 && currentTime >= duration - 0.3) {
               void player.seekTo(0);
             }
@@ -82,7 +161,7 @@ const NativeAudioPlayer: React.FC<{
         accessibilityRole="button"
       >
         <Text style={styles.uploadButtonText}>
-          {status.isBuffering
+          {status.isBuffering || !resolvedSource
             ? 'Loading Audio...'
             : status.playing
               ? 'Pause Onboarding Audio'
@@ -118,6 +197,8 @@ const NativeAudioPlayer: React.FC<{
 const OnboardingSubmitScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { lang, t } = useLang();
+  const { enabled: audioEnabled, stop: stopAudio } = useAudio();
+  const isFocused = useIsFocused();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
   const [submitting, setSubmitting] = useState(false);
@@ -129,6 +210,17 @@ const OnboardingSubmitScreen: React.FC = () => {
   const [audioCompleted, setAudioCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const maxPlayedWebTimeRef = useRef(0);
+  const webAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useStopAudioOnBlur();
+
+  useEffect(() => {
+    const el = webAudioRef.current;
+    if (!el) return;
+    if (!audioEnabled || !isFocused) {
+      el.pause();
+    }
+  }, [audioEnabled, isFocused]);
 
   useEffect(() => {
     let active = true;
@@ -179,9 +271,25 @@ const OnboardingSubmitScreen: React.FC = () => {
 
   const resolvedAudioUrl = resolveApiUrl(media?.audioUrl);
   const resolvedVideoUrl = resolveApiUrl(media?.videoUrl);
+  const useBundledTeluguAudio =
+    lang === 'te' && (!resolvedAudioUrl || media?.language !== 'te');
+  const effectiveAudioSource: AudioSource | null = useBundledTeluguAudio
+    ? TELUGU_REGISTRATION_AUDIO['step6.onboarding']
+    : resolvedAudioUrl;
+  const effectiveAudioTitle = useBundledTeluguAudio
+    ? 'హ్యాపీ క్రూ ఆన్‌బోర్డింగ్ ఆడియో (తెలుగు)'
+    : media?.audioTitle ?? 'Happy Crew Onboarding Audio Briefing';
+  const webAudioSrc = useMemo(() => {
+    if (!effectiveAudioSource) return null;
+    if (typeof effectiveAudioSource === 'string') return effectiveAudioSource;
+    if (typeof effectiveAudioSource === 'number') {
+      return Asset.fromModule(effectiveAudioSource).uri;
+    }
+    return effectiveAudioSource.uri ?? null;
+  }, [effectiveAudioSource]);
 
   const audioGateBlocked = Boolean(
-    resolvedAudioUrl && media?.requireAudioCompletion && !audioCompleted,
+    effectiveAudioSource && media?.requireAudioCompletion && !audioCompleted,
   );
 
   const handleSubmit = async () => {
@@ -215,25 +323,28 @@ const OnboardingSubmitScreen: React.FC = () => {
           <Text style={styles.infoText}>{t('onboardingInstructionsBody')}</Text>
         </View>
 
-        {mediaLoadError ? (
+        {mediaLoadError && !effectiveAudioSource ? (
           <View style={styles.infoBlock}>
             <Text style={styles.errorText}>{mediaLoadError}</Text>
           </View>
         ) : null}
 
-        {media && resolvedAudioUrl ? (
+        {effectiveAudioSource ? (
           <View style={styles.infoBlock}>
             <Text style={[styles.infoText, { fontWeight: '700', marginBottom: 8 }]}>
-              {media.audioTitle}
+              {effectiveAudioTitle}
             </Text>
-            {Platform.OS === 'web' ? (
+            {Platform.OS === 'web' && webAudioSrc ? (
               <View style={{ width: '100%', minHeight: 48, marginBottom: 6 }}>
                 <audio
-                  key={resolvedAudioUrl}
+                  ref={webAudioRef}
+                  key={webAudioSrc}
                   controls
+                  autoPlay={lang === 'te' && audioEnabled && isFocused}
                   preload="metadata"
                   controlsList="nodownload noplaybackrate"
-                  src={resolvedAudioUrl}
+                  src={webAudioSrc}
+                  onPlay={() => stopAudio()}
                   onCanPlay={() => setAudioLoadError('')}
                   onError={() =>
                     setAudioLoadError(
@@ -258,9 +369,11 @@ const OnboardingSubmitScreen: React.FC = () => {
               </View>
             ) : (
               <NativeAudioPlayer
-                key={resolvedAudioUrl}
-                audioUrl={resolvedAudioUrl}
+                key={typeof effectiveAudioSource === 'string' ? effectiveAudioSource : 'te-step6-local'}
+                audioSource={effectiveAudioSource}
+                autoPlay={lang === 'te' && audioEnabled}
                 completed={audioCompleted}
+                onBeforePlay={stopAudio}
                 onComplete={() => setAudioCompleted(true)}
               />
             )}

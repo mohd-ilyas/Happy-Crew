@@ -63,6 +63,8 @@ const LoginScreen: React.FC = () => {
     setOwnershipType,
     setOwnerConsent,
     setVehicleValues,
+    setDocuments,
+    setUploadedDocuments,
     resetAllSignUp,
   } = useSignUp();
   const styles = useThemedStyles(baseStyles);
@@ -112,6 +114,8 @@ const LoginScreen: React.FC = () => {
           setOwnershipType,
           setOwnerConsent,
           setVehicleValues,
+          setDocuments,
+          setUploadedDocuments,
         });
         if (!active) return;
         navigation.reset({
@@ -138,6 +142,8 @@ const LoginScreen: React.FC = () => {
     setServiceTier,
     setVehicleCategory,
     setVehicleValues,
+    setDocuments,
+    setUploadedDocuments,
   ]);
 
 
@@ -207,6 +213,8 @@ const LoginScreen: React.FC = () => {
       }
 
 
+      resetAllSignUp();
+
       const targetRoute = await hydrateDriverFromSession(data.session.access_token, {
         setForm,
         setCrewId,
@@ -219,6 +227,8 @@ const LoginScreen: React.FC = () => {
         setOwnershipType,
         setOwnerConsent,
         setVehicleValues,
+        setDocuments,
+        setUploadedDocuments,
       });
 
 
@@ -432,9 +442,9 @@ const LoginScreen: React.FC = () => {
                   <Pressable
                     onPress={() => navigation.navigate('Help')}
                     accessibilityRole="button"
-                    accessibilityLabel="Contact us"
+                    accessibilityLabel={t('ContactUs')}
                   >
-                    <Text style={styles.linkText}>Contact us</Text>
+                    <Text style={styles.linkText}>{t('ContactUs')}</Text>
                   </Pressable>
                   <Text style={styles.linkSeparator}>|</Text>
                   <Pressable
@@ -463,7 +473,7 @@ const LoginScreen: React.FC = () => {
         onRequestClose={() => setShowLanguageModal(false)}
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setShowLanguageModal(false)}>
-          <Pressable style={styles.languageSheet} onPress={() => {}}>
+          <Pressable style={styles.languageSheet} onPress={() => { }}>
             <Text style={styles.languageTitle}>{t('selectLanguage')}</Text>
             <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
               {LANGUAGES.map((language) => (

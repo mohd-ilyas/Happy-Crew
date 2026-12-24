@@ -169,6 +169,9 @@
   "permitCategory": "Permit category [temporary / special / others]",
   "permitExpiryDate": "Permit expiry date",
   "vehicleRcUpload": "RC upload",
+  "vehicleRcFrontUpload": "RC front side upload",
+  "vehicleRcBackUpload": "RC back side upload",
+  "removeDocument": "Remove",
   "vehicleFrontPhoto": "Vehicle front photo",
   "vehicleBackPhoto": "Vehicle back photo",
   "vehicleLeftPhoto": "Vehicle left-side photo",
@@ -444,5 +447,6 @@
   "knownLangBengali": "Bengali",
   "knownLangGujarati": "Gujarati",
   "knownLangPunjabi": "Punjabi",
-  "knownLangUrdu": "Urdu"
+  "knownLangUrdu": "Urdu",
+  "ContactUs": "ContactUs"
 }
