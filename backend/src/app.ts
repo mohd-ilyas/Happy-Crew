@@ -4,7 +4,10 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler } from './middleware/errorHandler.js';
-import { getActiveTermsFromDb } from './modules/drivers/termsAndMedia.service.js';
+import {
+  getActiveTermsFromDb,
+  getOnboardingAudioFromDb,
+} from './modules/drivers/termsAndMedia.service.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { customerRouter } from './modules/customers/customer.routes.js';
@@ -65,6 +68,50 @@ app.get('/api/terms', async (_req, res, next) => {
   try {
     const terms = await getActiveTermsFromDb();
     res.json(terms);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/onboarding-media/audio', async (req, res, next) => {
+  try {
+    const audio = await getOnboardingAudioFromDb();
+    if (!audio) {
+      res.status(404).json({
+        error: { code: 'AUDIO_NOT_FOUND', message: 'Onboarding audio not found' },
+      });
+      return;
+    }
+
+    const totalLength = audio.data.length;
+    res.setHeader('Content-Type', audio.mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+
+    const range = req.headers.range;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+      if (match) {
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Math.min(Number(match[2]), totalLength - 1) : totalLength - 1;
+        if (!Number.isNaN(start) && !Number.isNaN(end) && start <= end && start < totalLength) {
+          const chunk = audio.data.subarray(start, end + 1);
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${totalLength}`);
+          res.setHeader('Content-Length', String(chunk.length));
+          res.end(chunk);
+          return;
+        }
+      }
+      res.status(416);
+      res.setHeader('Content-Range', `bytes */${totalLength}`);
+      res.end();
+      return;
+    }
+
+    res.setHeader('Content-Length', String(totalLength));
+    res.end(audio.data);
   } catch (err) {
     next(err);
   }
