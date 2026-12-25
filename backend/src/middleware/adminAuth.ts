@@ -11,11 +11,6 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-/**
- * Authorizes admin requests via either:
- * 1. `x-admin-key` header matching `ADMIN_API_KEY`, or
- * 2. Supabase Bearer JWT with `app_metadata.role === 'admin'` (or `user_metadata.role === 'admin'`).
- */
 export async function requireAdmin(req: Request, _res: Response, next: NextFunction) {
   const adminKeyHeader = req.headers['x-admin-key'];
   const providedKey = typeof adminKeyHeader === 'string' ? adminKeyHeader.trim() : '';

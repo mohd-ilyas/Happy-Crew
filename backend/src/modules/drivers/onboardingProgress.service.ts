@@ -68,10 +68,13 @@ export function buildOnboardingProgressSummary(
   const step3 = Boolean(row?.step3Completed || profile.bank);
   const step4 = Boolean(row?.step4Completed || profile.serviceOption);
   const step5 = Boolean(row?.step5Completed || profile.vehicles.length > 0);
-  const step6 = Boolean(row?.step6Completed || profile.onboardingStatus !== 'draft');
+  const step6 = Boolean(
+    row?.step6Completed ||
+      (!row && profile.onboardingStatus !== 'draft' && step2 && step3 && step4 && step5),
+  );
 
   const isOnboardingComplete =
-    profile.onboardingStatus !== 'draft' ||
+    profile.onboardingStatus === 'approved' ||
     (step1 && step2 && step3 && step4 && step5 && step6);
 
   let currentStep: OnboardingStepNumber = 6;

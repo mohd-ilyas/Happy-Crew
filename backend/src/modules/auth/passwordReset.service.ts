@@ -1,5 +1,11 @@
 import type { PrismaClient } from '@prisma/client';
 import { env } from '../../config/env.js';
+import {
+  ACCOUNT_DELETED_MESSAGE,
+  type DriverBlockStatus,
+  formatBlockedMessage,
+  getDriverBlockStatus as defaultGetDriverBlockStatus,
+} from '../../lib/driverBlock.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma as defaultPrisma } from '../../lib/prisma.js';
 import { supabaseAdmin as defaultSupabaseAdmin } from '../../lib/supabase.js';
@@ -39,6 +45,7 @@ export interface PasswordResetDeps {
     typeof defaultEmailOtpService,
     'sendEmailOtpForPurpose' | 'resendEmailOtpForPurpose' | 'verifyEmailOtpForPurpose' | 'validateEmailProofForPurpose' | 'consumeEmailProofForPurpose'
   >;
+  getDriverBlockStatus: (driverId: string) => Promise<DriverBlockStatus>;
   now: () => Date;
   resendCooldownSeconds: number;
   passwordResetEmailTemplateId: string;
@@ -68,6 +75,7 @@ export function createPasswordResetService(overrides: Partial<PasswordResetDeps>
       (defaultSupabaseAdmin as unknown as PasswordResetDeps['supabaseAdmin']),
     otpService: overrides.otpService ?? defaultOtpService,
     emailOtpService: overrides.emailOtpService ?? defaultEmailOtpService,
+    getDriverBlockStatus: overrides.getDriverBlockStatus ?? defaultGetDriverBlockStatus,
     now: overrides.now ?? (() => new Date()),
     resendCooldownSeconds: overrides.resendCooldownSeconds ?? env.OTP_RESEND_COOLDOWN_SECONDS,
     passwordResetEmailTemplateId:
@@ -106,7 +114,19 @@ export function createPasswordResetService(overrides: Partial<PasswordResetDeps>
             select: { id: true, fullName: true, onboardingStatus: true },
           });
 
-    if (!driver || driver.onboardingStatus === 'rejected') {
+    if (!driver) {
+      return null;
+    }
+
+    const blockStatus = await deps.getDriverBlockStatus(driver.id);
+    if (blockStatus.isDeleted) {
+      throw new AppError(403, ACCOUNT_DELETED_MESSAGE, 'ACCOUNT_DELETED');
+    }
+    if (blockStatus.isBlocked) {
+      throw new AppError(403, formatBlockedMessage(blockStatus.blockReason), 'ACCOUNT_BLOCKED');
+    }
+
+    if (driver.onboardingStatus === 'rejected') {
       return null;
     }
 
@@ -118,7 +138,7 @@ export function createPasswordResetService(overrides: Partial<PasswordResetDeps>
     if (data.user.banned_until) {
       const bannedUntil = new Date(data.user.banned_until);
       if (!Number.isNaN(bannedUntil.getTime()) && bannedUntil.getTime() > deps.now().getTime()) {
-        return null;
+        throw new AppError(403, formatBlockedMessage(''), 'ACCOUNT_BLOCKED');
       }
     }
 

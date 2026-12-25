@@ -21,10 +21,8 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: noPlaceholder('SUPABASE_SERVICE_ROLE_KEY'),
   SUPABASE_STORAGE_BUCKET: z.string().min(1).default('driver-documents'),
 
-  // Allowed frontend origins
   CORS_ORIGINS: z.string().default(''),
 
-  // Optional shared API key for admin dashboard requests
   ADMIN_API_KEY: z.preprocess(
     (value) =>
       typeof value === 'string' && value.trim() === ''
@@ -33,7 +31,6 @@ const envSchema = z.object({
     z.string().min(1).optional(),
   ),
 
-  // MSG91 SMS Flow API & OTP Verification
   MSG91_AUTH_KEY: z.string().default(''),
   MSG91_FLOW_TEMPLATE_ID: z.string().min(1).default('6b2657acc7c3f69e880e7642'),
   MSG91_EMAIL_INTEGRATION_ID: z.coerce.number().int().positive().default(925),
