@@ -177,7 +177,19 @@ function asString(value: unknown): string {
 }
 
 export function getResumeRoute(progress?: OnboardingProgressSummary): ResumeRouteName {
-  if (!progress || progress.isOnboardingComplete) {
+  if (!progress) {
+    return 'Home';
+  }
+  if (progress.onboardingStatus === 'approved') {
+    return 'Home';
+  }
+  if (!progress.completedSteps.step1) return 'SignUp';
+  if (!progress.completedSteps.step2) return 'KycDetails';
+  if (!progress.completedSteps.step3) return 'BankDetails';
+  if (!progress.completedSteps.step4) return 'ServiceSelection';
+  if (!progress.completedSteps.step5) return 'VehicleDetails';
+  if (!progress.completedSteps.step6) return 'OnboardingSubmit';
+  if (progress.isOnboardingComplete) {
     return 'Home';
   }
   switch (progress.currentStep) {
