@@ -1136,7 +1136,7 @@ const SignUpScreen: React.FC = () => {
             {referralAvailability === 'available'
               ? 'Available'
               : referralAvailability === 'unavailable'
-                ? 'Not available'
+                ? 'Unavailable'
                 : referralAvailability === 'error'
                   ? 'Unable to check referral code'
                   : 'Checking...'}
