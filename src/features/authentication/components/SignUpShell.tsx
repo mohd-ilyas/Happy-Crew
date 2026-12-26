@@ -21,6 +21,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { apiRequest, requireSessionToken } from '../../../services/api';
 import { supabase } from '../screens/supabase';
 import { signUpStyles } from './signUpShared';
 
@@ -191,7 +192,20 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
             {showSkip && !manageMode ? (
               <Pressable
                 style={styles.skipButton}
-                onPress={() => navigation.navigate('OnboardingSubmit')}
+                onPress={() => {
+                  void (async () => {
+                    try {
+                      const token = await requireSessionToken();
+                      await apiRequest('/api/drivers/onboarding-skip', {
+                        method: 'POST',
+                        token,
+                      });
+                    } catch {
+                      // Keep navigation responsive even if offline
+                    }
+                  })();
+                  navigation.navigate('OnboardingSubmit');
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={t('skip')}
               >

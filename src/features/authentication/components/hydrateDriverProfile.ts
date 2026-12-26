@@ -180,34 +180,17 @@ export function getResumeRoute(progress?: OnboardingProgressSummary): ResumeRout
   if (!progress) {
     return 'Home';
   }
-  if (progress.onboardingStatus === 'approved') {
+  if (progress.onboardingStatus === 'approved' || progress.isOnboardingComplete) {
     return 'Home';
   }
   if (!progress.completedSteps.step1) return 'SignUp';
   if (!progress.completedSteps.step2) return 'KycDetails';
   if (!progress.completedSteps.step3) return 'BankDetails';
+  if (progress.currentStep === 6) return 'OnboardingSubmit';
   if (!progress.completedSteps.step4) return 'ServiceSelection';
   if (!progress.completedSteps.step5) return 'VehicleDetails';
   if (!progress.completedSteps.step6) return 'OnboardingSubmit';
-  if (progress.isOnboardingComplete) {
-    return 'Home';
-  }
-  switch (progress.currentStep) {
-    case 1:
-      return 'SignUp';
-    case 2:
-      return 'KycDetails';
-    case 3:
-      return 'BankDetails';
-    case 4:
-      return 'ServiceSelection';
-    case 5:
-      return 'VehicleDetails';
-    case 6:
-      return 'OnboardingSubmit';
-    default:
-      return 'Home';
-  }
+  return 'Home';
 }
 
 export async function hydrateDriverFromSession(

@@ -82,6 +82,7 @@ export function buildOnboardingProgressSummary(
     if (!step1) currentStep = 1;
     else if (!step2) currentStep = 2;
     else if (!step3) currentStep = 3;
+    else if (row?.currentStep === 6) currentStep = 6;
     else if (!step4) currentStep = 4;
     else if (!step5) currentStep = 5;
     else currentStep = 6;
@@ -282,11 +283,35 @@ export function createOnboardingProgressService(
     return getProgressForDriver(driverId);
   }
 
+  async function skipToSubmitStep(driverId: string): Promise<OnboardingProgressSummary> {
+    const summary = await assertPreviousStepCompleted(driverId, 4);
+
+    await prisma.driverOnboardingProgress.upsert({
+      where: { driverId },
+      create: {
+        driverId,
+        currentStep: 6,
+        step1Completed: summary.completedSteps.step1,
+        step2Completed: summary.completedSteps.step2,
+        step3Completed: summary.completedSteps.step3,
+        step4Completed: summary.completedSteps.step4,
+        step5Completed: summary.completedSteps.step5,
+        step6Completed: summary.completedSteps.step6,
+      },
+      update: {
+        currentStep: 6,
+      },
+    });
+
+    return getProgressForDriver(driverId);
+  }
+
   return {
     getProgressForDriver,
     assertPreviousStepCompleted,
     markStepCompleted,
     saveDraft,
+    skipToSubmitStep,
   };
 }
 

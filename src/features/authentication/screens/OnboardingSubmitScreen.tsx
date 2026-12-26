@@ -235,6 +235,7 @@ const OnboardingSubmitScreen: React.FC = () => {
             `/api/drivers/onboarding-media?lang=${encodeURIComponent(lang)}`,
             { token },
           ),
+          apiRequest('/api/drivers/onboarding-skip', { method: 'POST', token }),
         ]);
         if (!active) return;
         if (driverRes.status === 'fulfilled') setDriver(driverRes.value.driver);

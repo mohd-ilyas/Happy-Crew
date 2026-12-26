@@ -515,6 +515,15 @@ driverRouter.patch(
   },
 );
 
+driverRouter.post('/onboarding-skip', async (req, res, next) => {
+  try {
+    const progress = await onboardingProgressService.skipToSubmitStep(req.user!.id);
+    res.json({ progress });
+  } catch (err) {
+    next(err);
+  }
+});
+
 driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) => {
   try {
     const driverId = req.user!.id;
