@@ -21,6 +21,7 @@ import {
   passwordResetCompleteSchema,
   passwordResetSendSchema,
   passwordResetVerifySchema,
+  referralQuerySchema,
   registerSchema,
   resolveUsernameSchema,
   usernameQuerySchema,
@@ -258,6 +259,25 @@ authRouter.get(
   },
 );
 
+authRouter.get(
+  '/referral-available',
+  authRateLimit,
+  validate({ query: referralQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const code = String(req.query.code).trim();
+      const existing = await prisma.driverProfile.findFirst({
+        where: { crewId: { equals: code, mode: 'insensitive' } },
+        select: { id: true },
+      });
+
+      res.json({ available: Boolean(existing) });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 authRouter.post(
   '/resolve-username',
   authRateLimit,
@@ -341,6 +361,16 @@ authRouter.post(
           throw new AppError(409, 'Username is already taken', 'USERNAME_TAKEN');
         }
         throw new AppError(409, 'Email is already registered', 'EMAIL_TAKEN');
+      }
+
+      if (body.referralCode?.trim()) {
+        const referrer = await prisma.driverProfile.findFirst({
+          where: { crewId: { equals: body.referralCode.trim(), mode: 'insensitive' } },
+          select: { id: true },
+        });
+        if (!referrer) {
+          throw new AppError(400, 'Referral code is not available', 'INVALID_REFERRAL_CODE');
+        }
       }
 
       const proof = await otpService.validateRegistrationProof(

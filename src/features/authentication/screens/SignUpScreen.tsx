@@ -66,6 +66,7 @@ const SignUpScreen: React.FC = () => {
   const [registeredInThisFlow, setRegisteredInThisFlow] = useState(false);
   const [showAccountCreatedModal, setShowAccountCreatedModal] = useState(false);
   const [usernameAvailability, setUsernameAvailability] = useState<boolean | null>(null);
+  const [referralAvailability, setReferralAvailability] = useState<boolean | null>(null);
   const [otpTarget, setOtpTarget] = useState<OtpTarget | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState<TranslationKey | ''>('');
@@ -192,10 +193,39 @@ const SignUpScreen: React.FC = () => {
     };
   }, [form.username]);
 
+  useEffect(() => {
+    const trimmed = form.referralCode.trim();
+    if (trimmed.length < 2) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiRequest<{ available: boolean }>(
+          `/api/auth/referral-available?code=${encodeURIComponent(trimmed)}`,
+        );
+        if (!cancelled) {
+          setReferralAvailability(res.available);
+        }
+      } catch {
+        if (!cancelled) {
+          setReferralAvailability(null);
+        }
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [form.referralCode]);
+
   const updateField = (field: keyof FormValues, value: string) => {
     setForm((currentForm) => ({ ...currentForm, [field]: value }));
     setErrors((currentErrors) => ({ ...currentErrors, [field]: undefined }));
     if (field === 'username') setUsernameAvailability(null);
+    if (field === 'referralCode') setReferralAvailability(null);
     setSubmitMessage('');
   };
 
@@ -1090,8 +1120,22 @@ const SignUpScreen: React.FC = () => {
           placeholder={t('optional')}
           onFocus={() => focusField(t('referralCode'), false, 'step1.referralCode')}
           autoCapitalize="characters"
-
         />
+        {form.referralCode.trim().length >= 2 ? (
+          <Text
+            style={[
+              styles.usernameAvailability,
+              referralAvailability === true && styles.usernameAvailable,
+              referralAvailability === false && styles.usernameUnavailable,
+            ]}
+          >
+            {referralAvailability === true
+              ? 'Available'
+              : referralAvailability === false
+                ? 'Not available'
+                : 'Checking...'}
+          </Text>
+        ) : null}
 
         <Pressable
           style={({ pressed }) => [

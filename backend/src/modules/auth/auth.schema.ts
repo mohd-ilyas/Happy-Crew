@@ -8,6 +8,10 @@ export const usernameQuerySchema = z.object({
   username: z.string().trim().min(4).max(32),
 });
 
+export const referralQuerySchema = z.object({
+  code: z.string().trim().min(2).max(32),
+});
+
 export const resolveUsernameSchema = z.object({
   username: z.string().trim().min(1).max(64),
 });
