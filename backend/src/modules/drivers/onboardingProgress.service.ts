@@ -75,7 +75,7 @@ export function buildOnboardingProgressSummary(
 
   const isOnboardingComplete =
     profile.onboardingStatus === 'approved' ||
-    (step1 && step2 && step3 && step4 && step5 && step6);
+    (step1 && step2 && step3 && step6);
 
   let currentStep: OnboardingStepNumber = 6;
   if (!isOnboardingComplete) {
@@ -158,10 +158,10 @@ export function createOnboardingProgressService(
           'PREVIOUS_STEP_INCOMPLETE',
         );
       }
-      if (targetStep === 5 && !summary.completedSteps.step4) {
+      if (targetStep === 5 && !summary.completedSteps.step3) {
         throw new AppError(
           400,
-          'Please complete Step 4 (Service Selection) first',
+          'Please complete Step 3 (Bank Details) first',
           'PREVIOUS_STEP_INCOMPLETE',
         );
       }
@@ -169,8 +169,6 @@ export function createOnboardingProgressService(
         const missing: string[] = [];
         if (!summary.completedSteps.step2) missing.push('KYC Details');
         if (!summary.completedSteps.step3) missing.push('Bank Details');
-        if (!summary.completedSteps.step4) missing.push('Service Selection');
-        if (!summary.completedSteps.step5) missing.push('Vehicle Details');
         if (missing.length > 0) {
           throw new AppError(
             400,
