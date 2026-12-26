@@ -66,7 +66,9 @@ const SignUpScreen: React.FC = () => {
   const [registeredInThisFlow, setRegisteredInThisFlow] = useState(false);
   const [showAccountCreatedModal, setShowAccountCreatedModal] = useState(false);
   const [usernameAvailability, setUsernameAvailability] = useState<boolean | null>(null);
-  const [referralAvailability, setReferralAvailability] = useState<boolean | null>(null);
+  const [referralAvailability, setReferralAvailability] = useState<
+    'idle' | 'checking' | 'available' | 'unavailable' | 'error'
+  >('idle');
   const [otpTarget, setOtpTarget] = useState<OtpTarget | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState<TranslationKey | ''>('');
@@ -201,16 +203,17 @@ const SignUpScreen: React.FC = () => {
 
     let cancelled = false;
     const timer = setTimeout(async () => {
+      if (!cancelled) setReferralAvailability('checking');
       try {
         const res = await apiRequest<{ available: boolean }>(
           `/api/auth/referral-available?code=${encodeURIComponent(trimmed)}`,
         );
         if (!cancelled) {
-          setReferralAvailability(res.available);
+          setReferralAvailability(res.available ? 'available' : 'unavailable');
         }
       } catch {
         if (!cancelled) {
-          setReferralAvailability(null);
+          setReferralAvailability('error');
         }
       }
     }, 400);
@@ -225,7 +228,7 @@ const SignUpScreen: React.FC = () => {
     setForm((currentForm) => ({ ...currentForm, [field]: value }));
     setErrors((currentErrors) => ({ ...currentErrors, [field]: undefined }));
     if (field === 'username') setUsernameAvailability(null);
-    if (field === 'referralCode') setReferralAvailability(null);
+    if (field === 'referralCode') setReferralAvailability('idle');
     setSubmitMessage('');
   };
 
@@ -1121,19 +1124,22 @@ const SignUpScreen: React.FC = () => {
           onFocus={() => focusField(t('referralCode'), false, 'step1.referralCode')}
           autoCapitalize="characters"
         />
-        {form.referralCode.trim().length >= 2 ? (
+        {form.referralCode.trim().length >= 2 && referralAvailability !== 'idle' ? (
           <Text
             style={[
               styles.usernameAvailability,
-              referralAvailability === true && styles.usernameAvailable,
-              referralAvailability === false && styles.usernameUnavailable,
+              referralAvailability === 'available' && styles.usernameAvailable,
+              (referralAvailability === 'unavailable' || referralAvailability === 'error') &&
+                styles.usernameUnavailable,
             ]}
           >
-            {referralAvailability === true
+            {referralAvailability === 'available'
               ? 'Available'
-              : referralAvailability === false
+              : referralAvailability === 'unavailable'
                 ? 'Not available'
-                : 'Checking...'}
+                : referralAvailability === 'error'
+                  ? 'Unable to check referral code'
+                  : 'Checking...'}
           </Text>
         ) : null}
 
