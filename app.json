@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "happy-crew",
+    "name": "Happy Crew",
     "slug": "happy-crew",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,17 +11,17 @@
       "supportsTablet": true
     },
     "android": {
+      "versionCode": 1,
       "userInterfaceStyle": "light",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
+      "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
@@ -32,7 +32,22 @@
     },
     "plugins": [
       "expo-status-bar",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Happy Crew to access your photos to upload KYC and vehicle documents.",
+          "cameraPermission": "Allow Happy Crew to access your camera to take live selfies and document photos.",
+          "microphonePermission": false
+        }
+      ],
       "expo-asset"
     ],
     "extra": {
