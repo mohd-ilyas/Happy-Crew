@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -146,6 +147,7 @@ const HomeScreen: React.FC = () => {
   );
 
   const [allKycReady, setAllKycReady] = useState(false);
+  const [statusLoaded, setStatusLoaded] = useState(false);
 
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
@@ -373,16 +375,77 @@ const HomeScreen: React.FC = () => {
     setRejectionReasons(reasons);
 
     // Check whether all KYC requirements are completed
-    setAllKycReady(
+    const nextAllKycReady =
       !driver.isBlocked &&
       pStatus === 'approved' &&
       bStatus === 'approved' &&
-      approvedVehicle
-    );
+      approvedVehicle;
+    setAllKycReady(nextAllKycReady);
 
-    // Online status
-    setIsOnline(Boolean(driver.isOnline) && !driver.isBlocked);
+    const nextIsOnline = Boolean(driver.isOnline) && !driver.isBlocked;
+    setIsOnline(nextIsOnline);
+    setStatusLoaded(true);
+
+    void AsyncStorage.setItem(
+      'homeStatusCache',
+      JSON.stringify({
+        driverName: driver.fullName ?? '',
+        onboardingStatus: driver.onboardingStatus ?? 'pending_verification',
+        allKycReady: nextAllKycReady,
+        isBlocked: Boolean(driver.isBlocked),
+        blockReason: driver.blockReason ?? '',
+        personalStatus: pStatus,
+        bankStatus: bStatus,
+        hasRejectedVehicle: rejectedVehicle,
+        rejectionReasons: reasons,
+        isOnline: nextIsOnline,
+      }),
+    );
   }, [setContextCrewId, setForm]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem('homeStatusCache');
+        if (!active || !raw) return;
+        const cached = JSON.parse(raw) as {
+          driverId?: string;
+          driverName?: string;
+          onboardingStatus?: string;
+          allKycReady?: boolean;
+          isBlocked?: boolean;
+          blockReason?: string;
+          personalStatus?: KycStatus;
+          bankStatus?: KycStatus;
+          hasRejectedVehicle?: boolean;
+          rejectionReasons?: string[];
+          isOnline?: boolean;
+        };
+        if (cached.driverId) setDriverId(cached.driverId);
+        if (cached.driverName) setDriverName(cached.driverName);
+        if (cached.onboardingStatus) setOnboardingStatus(cached.onboardingStatus);
+        if (typeof cached.allKycReady === 'boolean') setAllKycReady(cached.allKycReady);
+        if (typeof cached.isBlocked === 'boolean') setIsBlocked(cached.isBlocked);
+        if (typeof cached.blockReason === 'string') setBlockReason(cached.blockReason);
+        if (cached.personalStatus !== undefined) setPersonalStatus(cached.personalStatus);
+        if (cached.bankStatus !== undefined) setBankStatus(cached.bankStatus);
+        if (typeof cached.hasRejectedVehicle === 'boolean') {
+          setHasRejectedVehicle(cached.hasRejectedVehicle);
+        }
+        if (Array.isArray(cached.rejectionReasons)) {
+          setRejectionReasons(cached.rejectionReasons);
+        }
+        if (typeof cached.isOnline === 'boolean') setIsOnline(cached.isOnline);
+        setStatusLoaded(true);
+      } catch {
+        // Ignore corrupt cache
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // ----------------------------------------------------
   // Supabase Realtime Subscription
@@ -870,7 +933,9 @@ const HomeScreen: React.FC = () => {
               },
             ]}
           >
-            {isBlocked ? (
+            {!statusLoaded ? (
+              <ActivityIndicator color={palette.text} />
+            ) : isBlocked ? (
               /* Blocked Account */
               <>
                 <Text
@@ -1106,7 +1171,9 @@ const HomeScreen: React.FC = () => {
               style={{ maxHeight: 420 }}
               showsVerticalScrollIndicator={false}
             >
-              {isBlocked ? (
+              {!statusLoaded ? (
+              <ActivityIndicator color={palette.text} />
+            ) : isBlocked ? (
                 <View
                   style={[
                     styles.notificationItem,

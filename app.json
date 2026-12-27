@@ -33,6 +33,8 @@
       "package": "com.evorestechnology.happycrew"
     },
     "web": {
+      "name": "Happy Crew",
+      "shortName": "Happy Crew",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [

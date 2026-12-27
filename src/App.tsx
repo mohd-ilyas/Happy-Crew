@@ -53,7 +53,12 @@ const ThemedApp: React.FC = () => {
       >
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
         <AudioProvider>
-          <NavigationContainer theme={navigationTheme}>
+          <NavigationContainer
+            theme={navigationTheme}
+            documentTitle={{
+              formatter: () => 'Happy Crew',
+            }}
+          >
             <SignUpProvider>
               <AuthNavigator />
             </SignUpProvider>
