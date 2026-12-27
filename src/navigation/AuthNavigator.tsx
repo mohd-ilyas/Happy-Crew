@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { useSignUp } from '../context/SignUpContext';
@@ -53,6 +54,17 @@ const AuthNavigator: React.FC = () => {
   } = useSignUp();
 
   const [initialRoute, setInitialRoute] = useState<keyof AuthStackParamList | null>(null);
+
+  useEffect(() => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        void AsyncStorage.removeItem('homeStatusCache');
+      }
+    });
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
