@@ -56,7 +56,8 @@ const KycDetailsScreen: React.FC = () => {
 
   const aadhaarIsValid = /^\d{12}$/.test(identity.aadhaarNumber.replace(/\D/g, ''));
   const panIsValid = /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber);
-  const dlIsValid = identity.drivingLicenseNumber.trim().length >= 6;
+  const dlTrimmed = identity.drivingLicenseNumber.trim();
+  const dlIsValid = dlTrimmed.length >= 6 && dlTrimmed.length <= 20;
   const hasAadhaarDocs = Boolean(documents.aadhaarFront) && Boolean(documents.aadhaarBack);
   const hasPanDocs = Boolean(documents.panFront) && Boolean(documents.panBack);
   const hasDlDocs =
@@ -77,7 +78,13 @@ const KycDetailsScreen: React.FC = () => {
       if (!panIsValid) missed.push('Valid PAN Number (e.g. ABCDE1234F)');
       if (!documents.panFront) missed.push('PAN Front Upload');
       if (!documents.panBack) missed.push('PAN Back Upload');
-      if (!dlIsValid) missed.push('Driving License Number (min 6 characters)');
+      if (!dlIsValid) {
+        missed.push(
+          dlTrimmed.length > 20
+            ? 'Driving License Number (max 20 characters)'
+            : 'Driving License Number (min 6 characters)',
+        );
+      }
       if (!documents.drivingLicenseFront) missed.push('Driving License Front Upload');
       if (!documents.drivingLicenseBack) missed.push('Driving License Back Upload');
       const msg = `Please complete all mandatory fields & uploads:\n• ${missed.join('\n• ')}`;
@@ -172,11 +179,17 @@ const KycDetailsScreen: React.FC = () => {
           value={identity.drivingLicenseNumber}
           onChangeText={(value) => updateIdentity('drivingLicenseNumber', value.toUpperCase())}
           placeholder={t('drivingLicenseNumber')}
+          maxLength={20}
           autoCapitalize="characters"
           onFocus={() => {
             if (lang === 'te') focusField(t('drivingLicenseNumber'), false, 'step2.dl');
           }}
         />
+        {dlTrimmed.length >= 20 ? (
+          <Text style={[styles.infoText, { marginTop: -6, marginBottom: 8 }]}>
+            Maximum 20 characters allowed for Driving License Number.
+          </Text>
+        ) : null}
         <Text style={styles.fieldLabel}>{`${t('drivingLicenseUpload').toUpperCase()} *`}</Text>
         <View style={styles.cameraUploadRow}>
           {renderCameraPicker('drivingLicenseFront', 'front', 'drivingLicenseFrontUpload')}

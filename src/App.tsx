@@ -9,6 +9,7 @@ import { AudioProvider } from './context/AudioContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import AuthNavigator from './navigation/AuthNavigator';
 import { SignUpProvider } from './context/SignUpContext';
+import { SplashAnimationOverlay } from './components/common/SplashAnimationOverlay';
 
 const ThemedApp: React.FC = () => {
   const { mode, palette } = useTheme();
@@ -43,7 +44,13 @@ const ThemedApp: React.FC = () => {
         },
       ]}
     >
-      <View style={[styles.androidViewport, { backgroundColor: palette.background }]}>
+      <View
+        style={[
+          styles.androidViewport,
+          Platform.OS === 'web' && styles.webViewport,
+          { backgroundColor: palette.background },
+        ]}
+      >
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
         <AudioProvider>
           <NavigationContainer theme={navigationTheme}>
@@ -52,6 +59,10 @@ const ThemedApp: React.FC = () => {
             </SignUpProvider>
           </NavigationContainer>
         </AudioProvider>
+        <SplashAnimationOverlay
+          backgroundColor={palette.background}
+          textColor={palette.text}
+        />
       </View>
     </View>
   );
@@ -76,8 +87,10 @@ const styles = StyleSheet.create({
   androidViewport: {
     flex: 1,
     width: '100%',
-    maxWidth: 412,
     backgroundColor: '#FFFFFF',
+  },
+  webViewport: {
+    maxWidth: 412,
   },
 });
 

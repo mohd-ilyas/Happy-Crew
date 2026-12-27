@@ -375,9 +375,9 @@ const HomeScreen: React.FC = () => {
     // Check whether all KYC requirements are completed
     setAllKycReady(
       !driver.isBlocked &&
-        pStatus === 'approved' &&
-        bStatus === 'approved' &&
-        approvedVehicle
+      pStatus === 'approved' &&
+      bStatus === 'approved' &&
+      approvedVehicle
     );
 
     // Online status
@@ -460,12 +460,12 @@ const HomeScreen: React.FC = () => {
             if (typeof updated.is_online === 'boolean') {
               setIsOnline(
                 updated.is_online &&
-                  !Boolean(updated.is_blocked)
+                !Boolean(updated.is_blocked)
               );
             }
 
             // Refresh complete driver summary
-            void syncDriverSummary().catch(() => {});
+            void syncDriverSummary().catch(() => { });
           }
         )
 
@@ -481,7 +481,7 @@ const HomeScreen: React.FC = () => {
           () => {
             if (!active) return;
 
-            void syncDriverSummary().catch(() => {});
+            void syncDriverSummary().catch(() => { });
           }
         )
         .on(
@@ -495,7 +495,7 @@ const HomeScreen: React.FC = () => {
           () => {
             if (!active) return;
 
-            void syncDriverSummary().catch(() => {});
+            void syncDriverSummary().catch(() => { });
           }
         )
         .on(
@@ -509,7 +509,7 @@ const HomeScreen: React.FC = () => {
           () => {
             if (!active) return;
 
-            void syncDriverSummary().catch(() => {});
+            void syncDriverSummary().catch(() => { });
           }
         )
         .on(
@@ -523,7 +523,7 @@ const HomeScreen: React.FC = () => {
           () => {
             if (!active) return;
 
-            void syncDriverSummary().catch(() => {});
+            void syncDriverSummary().catch(() => { });
           }
         )
         .on(
@@ -537,7 +537,7 @@ const HomeScreen: React.FC = () => {
           () => {
             if (!active) return;
 
-            void syncDriverSummary().catch(() => {});
+            void syncDriverSummary().catch(() => { });
           }
         )
 
@@ -571,7 +571,7 @@ const HomeScreen: React.FC = () => {
 
         void supabase
           .removeChannel(channelToRemove)
-          .catch(() => {});
+          .catch(() => { });
       }
     };
   }, [
@@ -741,7 +741,7 @@ const HomeScreen: React.FC = () => {
                   void AsyncStorage.setItem(
                     `happy_crew_seen_notifications_${driverId}`,
                     notificationSignature,
-                  ).catch(() => {});
+                  ).catch(() => { });
                 }
               }
             }}
@@ -1127,23 +1127,23 @@ const HomeScreen: React.FC = () => {
                       { color: palette.text },
                     ]}
                   >
-                  {blockReason
-                    ? `Reason: ${blockReason}`
-                    : 'Your account has been paused by support.'}
-                </Text>
-                {formatNotificationDateTime(blockTimestamp) ? (
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      color: palette.mutedText,
-                      marginTop: 4,
-                    }}
-                  >
-                    {formatNotificationDateTime(blockTimestamp)}
+                    {blockReason
+                      ? `Reason: ${blockReason}`
+                      : 'Your account has been paused by support.'}
                   </Text>
-                ) : null}
-              </View>
-            ) : null}
+                  {formatNotificationDateTime(blockTimestamp) ? (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: palette.mutedText,
+                        marginTop: 4,
+                      }}
+                    >
+                      {formatNotificationDateTime(blockTimestamp)}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
 
               {dbNotifications.map((notif) => (
                 <View
@@ -1347,14 +1347,14 @@ const HomeScreen: React.FC = () => {
                 })}
 
               {!isBlocked &&
-              personalStatus !== 'approved' &&
-              personalStatus !== 'rejected' &&
-              bankStatus !== 'approved' &&
-              bankStatus !== 'rejected' &&
-              !vehicleSummaries.some(
-                (v) => v.kycStatus === 'approved' || v.kycStatus === 'rejected',
-              ) &&
-              dbNotifications.length === 0 ? (
+                personalStatus !== 'approved' &&
+                personalStatus !== 'rejected' &&
+                bankStatus !== 'approved' &&
+                bankStatus !== 'rejected' &&
+                !vehicleSummaries.some(
+                  (v) => v.kycStatus === 'approved' || v.kycStatus === 'rejected',
+                ) &&
+                dbNotifications.length === 0 ? (
                 <View
                   style={[
                     styles.notificationItem,

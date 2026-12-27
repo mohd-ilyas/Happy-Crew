@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -23,6 +24,7 @@ import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest, requireSessionToken } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
 
@@ -218,6 +220,7 @@ const AccountDateField: React.FC<{
 
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
+  const keyboardHeight = useKeyboardHeight();
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
@@ -663,7 +666,16 @@ const AccountScreen: React.FC = () => {
         </Pressable>
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <KeyboardAvoidingView
+        style={[{ flex: 1 }, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
         {isBlocked ? (
           <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 10, marginBottom: 12 }}>
             <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
@@ -839,6 +851,7 @@ const AccountScreen: React.FC = () => {
 
         <Text style={styles.footer}>© {t('companyFooterLlp')}</Text>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal
         visible={showChangePasswordModal}
@@ -1128,37 +1141,42 @@ const baseStyles = StyleSheet.create({
   },
   saveText: { color: '#FFF', fontSize: 9, fontWeight: '800' },
   saveNotice: { color: '#8A4B08', fontSize: 11, marginBottom: 10 },
-  field: { marginBottom: 9 },
+  field: { marginBottom: 11 },
   dateField: { flex: 2 },
-  row: { flexDirection: 'row', gap: 8 },
-  fieldSmall: { flex: 1, marginBottom: 9 },
-  label: { fontSize: 8, fontWeight: '900', color: '#000', marginBottom: 3 },
+  row: { flexDirection: 'row', gap: 10 },
+  fieldSmall: { flex: 1, marginBottom: 11 },
+  label: { fontSize: 10, fontWeight: '900', color: '#000', marginBottom: 4 },
   input: {
-    height: 34,
+    minHeight: 42,
     borderWidth: 2,
     borderColor: '#000',
-    paddingHorizontal: 8,
-    fontSize: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 13,
+    lineHeight: 18,
     color: '#000',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   editableInput: { backgroundColor: '#FFF' },
   changePasswordButton: {
-    height: 34,
+    minHeight: 42,
     borderWidth: 2,
     borderColor: '#000',
     backgroundColor: '#F2F2F2',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 10,
   },
   changePasswordText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
     color: '#000',
     letterSpacing: 0.6,
   },
   genderBox: {
     flex: 1,
-    height: 34,
+    minHeight: 42,
     borderWidth: 2,
     borderColor: '#000',
     alignItems: 'center',
@@ -1172,18 +1190,18 @@ const baseStyles = StyleSheet.create({
     opacity: 0.85,
   },
   genderText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#000',
   },
   genderTextSelected: {
     color: '#FFF',
   },
-  dateInputRow: { flexDirection: 'row', borderWidth: 2, borderColor: '#000', height: 34 },
-  dateInput: { flex: 1, height: 30, borderWidth: 0 },
+  dateInputRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: '#000', minHeight: 42 },
+  dateInput: { flex: 1, minHeight: 38, borderWidth: 0, paddingVertical: 4 },
   calendarButton: {
-    width: 36,
-    height: 30,
+    width: 42,
+    minHeight: 38,
     borderLeftWidth: 1,
     borderLeftColor: '#000',
     alignItems: 'center',

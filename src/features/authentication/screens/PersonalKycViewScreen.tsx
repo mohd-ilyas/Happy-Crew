@@ -234,7 +234,8 @@ const PersonalKycViewScreen: React.FC = () => {
   const panIsValid =
     /^[A-Z]{5}\d{4}[A-Z]$/.test(identity.panNumber) ||
     ((isRejected || isResubmitting) && /^\*+[A-Z0-9]{4}$/.test(identity.panNumber.trim()));
-  const dlIsValid = identity.drivingLicenseNumber.trim().length >= 6;
+  const dlTrimmed = identity.drivingLicenseNumber.trim();
+  const dlIsValid = dlTrimmed.length >= 6 && dlTrimmed.length <= 20;
   const mandatoryDocChecks: {
     frontKey: RegistrationDocumentField;
     apiField: string;
@@ -258,7 +259,13 @@ const PersonalKycViewScreen: React.FC = () => {
       const missed: string[] = [];
       if (!aadhaarIsValid) missed.push('12-digit Aadhaar Number');
       if (!panIsValid) missed.push('Valid PAN Number');
-      if (!dlIsValid) missed.push('Driving License Number');
+      if (!dlIsValid) {
+        missed.push(
+          dlTrimmed.length > 20
+            ? 'Driving License Number (max 20 characters)'
+            : 'Driving License Number (min 6 characters)',
+        );
+      }
       for (const d of missingDocs) missed.push(d.label);
       const msg = `Please fill all mandatory fields:\n• ${missed.join('\n• ')}`;
       setErrorMessage(msg);
@@ -440,6 +447,7 @@ const PersonalKycViewScreen: React.FC = () => {
               onChangeText={(v) =>
                 setIdentity((c) => ({ ...c, drivingLicenseNumber: v.toUpperCase() }))
               }
+              maxLength={20}
               placeholder={t('notProvided')}
               autoCapitalize="characters"
             />

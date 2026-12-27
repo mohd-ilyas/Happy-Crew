@@ -21,6 +21,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { apiRequest, requireSessionToken } from '../../../services/api';
 import { supabase } from '../screens/supabase';
 import { signUpStyles } from './signUpShared';
@@ -51,6 +52,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
   const { lang, setLang, t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
+  const keyboardHeight = useKeyboardHeight();
   const {
     form,
     vehicleValues,
@@ -161,7 +163,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
   return (
     <ScreenContainer style={styles.screen}>
       <KeyboardAvoidingView
-        style={styles.keyboardArea}
+        style={[styles.keyboardArea, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
@@ -228,6 +230,7 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
             style={styles.scrollView}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
             showsVerticalScrollIndicator={false}
             onContentSizeChange={(_, height) => setScrollContentHeight(height)}
             onScroll={Animated.event(

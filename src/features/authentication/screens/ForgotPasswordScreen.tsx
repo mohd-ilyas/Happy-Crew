@@ -21,6 +21,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'ForgotPassword'>;
 type RecoveryChannel = 'mobile' | 'email';
@@ -30,6 +31,7 @@ const ForgotPasswordScreen: React.FC = () => {
   const { t } = useLang();
   const { palette } = useTheme();
   const s = useThemedStyles(baseStyles);
+  const keyboardHeight = useKeyboardHeight();
   useAudioScreen(t('forgotInstructions'));
 
   const [channel, setChannel] = useState<RecoveryChannel>('mobile');
@@ -85,13 +87,14 @@ const ForgotPasswordScreen: React.FC = () => {
     <SafeAreaView style={s.safe}>
       <LanguageAudioHeader showAudioButton={false} />
       <KeyboardAvoidingView
-        style={s.flex}
+        style={[s.flex, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           style={s.flex}
           contentContainerStyle={s.container}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
         >
           <Pressable
             style={s.backBtn}

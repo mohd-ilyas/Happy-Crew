@@ -28,6 +28,7 @@ import {
   useAudio,
   useTeluguLandingAudio,
 } from '../../../context/AudioContext';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
@@ -51,6 +52,7 @@ const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Navigation>();
   const { lang, setLang, t } = useLang();
   const { palette } = useTheme();
+  const keyboardHeight = useKeyboardHeight();
   const {
     setForm,
     setCrewId,
@@ -247,13 +249,14 @@ const LoginScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
-        style={styles.keyboardArea}
+        style={[styles.keyboardArea, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
         >
           <View
