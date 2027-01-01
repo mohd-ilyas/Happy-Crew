@@ -38,9 +38,15 @@ describe('RC front and back document validation and routes', () => {
   };
 
   const stubPrisma = {
+    async $transaction(ops: Promise<unknown>[]) {
+      return Promise.all(ops);
+    },
     driverProfile: {
       async findUnique(args: { where: { id: string } }) {
         return args.where.id === driverId ? { id: driverId } : null;
+      },
+      async update(args: { where: { id: string }; data: { updatedAt: Date } }) {
+        return { id: args.where.id, updatedAt: args.data.updatedAt };
       },
     },
     driverDocument: {
@@ -60,6 +66,10 @@ describe('RC front and back document validation and routes', () => {
       async findUnique(args: { where: { driverId_field: { driverId: string; field: string } } }) {
         const k = keyFor(args.where.driverId_field.driverId, args.where.driverId_field.field);
         return docStore.get(k) ?? null;
+      },
+      async updateMany(args: { where: { driverId: string; field: string } }) {
+        const existing = docStore.get(keyFor(args.where.driverId, args.where.field));
+        return { count: existing ? 1 : 0 };
       },
       async deleteMany(args: { where: { driverId: string; field: string } }) {
         const deleted = docStore.delete(keyFor(args.where.driverId, args.where.field));
@@ -307,5 +317,50 @@ describe('RC front and back document validation and routes', () => {
       headers: { Authorization: 'Bearer valid-token' },
     });
     assert.equal(stillLegacyRes.status, 200);
+  });
+
+  it('4. replaces old profile_photo file in storage when updated and confirms upload completion', async () => {
+    await ensureServer();
+
+    const firstRes = await fetch(`${baseUrl}/api/documents/upload-url`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid-token',
+      },
+      body: JSON.stringify({
+        field: 'profilePhoto',
+        fileName: 'selfie-v1.jpg',
+        mimeType: 'image/jpeg',
+      }),
+    });
+    assert.equal(firstRes.status, 201);
+    assert.equal(removedPaths.length, 0);
+
+    // Replace with PNG -> old .jpg must be removed from Supabase storage
+    const secondRes = await fetch(`${baseUrl}/api/documents/upload-url`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid-token',
+      },
+      body: JSON.stringify({
+        field: 'profilePhoto',
+        fileName: 'selfie-v2.png',
+        mimeType: 'image/png',
+      }),
+    });
+    assert.equal(secondRes.status, 201);
+    assert.deepEqual(removedPaths, [`${driverId}/profile_photo.jpg`]);
+    assert.equal(docStore.get(keyFor(driverId, 'profile_photo'))?.storagePath, `${driverId}/profile_photo.png`);
+
+    const confirmRes = await fetch(`${baseUrl}/api/documents/profilePhoto/confirm`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token' },
+    });
+    assert.equal(confirmRes.status, 200);
+    const confirmJson = (await confirmRes.json()) as { confirmed: boolean; field: string };
+    assert.equal(confirmJson.confirmed, true);
+    assert.equal(confirmJson.field, 'profile_photo');
   });
 });

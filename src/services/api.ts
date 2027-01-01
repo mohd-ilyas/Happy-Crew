@@ -116,5 +116,9 @@ export async function uploadSelectedDocuments(
       body: { field, fileName, mimeType, sizeBytes },
     });
     await uploadToSignedUrl(signed.uploadUrl, asset, mimeType);
+    await apiRequest(`/api/documents/${encodeURIComponent(field)}/confirm`, {
+      method: 'POST',
+      token,
+    }).catch(() => {});
   }
 }

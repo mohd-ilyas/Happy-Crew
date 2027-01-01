@@ -73,6 +73,18 @@ export function createDocumentRouter(
 
       await ensureStorageBucket();
 
+      const existingDoc = await prisma.driverDocument.findUnique({
+        where: { driverId_field: { driverId, field: prismaField } },
+        select: { storagePath: true },
+      });
+
+      if (existingDoc && existingDoc.storagePath !== storagePath) {
+        await supabaseAdmin.storage
+          .from(env.SUPABASE_STORAGE_BUCKET)
+          .remove([existingDoc.storagePath])
+          .catch(() => {});
+      }
+
       const { data, error } = await supabaseAdmin.storage
         .from(env.SUPABASE_STORAGE_BUCKET)
         .createSignedUploadUrl(storagePath, { upsert: true });
@@ -109,6 +121,42 @@ export function createDocumentRouter(
       next(err);
     }
   });
+
+  router.post(
+    '/:field/confirm',
+    validate({ params: documentFieldParamSchema }),
+    async (req, res, next) => {
+      try {
+        const driverId = req.user!.id;
+        const rawField = String(req.params.field);
+        const prismaField =
+          DOCUMENT_FIELD_MAP[rawField] ??
+          (Object.values(DOCUMENT_FIELD_MAP).includes(rawField as never)
+            ? (rawField as (typeof DOCUMENT_FIELD_MAP)[string])
+            : undefined);
+        if (!prismaField) {
+          throw new AppError(400, 'Invalid document field', 'INVALID_FIELD');
+        }
+
+        const now = new Date();
+        await Promise.all([
+          prisma.driverDocument.updateMany({
+            where: { driverId, field: prismaField },
+            data: { updatedAt: now },
+          }),
+          prisma.driverProfile.update({
+            where: { id: driverId },
+            data: { updatedAt: now },
+            select: { id: true },
+          }),
+        ]);
+
+        res.json({ confirmed: true, field: prismaField, updatedAt: now.toISOString() });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.get(
     '/:field/view-url',
