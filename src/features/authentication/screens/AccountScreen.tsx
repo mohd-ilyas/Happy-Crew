@@ -26,7 +26,11 @@ import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { shareReferralInvite } from '../components/shareReferral';
-import { calculateAge } from '../components/signUpShared';
+import {
+  calculateAge,
+  KNOWN_LANGUAGE_LABEL_KEYS,
+  KNOWN_LANGUAGE_OPTIONS,
+} from '../components/signUpShared';
 import { supabase } from './supabase';
 
 const AccountShareIcon: React.FC<{ color: string }> = ({ color }) => (
@@ -269,6 +273,8 @@ const AccountScreen: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveNoticeText, setSaveNoticeText] = useState('');
+  const [showKnownLanguagesModal, setShowKnownLanguagesModal] = useState(false);
+  const [knownLanguageSearch, setKnownLanguageSearch] = useState('');
 
   useEffect(() => {
     if (!driverId) return;
@@ -583,6 +589,30 @@ const AccountScreen: React.FC = () => {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
+  const selectedKnownLanguages = profile.languagesKnown
+    ? profile.languagesKnown
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+  const getKnownLanguageLabel = (language: string) =>
+    KNOWN_LANGUAGE_LABEL_KEYS[language] ? t(KNOWN_LANGUAGE_LABEL_KEYS[language]) : language;
+  const filteredKnownLanguages = KNOWN_LANGUAGE_OPTIONS.filter((language) => {
+    const query = knownLanguageSearch.trim().toLowerCase();
+    if (!query) return true;
+    return (
+      language.toLowerCase().includes(query) ||
+      getKnownLanguageLabel(language).toLowerCase().includes(query)
+    );
+  });
+  const toggleKnownLanguage = (language: string) => {
+    if (!isEditing) return;
+    const nextSelection = selectedKnownLanguages.includes(language)
+      ? selectedKnownLanguages.filter((item) => item !== language)
+      : [...selectedKnownLanguages, language];
+    updateProfile('languagesKnown', nextSelection.join(', '));
+  };
+
   const canEditIdentityFields =
     !isBlocked &&
     (personalKycStatus === 'rejected' ||
@@ -606,6 +636,11 @@ const AccountScreen: React.FC = () => {
           setShowSaveNotice(true);
           return;
         }
+      }
+      if (selectedKnownLanguages.length === 0) {
+        setSaveNoticeText('Please select at least one known language.');
+        setShowSaveNotice(true);
+        return;
       }
       setSavingProfile(true);
       try {
@@ -920,13 +955,68 @@ const AccountScreen: React.FC = () => {
             </View>
           </View>
 
-          <AccountField
-            label={t('languagesKnown')}
-            value={profile.languagesKnown}
-            editable={isEditing}
-            placeholder={t('languagesKnown')}
-            onChangeText={(value) => updateProfile('languagesKnown', value)}
-          />
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('languagesKnown').toUpperCase()}</Text>
+            <View style={[styles.languagesBox, isEditing && styles.editableInput]}>
+              {selectedKnownLanguages.length > 0 ? (
+                <>
+                  <View style={styles.inlineLanguageChips}>
+                    {selectedKnownLanguages.map((language) => (
+                      <View key={language} style={styles.inlineLanguageChip}>
+                        <Text style={styles.inlineLanguageChipText}>
+                          {getKnownLanguageLabel(language)}
+                        </Text>
+                        {isEditing ? (
+                          <Pressable
+                            onPress={() => toggleKnownLanguage(language)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Remove ${getKnownLanguageLabel(language)}`}
+                          >
+                            <Text style={styles.inlineLanguageChipRemove}>×</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                  {isEditing ? (
+                    <Pressable
+                      style={styles.languagesChevronButton}
+                      onPress={() => {
+                        setKnownLanguageSearch('');
+                        setShowKnownLanguagesModal(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('languagesKnown')}
+                    >
+                      <Text style={styles.dropdownChevron}>▼</Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : isEditing ? (
+                <Pressable
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                  onPress={() => {
+                    setKnownLanguageSearch('');
+                    setShowKnownLanguagesModal(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('languagesKnown')}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.languagesPlaceholderText, { color: palette.placeholder }]}
+                  >
+                    {t('knownLanguagesPlaceholder')}
+                  </Text>
+                  <Text style={styles.dropdownChevron}>▼</Text>
+                </Pressable>
+              ) : (
+                <Text style={[styles.languagesPlaceholderText, { color: palette.placeholder }]}>
+                  {t('notProvided')}
+                </Text>
+              )}
+            </View>
+          </View>
           <View style={styles.field}>
             <Text style={styles.label}>{t('yourReferralCode').toUpperCase()}</Text>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -1186,6 +1276,82 @@ const AccountScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={showKnownLanguagesModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowKnownLanguagesModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowKnownLanguagesModal(false)}
+          />
+          <View style={styles.languageSheet}>
+            <Text style={styles.languageTitle}>{t('languagesKnown')}</Text>
+            <Text style={styles.knownLanguagesHint}>{t('selectKnownLanguages')}</Text>
+            {selectedKnownLanguages.length > 0 ? (
+              <View style={styles.modalChipRow}>
+                {selectedKnownLanguages.map((language) => (
+                  <View key={language} style={styles.modalChip}>
+                    <Text style={styles.modalChipText}>{getKnownLanguageLabel(language)}</Text>
+                    <Pressable
+                      onPress={() => toggleKnownLanguage(language)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${getKnownLanguageLabel(language)}`}
+                    >
+                      <Text style={styles.modalChipRemove}>×</Text>
+                    </Pressable>
+                  </View>
+                ))}
+                <Pressable
+                  style={styles.clearLanguagesButton}
+                  onPress={() => updateProfile('languagesKnown', '')}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.clearLanguagesText}>{`${t('clearAll')} ×`}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <TextInput
+              style={styles.languageSearchInput}
+              value={knownLanguageSearch}
+              onChangeText={setKnownLanguageSearch}
+              placeholder={t('searchLanguage')}
+              placeholderTextColor={palette.placeholder}
+              autoCorrect={false}
+            />
+            <ScrollView style={styles.knownLanguagesList}>
+              {filteredKnownLanguages.map((language) => {
+                const selected = selectedKnownLanguages.includes(language);
+                return (
+                  <Pressable
+                    key={language}
+                    style={[styles.languageRow, selected && styles.languageRowActive]}
+                    onPress={() => toggleKnownLanguage(language)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                  >
+                    <Text style={styles.languageName}>{getKnownLanguageLabel(language)}</Text>
+                    {selected ? <Text style={styles.languageTick}>✓</Text> : null}
+                  </Pressable>
+                );
+              })}
+              {filteredKnownLanguages.length === 0 ? (
+                <Text style={styles.noOptionsText}>{t('noOptions')}</Text>
+              ) : null}
+            </ScrollView>
+            <Pressable
+              style={styles.knownLanguagesDoneButton}
+              onPress={() => setShowKnownLanguagesModal(false)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.knownLanguagesDoneText}>{t('done').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -1423,6 +1589,173 @@ const baseStyles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 10,
     color: '#000',
+  },
+  languagesBox: {
+    minHeight: 42,
+    borderWidth: 2,
+    borderColor: '#000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  inlineLanguageChips: {
+    flex: 1,
+    minHeight: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  inlineLanguageChip: {
+    minHeight: 24,
+    borderWidth: 1,
+    borderColor: '#000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 2,
+    marginVertical: 2,
+  },
+  inlineLanguageChipText: {
+    fontSize: 11,
+    color: '#000',
+    paddingHorizontal: 6,
+  },
+  inlineLanguageChipRemove: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#000',
+    paddingRight: 6,
+    paddingLeft: 2,
+  },
+  languagesChevronButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  languagesPlaceholderText: {
+    flex: 1,
+    fontSize: 13,
+    paddingHorizontal: 4,
+  },
+  dropdownChevron: {
+    fontSize: 10,
+    color: '#000',
+    paddingHorizontal: 6,
+  },
+  languageSheet: {
+    width: 280,
+    maxWidth: '92%',
+    maxHeight: '90%',
+    overflow: 'hidden',
+    backgroundColor: '#FFF',
+    borderWidth: 2,
+    borderColor: '#000',
+    paddingVertical: 10,
+  },
+  languageTitle: {
+    color: '#000',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  knownLanguagesHint: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    color: '#666',
+    fontSize: 10,
+    textAlign: 'center',
+  },
+  modalChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 12,
+    marginBottom: 8,
+    gap: 6,
+  },
+  modalChip: {
+    minHeight: 28,
+    borderWidth: 1,
+    borderColor: '#000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 8,
+  },
+  modalChipText: {
+    color: '#000',
+    fontSize: 11,
+  },
+  modalChipRemove: {
+    paddingHorizontal: 8,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#000',
+  },
+  clearLanguagesButton: {
+    minHeight: 28,
+    borderWidth: 1,
+    borderColor: '#000',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  clearLanguagesText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000',
+  },
+  languageSearchInput: {
+    height: 36,
+    borderWidth: 1,
+    borderColor: '#000',
+    marginHorizontal: 12,
+    marginBottom: 6,
+    paddingHorizontal: 10,
+    fontSize: 12,
+    color: '#000',
+  },
+  knownLanguagesList: {
+    height: 180,
+    maxHeight: 180,
+  },
+  languageRow: {
+    minHeight: 42,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  languageRowActive: {
+    backgroundColor: '#F2F2F2',
+  },
+  languageName: {
+    flex: 1,
+    color: '#444444',
+    fontSize: 12,
+  },
+  languageTick: {
+    color: '#000',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  noOptionsText: {
+    textAlign: 'center',
+    color: '#666',
+    fontSize: 12,
+    paddingVertical: 20,
+  },
+  knownLanguagesDoneButton: {
+    minHeight: 36,
+    marginHorizontal: 12,
+    marginTop: 6,
+    backgroundColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  knownLanguagesDoneText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '800',
   },
 });
 
