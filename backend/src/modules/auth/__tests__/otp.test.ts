@@ -236,7 +236,7 @@ describe('MSG91 Flow API & OTP Verification', () => {
   });
 
   it('6b. uses the unified Happy_CREW template and num variable for both signup and login', async () => {
-    const capturedBodies: Array<Record<string, unknown>> = [];
+    const capturedBodies: Record<string, unknown>[] = [];
     const mockFetch: typeof fetch = async (_url, init) => {
       capturedBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return new Response(JSON.stringify({ type: 'success', message: 'req_unified' }), {
@@ -558,5 +558,33 @@ describe('MSG91 Flow API & OTP Verification', () => {
         err.message === 'Mobile number already registered',
     );
     assert.equal(sendCalled, false);
+  });
+
+  it('19. registration schema normalizes whitespace or omitted email to null/undefined', () => {
+    const basePayload = {
+      fullName: 'Ravi Kumar',
+      mobile: '9876543210',
+      mobileVerificationToken: 'proof_token_123',
+      username: 'ravikumar',
+      password: 'Password@123',
+      dob: '01/01/1995',
+      gender: 'male',
+      languages: ['English'],
+    };
+
+    const withSpaces = registerSchema.safeParse({ ...basePayload, email: '   ' });
+    assert.equal(withSpaces.success, true);
+    if (withSpaces.success) {
+      assert.equal(withSpaces.data.email, null);
+    }
+
+    const withNull = registerSchema.safeParse({ ...basePayload, email: null });
+    assert.equal(withNull.success, true);
+    if (withNull.success) {
+      assert.equal(withNull.data.email, null);
+    }
+
+    const omitted = registerSchema.safeParse(basePayload);
+    assert.equal(omitted.success, true);
   });
 });

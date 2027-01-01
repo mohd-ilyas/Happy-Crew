@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -19,7 +19,9 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, showAlert } from '../../../services/api';
+import { unregisterDevicePushToken } from '../../../services/deviceNotifications';
 import { SignUpShell } from '../components/SignUpShell';
+import { extractReferralCodeFromUrl } from '../components/shareReferral';
 import { supabase } from './supabase';
 import {
   calculateAge,
@@ -137,6 +139,27 @@ const SignUpScreen: React.FC = () => {
 
   useTeluguLandingAudio('step1.landing');
   useStepCompletionAudio(canContinueFromPersonalDetails, 'step1.completed');
+
+  useEffect(() => {
+    if (form.referralCode.trim()) return;
+    let active = true;
+    const applyUrl = (url?: string | null) => {
+      const refCode = extractReferralCodeFromUrl(url);
+      if (refCode && active) {
+        setForm((current) =>
+          current.referralCode.trim() ? current : { ...current, referralCode: refCode },
+        );
+      }
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      applyUrl(window.location.href);
+    } else {
+      void Linking.getInitialURL().then(applyUrl).catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [form.referralCode, setForm]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -665,6 +688,7 @@ const SignUpScreen: React.FC = () => {
         });
       } else {
         if (token) {
+          await unregisterDevicePushToken(token);
           await supabase.auth.signOut();
         }
 

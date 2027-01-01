@@ -20,6 +20,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { LANGUAGES } from '../../../localization';
 import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken } from '../../../services/api';
+import { unregisterDevicePushToken } from '../../../services/deviceNotifications';
 import { supabase } from './supabase';
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Settings'>;
@@ -52,6 +53,7 @@ const SettingsScreen: React.FC = () => {
         token,
         body: { password: deletePassword },
       });
+      await unregisterDevicePushToken(token);
       await supabase.auth.signOut().catch(() => {});
       resetAllSignUp();
       setShowDeleteModal(false);

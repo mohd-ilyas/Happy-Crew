@@ -56,8 +56,6 @@ const TermsScreen: React.FC = () => {
 
   useAudioScreen(t('termsInstructions'));
 
-  const languageLabel = LANGUAGES.find((language) => language.code === lang)?.abbreviation ?? 'EN';
-
   const loadTerms = async () => {
     setLoading(true);
     setFetchError('');

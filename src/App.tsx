@@ -1,18 +1,40 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from '@react-navigation/native';
 
 import { LangProvider } from './context/LangContext';
 import { AudioProvider } from './context/AudioContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import AuthNavigator from './navigation/AuthNavigator';
+import { AuthStackParamList } from './navigation/types';
 import { SignUpProvider } from './context/SignUpContext';
 import { SplashAnimationOverlay } from './components/common/SplashAnimationOverlay';
+import { subscribeToNotificationInteractions } from './services/deviceNotifications';
+import { supabase } from './features/authentication/screens/supabase';
+
+const navigationRef = createNavigationContainerRef<AuthStackParamList>();
 
 const ThemedApp: React.FC = () => {
   const { mode, palette } = useTheme();
+
+  useEffect(() => {
+    return subscribeToNotificationInteractions(() => {
+      void supabase.auth.getSession().then(({ data }) => {
+        if (!data.session?.access_token || !navigationRef.isReady()) return;
+        const current = navigationRef.getCurrentRoute()?.name;
+        if (current && current !== 'Home') {
+          navigationRef.navigate('Home');
+        }
+      }).catch(() => {});
+    });
+  }, []);
 
   const navigationTheme = useMemo(() => {
     const base = mode === 'dark' ? DarkTheme : DefaultTheme;
@@ -54,6 +76,7 @@ const ThemedApp: React.FC = () => {
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
         <AudioProvider>
           <NavigationContainer
+            ref={navigationRef}
             theme={navigationTheme}
             documentTitle={{
               formatter: () => 'Happy Crew',

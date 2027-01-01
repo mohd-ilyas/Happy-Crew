@@ -28,7 +28,7 @@ interface StoredProgress {
   updatedAt: Date;
 }
 
-function createInMemoryOnboardingPrisma(initialDrivers: Array<{ id: string }>) {
+function createInMemoryOnboardingPrisma(initialDrivers: { id: string }[]) {
   const drivers = new Map<string, ProgressSourceProfile>();
   const progressStore = new Map<string, StoredProgress>();
 
@@ -325,5 +325,27 @@ describe('Persistent Onboarding Progress & Resume', () => {
     assert.equal(DOCUMENT_FIELD_MAP.vehicleRcBack, 'vehicle_rc_back');
     assert.equal(DOCUMENT_FIELD_MAP.vehicleRc, 'vehicle_rc');
     assert.notEqual(DOCUMENT_FIELD_MAP.vehicleRcFront, DOCUMENT_FIELD_MAP.vehicleRcBack);
+  });
+
+  it('12. marks onboarding complete and prevents returning to Step 4 after skipping Steps 4 and 5 and submitting Step 6', async () => {
+    const db = createInMemoryOnboardingPrisma([{ id: 'driver-skip' }]);
+    const service = createOnboardingProgressService(db as never);
+
+    await service.markStepCompleted('driver-skip', 2);
+    await service.markStepCompleted('driver-skip', 3);
+
+    const skippedToStep6 = await service.skipToSubmitStep('driver-skip');
+    assert.equal(skippedToStep6.currentStep, 6);
+    assert.equal(skippedToStep6.isOnboardingComplete, false);
+
+    await service.markStepCompleted('driver-skip', 6);
+    db.drivers.get('driver-skip')!.onboardingStatus = 'pending_verification';
+
+    const submitted = await service.getProgressForDriver('driver-skip');
+    assert.equal(submitted.currentStep, 6);
+    assert.equal(submitted.isOnboardingComplete, true);
+    assert.equal(submitted.completedSteps.step4, true);
+    assert.equal(submitted.completedSteps.step5, true);
+    assert.equal(submitted.completedSteps.step6, true);
   });
 });

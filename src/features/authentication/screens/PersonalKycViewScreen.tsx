@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppHeader } from '../../../components/common/AppHeader';
@@ -9,7 +8,6 @@ import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken, showAlert, uploadSelectedDocuments } from '../../../services/api';
 import { supabase } from './supabase';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
@@ -20,8 +18,6 @@ import {
   RegistrationDocumentField,
   signUpStyles,
 } from '../components/signUpShared';
-
-type Navigation = NativeStackNavigationProp<AuthStackParamList, 'PersonalKycView'>;
 
 const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -39,7 +35,6 @@ const EyeIcon: React.FC<{ color: string }> = ({ color }) => (
 let personalKycChannelSeq = 0;
 
 const PersonalKycViewScreen: React.FC = () => {
-  const navigation = useNavigation<Navigation>();
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -57,7 +52,6 @@ const PersonalKycViewScreen: React.FC = () => {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [hasSavedKyc, setHasSavedKyc] = useState(false);
   const [kycStatus, setKycStatus] = useState<'pending' | 'approved' | 'rejected'>('pending');
-  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
@@ -87,11 +81,8 @@ const PersonalKycViewScreen: React.FC = () => {
           (payload) => {
             if (!active) return;
             const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
-            if (nextStatus) {
-              setOnboardingStatus(nextStatus);
-              if (nextStatus === 'approved') {
-                setIsResubmitting(false);
-              }
+            if (nextStatus === 'approved') {
+              setIsResubmitting(false);
             }
           },
         )
@@ -163,7 +154,6 @@ const PersonalKycViewScreen: React.FC = () => {
           }>('/api/drivers/me', { token });
 
           if (!active) return;
-          setOnboardingStatus(driver.onboardingStatus);
           setIsBlocked(Boolean(driver.isBlocked));
           setBlockReason(driver.blockReason ?? '');
           const docMap: Record<string, string> = {};
@@ -299,7 +289,6 @@ const PersonalKycViewScreen: React.FC = () => {
       setHasSavedKyc(true);
       setIsResubmitting(false);
       setKycStatus('pending');
-      setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save KYC details');

@@ -8,6 +8,7 @@ import {
 } from '../../lib/driverBlock.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
+import { pushNotificationService } from '../../lib/pushNotifications.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { validate } from '../../middleware/validate.js';
 import { parseDdMmYyyy } from '../drivers/driver.schema.js';
@@ -532,6 +533,14 @@ authRouter.post(
             referralCodeUsed: storedReferralCode,
           }),
         ).catch(() => {});
+
+        void pushNotificationService
+          .sendToDriver(matchedReferrer.id, {
+            title: 'Thank You for Referring!',
+            body: `Thank you for referring ${body.fullName} (${crewId}) to Happy Ride.`,
+            data: { type: 'referral', driverId: driver.id, crewId },
+          })
+          .catch(() => {});
       }
 
       res.status(201).json({ driver: { ...driver, authEmail } });

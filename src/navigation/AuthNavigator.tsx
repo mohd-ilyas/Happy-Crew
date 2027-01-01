@@ -7,6 +7,7 @@ import { useSignUp } from '../context/SignUpContext';
 import { useTheme } from '../context/ThemeContext';
 import { hydrateDriverFromSession } from '../features/authentication/components/hydrateDriverProfile';
 import { supabase } from '../features/authentication/screens/supabase';
+import { registerDeviceForPushNotifications } from '../services/deviceNotifications';
 import LoginScreen from '../features/authentication/screens/LoginScreen';
 import OtpVerifyScreen from '../features/authentication/screens/OtpVerifyScreen';
 import SignUpScreen from '../features/authentication/screens/SignUpScreen';
@@ -56,9 +57,13 @@ const AuthNavigator: React.FC = () => {
   const [initialRoute, setInitialRoute] = useState<keyof AuthStackParamList | null>(null);
 
   useEffect(() => {
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
         void AsyncStorage.removeItem('homeStatusCache');
+        return;
+      }
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) {
+        void registerDeviceForPushNotifications(session.access_token, session.user?.id);
       }
     });
     return () => {
@@ -77,6 +82,8 @@ const AuthNavigator: React.FC = () => {
           if (active) setInitialRoute('Login');
           return;
         }
+
+        void registerDeviceForPushNotifications(token, data.session?.user?.id);
 
         const hydratePromise = hydrateDriverFromSession(token, {
           setForm,

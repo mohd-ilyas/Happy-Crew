@@ -23,6 +23,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { apiRequest, requireSessionToken } from '../../../services/api';
+import { unregisterDevicePushToken } from '../../../services/deviceNotifications';
 import { supabase } from '../screens/supabase';
 import { signUpStyles } from './signUpShared';
 
@@ -115,6 +116,8 @@ export const SignUpShell: React.FC<SignUpShellProps> = ({
     if (loggingOut) return;
     setLoggingOut(true);
     try {
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      await unregisterDevicePushToken(data.session?.access_token);
       await supabase.auth.signOut().catch(() => {});
       resetAllSignUp();
       setShowLogoutModal(false);

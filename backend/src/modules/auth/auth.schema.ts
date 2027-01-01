@@ -75,7 +75,10 @@ export const registerSchema = z.object({
   fullName: z.string().trim().min(3).max(100),
   mobile: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
   mobileVerificationToken: z.string().trim().min(1, 'Mobile verification is required'),
-  email: z.string().trim().email().nullable().optional().or(z.literal('')),
+  email: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    z.string().trim().email().nullable().optional(),
+  ),
   emailVerificationToken: z.string().trim().min(1).optional(),
   username: z
     .string()

@@ -23,10 +23,13 @@ import {
   onboardingDraftSchema,
   onboardingSchema,
   parseDdMmYyyy,
+  registerPushTokenSchema,
   serviceSchema,
+  unregisterPushTokenSchema,
   updateProfileSchema,
   vehicleSchema,
 } from './driver.schema.js';
+import { pushNotificationService } from '../../lib/pushNotifications.js';
 import { contactChangeService } from './contactChange.service.js';
 import { deleteAccountService } from './deleteAccount.service.js';
 import { getOnboardingMediaFromDb } from './termsAndMedia.service.js';
@@ -203,7 +206,7 @@ driverRouter.get('/me', async (req, res, next) => {
       : profile.kyc.verified || profile.kyc.kycStatus === 'approved'
         ? 'approved'
         : profile.kyc.kycStatus === 'rejected' ||
-            (profile.onboardingStatus === 'rejected' && csRejectionDetails.personal)
+          (profile.onboardingStatus === 'rejected' && csRejectionDetails.personal)
           ? 'rejected'
           : 'pending';
 
@@ -224,18 +227,25 @@ driverRouter.get('/me', async (req, res, next) => {
     const personalRejectionReason =
       resolvedPersonalStatus === 'rejected'
         ? profile.kyc?.rejectionReason ??
-          (typeof csRejectionDetails.personal === 'string' ? csRejectionDetails.personal : null)
+        (typeof csRejectionDetails.personal === 'string' ? csRejectionDetails.personal : null)
         : null;
     const bankRejectionReason =
       resolvedBankStatus === 'rejected'
         ? profile.bank?.rejectionReason ??
-          (typeof csRejectionDetails.bank === 'string' ? csRejectionDetails.bank : null)
+        (typeof csRejectionDetails.bank === 'string' ? csRejectionDetails.bank : null)
         : null;
+
+    const isAllKycApproved =
+      !isBlocked &&
+      resolvedPersonalStatus === 'approved' &&
+      resolvedBankStatus === 'approved' &&
+      resolvedVehicles.some((v) => v.kycStatus === 'approved');
 
     res.json({
       driver: {
         ...profile,
         email: profile.email?.endsWith('@drivers.happycrew.in') ? null : profile.email,
+        isOnline: Boolean(profile.isOnline) && isAllKycApproved,
         isBlocked,
         blockReason,
         blockTime,
@@ -252,28 +262,28 @@ driverRouter.get('/me', async (req, res, next) => {
         })),
         kyc: profile.kyc
           ? {
-              ...profile.kyc,
-              kycStatus: resolvedPersonalStatus,
-              rejectionReason: personalRejectionReason,
-              reviewedAt:
-                typeof csRejectionDetails.personalReviewedAt === 'string'
-                  ? csRejectionDetails.personalReviewedAt
-                  : (profile.kyc.updatedAt?.toISOString() ?? null),
-              aadhaarNumber: maskTail(profile.kyc.aadhaarNumber),
-              panNumber: maskTail(profile.kyc.panNumber),
-            }
+            ...profile.kyc,
+            kycStatus: resolvedPersonalStatus,
+            rejectionReason: personalRejectionReason,
+            reviewedAt:
+              typeof csRejectionDetails.personalReviewedAt === 'string'
+                ? csRejectionDetails.personalReviewedAt
+                : (profile.kyc.updatedAt?.toISOString() ?? null),
+            aadhaarNumber: maskTail(profile.kyc.aadhaarNumber),
+            panNumber: maskTail(profile.kyc.panNumber),
+          }
           : null,
         bank: profile.bank
           ? {
-              ...profile.bank,
-              kycStatus: resolvedBankStatus,
-              rejectionReason: bankRejectionReason,
-              reviewedAt:
-                typeof csRejectionDetails.bankReviewedAt === 'string'
-                  ? csRejectionDetails.bankReviewedAt
-                  : (profile.bank.updatedAt?.toISOString() ?? null),
-              accountNumber: maskTail(profile.bank.accountNumber),
-            }
+            ...profile.bank,
+            kycStatus: resolvedBankStatus,
+            rejectionReason: bankRejectionReason,
+            reviewedAt:
+              typeof csRejectionDetails.bankReviewedAt === 'string'
+                ? csRejectionDetails.bankReviewedAt
+                : (profile.bank.updatedAt?.toISOString() ?? null),
+            accountNumber: maskTail(profile.bank.accountNumber),
+          }
           : null,
       },
     });
@@ -300,17 +310,69 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
       );
     }
 
-    if (fullName !== undefined || dob !== undefined) {
-      const current = await prisma.driverProfile.findUnique({
-        where: { id: req.user!.id },
-        select: { onboardingStatus: true },
-      });
-      if (current && current.onboardingStatus !== 'rejected' && current.onboardingStatus !== 'draft') {
-        throw new AppError(
-          403,
-          'Full name and date of birth can only be edited when KYC is rejected.',
-          'PROFILE_LOCKED',
+    if (fullName !== undefined || dob !== undefined || isOnline === true) {
+      const [current, csReviewRows] = await Promise.all([
+        prisma.driverProfile.findUnique({
+          where: { id: req.user!.id },
+          select: {
+            onboardingStatus: true,
+            kyc: { select: { verified: true, kycStatus: true } },
+            bank: { select: { kycStatus: true } },
+            vehicles: { select: { id: true, kycStatus: true } },
+          },
+        }),
+        prisma
+          .$queryRawUnsafe<{ rejection_details: Record<string, unknown> | null }[]>(
+            'SELECT rejection_details FROM public.cs_kyc_reviews WHERE driver_id = $1 LIMIT 1',
+            req.user!.id,
+          )
+          .catch(() => []),
+      ]);
+
+      const csDetails = csReviewRows[0]?.rejection_details ?? {};
+      const personalApproved = Boolean(
+        current?.kyc && (current.kyc.verified || current.kyc.kycStatus === 'approved'),
+      );
+
+      if (fullName !== undefined || dob !== undefined) {
+        const personalRejected =
+          current?.kyc?.kycStatus === 'rejected' ||
+          (current?.onboardingStatus === 'rejected' && !personalApproved);
+        if (current && !personalRejected && current.onboardingStatus !== 'draft') {
+          throw new AppError(
+            403,
+            'Full name and date of birth can only be edited when Personal KYC is rejected.',
+            'PROFILE_LOCKED',
+          );
+        }
+      }
+
+      if (isOnline === true) {
+        const hasCsBankApproval = Boolean(csDetails.bankReviewedAt) && !csDetails.bank;
+        const bankApproved = Boolean(
+          current?.bank &&
+          (current.bank.kycStatus === 'approved' ||
+            (current.bank.kycStatus !== 'rejected' &&
+              (hasCsBankApproval || current.onboardingStatus === 'approved'))),
         );
+        const csVehiclesMap =
+          (csDetails.vehicles as Record<string, { status?: string }> | undefined) ?? {};
+        const vehicleApproved = Boolean(
+          current?.vehicles.some(
+            (v) =>
+              v.kycStatus === 'approved' ||
+              (v.kycStatus === 'pending' &&
+                csVehiclesMap[v.id]?.status?.toUpperCase() === 'APPROVED'),
+          ),
+        );
+
+        if (!personalApproved || !bankApproved || !vehicleApproved) {
+          throw new AppError(
+            403,
+            'Online mode is available only after Personal KYC, Bank KYC, and Vehicle KYC are approved.',
+            'KYC_NOT_APPROVED',
+          );
+        }
       }
     }
     const parsedDob = dob ? parseDdMmYyyy(dob) : undefined;
@@ -352,6 +414,35 @@ driverRouter.patch('/me', validate({ body: updateProfileSchema }), async (req, r
     next(err);
   }
 });
+
+driverRouter.post(
+  '/push-token',
+  validate({ body: registerPushTokenSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await pushNotificationService.registerPushToken(req.user!.id, req.body);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.delete(
+  '/push-token',
+  validate({ body: unregisterPushTokenSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await pushNotificationService.unregisterPushToken(
+        req.user!.id,
+        req.body?.token ?? null,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 driverRouter.delete(
   '/me',
@@ -610,7 +701,7 @@ driverRouter.put('/kyc', validate({ body: kycSchema }), async (req, res, next) =
          SET rejection_details = COALESCE(rejection_details, '{}'::jsonb) - 'personalReviewedAt' - 'personal'
          WHERE driver_id = $1`,
         driverId,
-      ).catch(() => {});
+      ).catch(() => { });
       await onboardingProgressService.markStepCompleted(driverId, 2, tx);
       return saved;
     });
@@ -718,7 +809,7 @@ driverRouter.put('/bank', validate({ body: bankSchema }), async (req, res, next)
          SET rejection_details = COALESCE(rejection_details, '{}'::jsonb) - 'bankReviewedAt' - 'bank'
          WHERE driver_id = $1`,
         driverId,
-      ).catch(() => {});
+      ).catch(() => { });
       await onboardingProgressService.markStepCompleted(driverId, 3, tx);
       return saved;
     });
@@ -759,6 +850,35 @@ driverRouter.put('/service', validate({ body: serviceSchema }), async (req, res,
     next(err);
   }
 });
+
+driverRouter.post(
+  '/push-token',
+  validate({ body: registerPushTokenSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await pushNotificationService.registerPushToken(req.user!.id, req.body);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+driverRouter.delete(
+  '/push-token',
+  validate({ body: unregisterPushTokenSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await pushNotificationService.unregisterPushToken(
+        req.user!.id,
+        req.body?.token ?? null,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 driverRouter.delete(
   '/me',
@@ -855,34 +975,34 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
 
       const saved = existing
         ? await tx.driverVehicle.update({
-            where: { id: existing.id },
-            data: { ...vehicleData, kycStatus: 'pending', rejectionReason: null },
-            select: {
-              id: true,
-              vehicleNumber: true,
-              category: true,
-              ownershipType: true,
-              kycStatus: true,
-              updatedAt: true,
-            },
-          })
+          where: { id: existing.id },
+          data: { ...vehicleData, kycStatus: 'pending', rejectionReason: null },
+          select: {
+            id: true,
+            vehicleNumber: true,
+            category: true,
+            ownershipType: true,
+            kycStatus: true,
+            updatedAt: true,
+          },
+        })
         : await tx.driverVehicle.create({
-            data: {
-              driverId,
-              vehicleNumber: assignedVehicleNumber!,
-              ...vehicleData,
-              kycStatus: 'pending',
-              rejectionReason: null,
-            },
-            select: {
-              id: true,
-              vehicleNumber: true,
-              category: true,
-              ownershipType: true,
-              kycStatus: true,
-              updatedAt: true,
-            },
-          });
+          data: {
+            driverId,
+            vehicleNumber: assignedVehicleNumber!,
+            ...vehicleData,
+            kycStatus: 'pending',
+            rejectionReason: null,
+          },
+          select: {
+            id: true,
+            vehicleNumber: true,
+            category: true,
+            ownershipType: true,
+            kycStatus: true,
+            updatedAt: true,
+          },
+        });
       if (existing) {
         await tx.$executeRawUnsafe(
           `UPDATE public.cs_kyc_reviews
@@ -890,7 +1010,7 @@ driverRouter.put('/vehicle', validate({ body: vehicleSchema }), async (req, res,
            WHERE driver_id = $1`,
           driverId,
           existing.id,
-        ).catch(() => {});
+        ).catch(() => { });
       }
       await onboardingProgressService.markStepCompleted(driverId, 5, tx);
       return saved;
@@ -963,10 +1083,10 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
       [
         existing.brandName,
         existing.bikeModel ||
-          existing.carCategory ||
-          existing.autoType ||
-          existing.commercialServiceType ||
-          '',
+        existing.carCategory ||
+        existing.autoType ||
+        existing.commercialServiceType ||
+        '',
       ]
         .filter(Boolean)
         .join(' ') || null;
@@ -1025,7 +1145,7 @@ driverRouter.delete('/vehicles/:vehicleId', async (req, res, next) => {
          WHERE driver_id = $1`,
         driverId,
         existing.id,
-      ).catch(() => {});
+      ).catch(() => { });
     });
 
     res.json({ deleted: true, vehicleId: existing.id });

@@ -77,6 +77,9 @@ export function buildOnboardingProgressSummary(
     profile.onboardingStatus === 'approved' ||
     (step1 && step2 && step3 && step6);
 
+  const effectiveStep4 = Boolean(step4 || isOnboardingComplete);
+  const effectiveStep5 = Boolean(step5 || isOnboardingComplete);
+
   let currentStep: OnboardingStepNumber = 6;
   if (!isOnboardingComplete) {
     if (!step1) currentStep = 1;
@@ -94,8 +97,8 @@ export function buildOnboardingProgressSummary(
       step1,
       step2,
       step3,
-      step4,
-      step5,
+      step4: effectiveStep4,
+      step5: effectiveStep5,
       step6,
     },
     isOnboardingComplete,

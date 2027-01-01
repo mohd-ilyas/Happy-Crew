@@ -202,3 +202,16 @@ export const onboardingSchema = z.object({
 export const deleteAccountSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
+
+export const registerPushTokenSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .regex(/^(?:ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/, 'Invalid Expo push token'),
+  platform: z.enum(['android', 'ios']),
+  deviceName: z.string().trim().max(120).nullable().optional(),
+});
+
+export const unregisterPushTokenSchema = z.object({
+  token: z.string().trim().max(255).optional(),
+});

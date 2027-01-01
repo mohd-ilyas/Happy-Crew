@@ -2,11 +2,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,6 +24,10 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { apiRequest, showAlert } from '../../../services/api';
+import {
+  presentLocalDeviceNotification,
+  registerDeviceForPushNotifications,
+} from '../../../services/deviceNotifications';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { supabase } from './supabase';
 
@@ -120,6 +126,14 @@ const HomeScreen: React.FC = () => {
   const { palette } = useTheme();
   const themedStyles = useThemedStyles(styles);
   const { lang, t } = useLang();
+  const { width } = useWindowDimensions();
+
+  const isCompactWidth = width < 380;
+  const isTabletOrDesktop = width >= 768;
+  const toggleTrackWidth = isCompactWidth ? 46 : isTabletOrDesktop ? 60 : 52;
+  const toggleTrackHeight = isCompactWidth ? 26 : isTabletOrDesktop ? 32 : 28;
+  const toggleThumbSize = isCompactWidth ? 18 : isTabletOrDesktop ? 22 : 20;
+  const toggleLabelSize = isCompactWidth ? 10 : isTabletOrDesktop ? 12 : 11;
 
   const {
     form,
@@ -133,7 +147,7 @@ const HomeScreen: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<TabKey>('home');
 
-  const [isOnline, setIsOnline] = useState(true);
+  const [isOnline, setIsOnline] = useState(false);
   const [isTogglingOnline, setIsTogglingOnline] = useState(false);
 
   const [showNotificationsModal, setShowNotificationsModal] =
@@ -141,10 +155,6 @@ const HomeScreen: React.FC = () => {
 
   const [driverId, setDriverId] = useState<string | null>(null);
   const [driverName, setDriverName] = useState(form.fullName || '');
-
-  const [onboardingStatus, setOnboardingStatus] = useState<string>(
-    'pending_verification'
-  );
 
   const [allKycReady, setAllKycReady] = useState(false);
   const [statusLoaded, setStatusLoaded] = useState(false);
@@ -238,6 +248,8 @@ const HomeScreen: React.FC = () => {
 
     if (!token) return;
 
+    void registerDeviceForPushNotifications(token, userId);
+
     const { driver } = await apiRequest<{
       driver: {
         fullName: string;
@@ -303,9 +315,6 @@ const HomeScreen: React.FC = () => {
       setContextCrewId(driver.crewId);
     }
 
-    // Onboarding status
-    setOnboardingStatus(driver.onboardingStatus);
-
     // Account blocking
     setIsBlocked(Boolean(driver.isBlocked));
 
@@ -360,6 +369,101 @@ const HomeScreen: React.FC = () => {
     );
     setDbNotifications(driver.notifications ?? []);
 
+    if (userId) {
+      const alertItems: { key: string; title: string; body: string; data?: Record<string, unknown> }[] = [];
+      if (driver.isBlocked) {
+        alertItems.push({
+          key: `blocked:${driver.blockReason ?? ''}`,
+          title: 'Account Blocked',
+          body: driver.blockReason
+            ? `Your account has been blocked. Reason: ${driver.blockReason}`
+            : 'Your account has been blocked by Happy Crew support.',
+          data: { type: 'account_status', status: 'BLOCKED' },
+        });
+      }
+      if (pStatus === 'approved' || pStatus === 'rejected') {
+        const pReason = pStatus === 'rejected' ? (driver.kyc?.rejectionReason ?? '') : '';
+        alertItems.push({
+          key: `personal:${pStatus}:${pReason}`,
+          title: pStatus === 'approved' ? 'Personal KYC Approved' : 'Personal KYC Rejected',
+          body:
+            pStatus === 'approved'
+              ? 'Your Personal KYC has been approved.'
+              : pReason
+                ? `Reason: ${pReason}`
+                : 'Your Personal KYC was rejected. Please review and resubmit.',
+          data: { type: 'kyc', section: 'personal', status: pStatus },
+        });
+      }
+      if (bStatus === 'approved' || bStatus === 'rejected') {
+        const bReason = bStatus === 'rejected' ? (driver.bank?.rejectionReason ?? '') : '';
+        alertItems.push({
+          key: `bank:${bStatus}:${bReason}`,
+          title: bStatus === 'approved' ? 'Bank KYC Approved' : 'Bank KYC Rejected',
+          body:
+            bStatus === 'approved'
+              ? 'Your Bank KYC has been approved.'
+              : bReason
+                ? `Reason: ${bReason}`
+                : 'Your Bank KYC was rejected. Please review and resubmit.',
+          data: { type: 'kyc', section: 'bank', status: bStatus },
+        });
+      }
+      for (const v of vehicleList) {
+        if (v.kycStatus === 'approved' || v.kycStatus === 'rejected') {
+          const vNum = `Vehicle ${String(v.vehicleNumber ?? 1).padStart(2, '0')}`;
+          alertItems.push({
+            key: `vehicle:${v.id}:${v.kycStatus}:${v.rejectionReason ?? ''}`,
+            title: `${vNum} KYC ${v.kycStatus === 'approved' ? 'Approved' : 'Rejected'}`,
+            body:
+              v.kycStatus === 'approved'
+                ? `${vNum} KYC has been approved.`
+                : v.rejectionReason
+                  ? `Reason: ${v.rejectionReason}`
+                  : `${vNum} KYC was rejected.`,
+            data: { type: 'vehicle', vehicleId: v.id, status: v.kycStatus },
+          });
+        }
+      }
+      for (const n of driver.notifications ?? []) {
+        alertItems.push({
+          key: `db:${n.id}`,
+          title: n.title,
+          body: n.message,
+          data: { type: n.type, notificationId: n.id },
+        });
+      }
+
+      const storageKey = `happy_crew_device_notified_${userId}`;
+      void AsyncStorage.getItem(storageKey)
+        .then(async (raw) => {
+          const currentKeys = alertItems.map((item) => item.key);
+          if (raw === null) {
+            await AsyncStorage.setItem(storageKey, JSON.stringify(currentKeys));
+            return;
+          }
+          let knownKeys: string[] = [];
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) knownKeys = parsed.map(String);
+          } catch {
+            knownKeys = [];
+          }
+          const knownSet = new Set(knownKeys);
+          const unseenItems = alertItems.filter((item) => !knownSet.has(item.key));
+          if (unseenItems.length > 0) {
+            const merged = Array.from(new Set([...knownKeys, ...currentKeys]));
+            await AsyncStorage.setItem(storageKey, JSON.stringify(merged));
+            if (AppState.currentState === 'active') {
+              for (const item of unseenItems) {
+                await presentLocalDeviceNotification(item);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
     const reasons: string[] = [];
     if (pStatus === 'rejected' && driver.kyc?.rejectionReason) {
       reasons.push(`Personal: ${driver.kyc.rejectionReason}`);
@@ -382,7 +486,7 @@ const HomeScreen: React.FC = () => {
       approvedVehicle;
     setAllKycReady(nextAllKycReady);
 
-    const nextIsOnline = Boolean(driver.isOnline) && !driver.isBlocked;
+    const nextIsOnline = Boolean(driver.isOnline) && nextAllKycReady;
     setIsOnline(nextIsOnline);
     setStatusLoaded(true);
 
@@ -424,7 +528,6 @@ const HomeScreen: React.FC = () => {
         };
         if (cached.driverId) setDriverId(cached.driverId);
         if (cached.driverName) setDriverName(cached.driverName);
-        if (cached.onboardingStatus) setOnboardingStatus(cached.onboardingStatus);
         if (typeof cached.allKycReady === 'boolean') setAllKycReady(cached.allKycReady);
         if (typeof cached.isBlocked === 'boolean') setIsBlocked(cached.isBlocked);
         if (typeof cached.blockReason === 'string') setBlockReason(cached.blockReason);
@@ -436,7 +539,9 @@ const HomeScreen: React.FC = () => {
         if (Array.isArray(cached.rejectionReasons)) {
           setRejectionReasons(cached.rejectionReasons);
         }
-        if (typeof cached.isOnline === 'boolean') setIsOnline(cached.isOnline);
+        if (typeof cached.isOnline === 'boolean') {
+          setIsOnline(cached.isOnline && Boolean(cached.allKycReady) && !Boolean(cached.isBlocked));
+        }
         setStatusLoaded(true);
       } catch {
         // Ignore corrupt cache
@@ -499,11 +604,6 @@ const HomeScreen: React.FC = () => {
             // Update crew ID
             if (updated.crew_id) {
               setContextCrewId(updated.crew_id);
-            }
-
-            // Update onboarding status
-            if (updated.onboarding_status) {
-              setOnboardingStatus(updated.onboarding_status);
             }
 
             // Update blocked status
@@ -648,8 +748,10 @@ const HomeScreen: React.FC = () => {
   // Online / Offline Toggle
   // ----------------------------------------------------
 
+  const canToggleOnline = statusLoaded && allKycReady && !isBlocked;
+
   const handleToggleOnline = async () => {
-    if (isTogglingOnline || isBlocked) return;
+    if (isTogglingOnline || !canToggleOnline) return;
 
     const nextOnline = !isOnline;
 
@@ -828,16 +930,34 @@ const HomeScreen: React.FC = () => {
       {/* Main Content */}
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingHorizontal: isCompactWidth ? 12 : isTabletOrDesktop ? 28 : 16,
+            maxWidth: isTabletOrDesktop ? 640 : undefined,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Welcome Section */}
-        <View style={styles.welcomeRow}>
+        <View
+          style={[
+            styles.welcomeRow,
+            {
+              flexWrap: isCompactWidth ? 'wrap' : 'nowrap',
+              alignItems: isCompactWidth ? 'flex-start' : 'center',
+              rowGap: 10,
+              columnGap: 12,
+            },
+          ]}
+        >
           <View style={styles.welcome}>
             <Text
               style={[
                 styles.greeting,
-                { color: palette.text },
+                { color: palette.text, fontSize: isCompactWidth ? 13 : isTabletOrDesktop ? 16 : 14 },
               ]}
             >
               {driverName
@@ -848,7 +968,7 @@ const HomeScreen: React.FC = () => {
             <Text
               style={[
                 styles.greeting,
-                { color: palette.text },
+                { color: palette.text, fontSize: isCompactWidth ? 13 : isTabletOrDesktop ? 16 : 14 },
               ]}
             >
               {t('welcomeBack')}
@@ -856,25 +976,38 @@ const HomeScreen: React.FC = () => {
           </View>
 
           {/* Online / Offline Toggle */}
-          <View style={styles.toggleRow}>
-            <Text
-              style={[
-                styles.toggleLabel,
-                {
-                  color: isOnline
-                    ? palette.text
-                    : palette.mutedText,
-                },
-                isOnline && styles.toggleLabelActive,
-              ]}
+          <View style={[styles.toggleRow, !canToggleOnline && { opacity: 0.4 }]}>
+            <Pressable
+              onPress={() => {
+                if (!isOnline && !isTogglingOnline && canToggleOnline) {
+                  void handleToggleOnline();
+                }
+              }}
+              hitSlop={6}
+              disabled={isTogglingOnline || !canToggleOnline}
             >
-              {t('onlineLabel')}
-            </Text>
+              <Text
+                style={[
+                  styles.toggleLabel,
+                  {
+                    fontSize: toggleLabelSize,
+                    color: isOnline ? palette.text : palette.mutedText,
+                  },
+                  isOnline && styles.toggleLabelActive,
+                ]}
+                numberOfLines={1}
+              >
+                {t('onlineLabel')}
+              </Text>
+            </Pressable>
 
             <Pressable
               style={[
                 styles.toggleTrack,
                 {
+                  width: toggleTrackWidth,
+                  height: toggleTrackHeight,
+                  borderRadius: toggleTrackHeight / 2,
                   borderColor: palette.border,
                   backgroundColor: isOnline
                     ? palette.background
@@ -882,11 +1015,12 @@ const HomeScreen: React.FC = () => {
                 },
               ]}
               onPress={handleToggleOnline}
-              disabled={isTogglingOnline || isBlocked}
+              hitSlop={8}
+              disabled={isTogglingOnline || !canToggleOnline}
               accessibilityRole="switch"
               accessibilityState={{
                 checked: isOnline,
-                disabled: isTogglingOnline || isBlocked,
+                disabled: isTogglingOnline || !canToggleOnline,
               }}
               accessibilityLabel="Online or Offline status"
             >
@@ -894,6 +1028,9 @@ const HomeScreen: React.FC = () => {
                 style={[
                   styles.toggleThumb,
                   {
+                    width: toggleThumbSize,
+                    height: toggleThumbSize,
+                    borderRadius: toggleThumbSize / 2,
                     borderColor: palette.border,
                     backgroundColor: isOnline
                       ? palette.text
@@ -906,19 +1043,29 @@ const HomeScreen: React.FC = () => {
               />
             </Pressable>
 
-            <Text
-              style={[
-                styles.toggleLabel,
-                {
-                  color: !isOnline
-                    ? palette.text
-                    : palette.mutedText,
-                },
-                !isOnline && styles.toggleLabelActive,
-              ]}
+            <Pressable
+              onPress={() => {
+                if (isOnline && !isTogglingOnline && canToggleOnline) {
+                  void handleToggleOnline();
+                }
+              }}
+              hitSlop={6}
+              disabled={isTogglingOnline || !canToggleOnline}
             >
-              {t('offlineLabel')}
-            </Text>
+              <Text
+                style={[
+                  styles.toggleLabel,
+                  {
+                    fontSize: toggleLabelSize,
+                    color: !isOnline ? palette.text : palette.mutedText,
+                  },
+                  !isOnline && styles.toggleLabelActive,
+                ]}
+                numberOfLines={1}
+              >
+                {t('offlineLabel')}
+              </Text>
+            </Pressable>
           </View>
         </View>
 
@@ -1172,8 +1319,8 @@ const HomeScreen: React.FC = () => {
               showsVerticalScrollIndicator={false}
             >
               {!statusLoaded ? (
-              <ActivityIndicator color={palette.text} />
-            ) : isBlocked ? (
+                <ActivityIndicator color={palette.text} />
+              ) : isBlocked ? (
                 <View
                   style={[
                     styles.notificationItem,
@@ -1564,14 +1711,17 @@ const styles = StyleSheet.create({
   // Welcome
   welcomeRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    columnGap: 12,
+    rowGap: 10,
     marginBottom: 20,
   },
 
   welcome: {
     flex: 1,
-    minWidth: 0,
+    minWidth: 140,
     gap: 4,
   },
 
@@ -1585,7 +1735,8 @@ const styles = StyleSheet.create({
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 6,
+    flexShrink: 0,
+    columnGap: 8,
     marginTop: 2,
   },
 

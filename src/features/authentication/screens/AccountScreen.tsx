@@ -16,17 +16,32 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AuthStackParamList } from '../../../navigation/types';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { apiRequest, requireSessionToken } from '../../../services/api';
+import { apiRequest, requireSessionToken, uploadSelectedDocuments } from '../../../services/api';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
+import { shareReferralInvite } from '../components/shareReferral';
 import { calculateAge } from '../components/signUpShared';
 import { supabase } from './supabase';
+
+const AccountShareIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Circle cx={18} cy={5} r={2.5} stroke={color} strokeWidth={1.8} />
+    <Circle cx={6} cy={12} r={2.5} stroke={color} strokeWidth={1.8} />
+    <Circle cx={18} cy={19} r={2.5} stroke={color} strokeWidth={1.8} />
+    <Path
+      d="m8.2 10.9 7.6-4.8m-7.6 6.9 7.6 4.8"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
 
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Account'>;
 
@@ -224,7 +239,16 @@ const AccountScreen: React.FC = () => {
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(baseStyles);
-  const { form, setForm, gender, crewId: contextCrewId, setCrewId: setContextCrewId } = useSignUp();
+  const {
+    form,
+    setForm,
+    gender,
+    crewId: contextCrewId,
+    setCrewId: setContextCrewId,
+    documents,
+    setDocuments,
+    pickCameraPhoto,
+  } = useSignUp();
   const [profile, setProfile] = useState<AccountProfile>({
     fullName: form.fullName,
     mobileNumber: form.mobile,
@@ -239,6 +263,7 @@ const AccountScreen: React.FC = () => {
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [driverId, setDriverId] = useState<string | null>(null);
   const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
+  const [personalKycStatus, setPersonalKycStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
   const [isEditing, setIsEditing] = useState(false);
@@ -262,6 +287,23 @@ const AccountScreen: React.FC = () => {
           if (nextStatus) {
             setOnboardingStatus(nextStatus);
           }
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'driver_kyc',
+          filter: `driver_id=eq.${driverId}`,
+        },
+        (payload) => {
+          const nextKyc = payload.new as {
+            verified?: boolean;
+            kyc_status?: 'pending' | 'approved' | 'rejected';
+          };
+          if (nextKyc.verified) setPersonalKycStatus('approved');
+          else if (nextKyc.kyc_status) setPersonalKycStatus(nextKyc.kyc_status);
         },
       )
       .subscribe();
@@ -293,6 +335,7 @@ const AccountScreen: React.FC = () => {
             languages: string[];
             referralCode: string | null;
             onboardingStatus?: string;
+            kyc?: { verified?: boolean; kycStatus?: 'pending' | 'approved' | 'rejected' | null } | null;
             isBlocked?: boolean;
             blockReason?: string;
             documents?: { field: string }[];
@@ -302,6 +345,13 @@ const AccountScreen: React.FC = () => {
         if (!active) return;
         if (driver.onboardingStatus) {
           setOnboardingStatus(driver.onboardingStatus);
+        }
+        if (driver.kyc) {
+          setPersonalKycStatus(
+            driver.kyc.verified ? 'approved' : (driver.kyc.kycStatus ?? 'pending'),
+          );
+        } else {
+          setPersonalKycStatus(null);
         }
         setIsBlocked(Boolean(driver.isBlocked));
         setBlockReason(driver.blockReason ?? '');
@@ -533,7 +583,14 @@ const AccountScreen: React.FC = () => {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
-  const canEditIdentityFields = !isBlocked && onboardingStatus === 'rejected';
+  const canEditIdentityFields =
+    !isBlocked &&
+    (personalKycStatus === 'rejected' ||
+      (onboardingStatus === 'rejected' && personalKycStatus !== 'approved'));
+
+  const handleShareReferral = async () => {
+    await shareReferralInvite(crewId || profile.referralCode || profile.username, profile.fullName);
+  };
 
   const handleEditSavePress = async () => {
     if (savingProfile || isBlocked) return;
@@ -555,6 +612,22 @@ const AccountScreen: React.FC = () => {
         const { data: sessionData } = await supabase.auth.getSession();
         const token = sessionData.session?.access_token;
         if (token) {
+          if (canEditIdentityFields && documents.profilePhoto) {
+            await uploadSelectedDocuments(documents, ['profilePhoto'], token);
+            const refreshedPhoto = await apiRequest<{ viewUrl: string }>(
+              '/api/documents/profile_photo/view-url',
+              { token },
+            ).catch(() => null);
+            if (refreshedPhoto?.viewUrl) {
+              setProfilePhotoUrl(refreshedPhoto.viewUrl);
+            }
+            setDocuments((current) => {
+              const next = { ...current };
+              delete next.profilePhoto;
+              return next;
+            });
+          }
+
           const languages = profile.languagesKnown
             .split(',')
             .map((item) => item.trim())
@@ -676,181 +749,217 @@ const AccountScreen: React.FC = () => {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-        {isBlocked ? (
-          <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 10, marginBottom: 12 }}>
-            <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
-              {blockReason
-                ? `${t('accountBlockedTitle')} (${blockReason})`
-                : t('accountBlockedTitle')}
-            </Text>
-          </View>
-        ) : null}
-        <View style={styles.profileCard}>
-          <View style={[styles.profileIcon, { overflow: 'hidden' }]}>
-            {profilePhotoUrl ? (
-              <Image
-                source={{ uri: profilePhotoUrl }}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="cover"
-              />
-            ) : (
-              <Svg width={38} height={38} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
-                  stroke={palette.text}
-                  strokeWidth={1.5}
-                />
-              </Svg>
-            )}
-          </View>
-          <View style={styles.profileDetails}>
-            <Text style={styles.profileName}>{profile.fullName || ' '}</Text>
-            <Text style={styles.profileMeta}>{t('noRatingsYet')}</Text>
-          </View>
-          <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
-            <Text style={styles.crewIdLabel}>{t('crewIdLabel')}</Text>
-            <Text style={styles.crewIdValue}>{crewId || t('notAvailable')}</Text>
-          </View>
-        </View>
-
-        {showSaveNotice ? (
-          <Text style={styles.saveNotice}>
-            {saveNoticeText}
-          </Text>
-        ) : null}
-
-        <AccountField
-          label={t('fullName')}
-          value={profile.fullName}
-          editable={isEditing && canEditIdentityFields}
-          placeholder={t('enterFullName')}
-          onChangeText={(value) => updateProfile('fullName', value)}
-        />
-        <View style={styles.field}>
-          <Text style={styles.label}>{t('registeredMobileLabel').toUpperCase()}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
-              value={profile.mobileNumber}
-              editable={false}
-              placeholder={t('notProvided')}
-              placeholderTextColor={palette.placeholder}
-            />
-            <Pressable
-              style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
-              onPress={() => openContactModal('mobile')}
-              disabled={isBlocked}
-              accessibilityRole="button"
-              accessibilityLabel="Edit registered mobile number"
-            >
-              <Text style={styles.saveText}>{t('edit').toUpperCase()}</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.field}>
-          <Text style={styles.label}>{t('registeredEmailLabel').toUpperCase()}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
-              value={profile.email}
-              editable={false}
-              placeholder={t('notProvided')}
-              placeholderTextColor={palette.placeholder}
-            />
-            <Pressable
-              style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
-              onPress={() => openContactModal('email')}
-              disabled={isBlocked}
-              accessibilityRole="button"
-              accessibilityLabel="Edit registered email address"
-            >
-              <Text style={styles.saveText}>{t('edit').toUpperCase()}</Text>
-            </Pressable>
-          </View>
-        </View>
-        <AccountField
-          label={t('username')}
-          value={profile.username}
-          editable={isEditing}
-          placeholder={t('enterUsername')}
-          onChangeText={(value) => updateProfile('username', value)}
-        />
-
-        <View style={styles.field}>
-          <Text style={styles.label}>{t('password').toUpperCase()}</Text>
-          <Pressable
-            style={styles.changePasswordButton}
-            onPress={() => {
-              setPasswordError('');
-              setShowChangePasswordModal(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t('changePassword')}
-          >
-            <Text style={styles.changePasswordText}>{t('changePassword').toUpperCase()}</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.row}>
-          <AccountDateField
-            label={t('dateOfBirth')}
-            value={profile.dateOfBirth}
-            editable={isEditing && canEditIdentityFields}
-            onChangeText={(value) => updateProfile('dateOfBirth', value)}
-          />
-          <View style={styles.fieldSmall}>
-            <Text style={styles.label}>{t('age').toUpperCase()}</Text>
-            <TextInput
-              style={styles.input}
-              value={computedAge || t('notAvailable')}
-              editable={false}
-            />
-          </View>
-        </View>
-
-        <View style={styles.field}>
-          <Text style={styles.label}>{t('yourGender').toUpperCase()}</Text>
-          <View style={styles.row}>
-            {(['male', 'female'] as const).map((option) => {
-              const selected = profile.gender === option;
-              return (
+          {isBlocked ? (
+            <View style={{ borderWidth: 1.5, borderColor: '#DC2626', padding: 10, marginBottom: 12 }}>
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
+                {blockReason
+                  ? `${t('accountBlockedTitle')} (${blockReason})`
+                  : t('accountBlockedTitle')}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.profileCard}>
+            <View style={{ alignItems: 'center', marginRight: 14 }}>
+              <View style={[styles.profileIcon, { overflow: 'hidden', marginRight: 0 }]}>
+                {documents.profilePhoto?.uri || profilePhotoUrl ? (
+                  <Image
+                    source={{ uri: documents.profilePhoto?.uri || profilePhotoUrl }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Svg width={38} height={38} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 21v-2a7.5 7.5 0 0 1 15 0v2"
+                      stroke={palette.text}
+                      strokeWidth={1.5}
+                    />
+                  </Svg>
+                )}
+              </View>
+              {isEditing && canEditIdentityFields ? (
                 <Pressable
-                  key={option}
-                  style={[
-                    styles.genderBox,
-                    selected && styles.genderBoxSelected,
-                    styles.genderBoxReadOnly,
-                  ]}
-                  disabled
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
+                  style={[styles.saveButton, { marginTop: 6, height: 26, paddingHorizontal: 8 }]}
+                  onPress={() => void pickCameraPhoto('profilePhoto')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change profile photo"
                 >
-                  <Text style={[styles.genderText, selected && styles.genderTextSelected]}>
-                    {option === 'male' ? t('male').toUpperCase() : t('female').toUpperCase()}
-                  </Text>
+                  <Text style={styles.saveText}>CHANGE PHOTO</Text>
                 </Pressable>
-              );
-            })}
+              ) : null}
+            </View>
+            <View style={styles.profileDetails}>
+              <Text style={styles.profileName}>{profile.fullName || ' '}</Text>
+              <Text style={styles.profileMeta}>{t('noRatingsYet')}</Text>
+            </View>
+            <View style={styles.crewIdInfo} accessibilityLabel={`crew ID: ${crewId || 'Not available'}`}>
+              <Text style={styles.crewIdLabel}>{t('crewIdLabel')}</Text>
+              <Text style={styles.crewIdValue}>{crewId || t('notAvailable')}</Text>
+            </View>
           </View>
-        </View>
 
-        <AccountField
-          label={t('languagesKnown')}
-          value={profile.languagesKnown}
-          editable={isEditing}
-          placeholder={t('languagesKnown')}
-          onChangeText={(value) => updateProfile('languagesKnown', value)}
-        />
-        <AccountField
-          label={t('yourReferralCode')}
-          value={crewId || profile.referralCode}
-          editable={false}
-          placeholder={t('notAvailable')}
-        />
+          {showSaveNotice ? (
+            <Text style={styles.saveNotice}>
+              {saveNoticeText}
+            </Text>
+          ) : null}
 
-        <Text style={styles.footer}>© {t('companyFooterLlp')}</Text>
-      </ScrollView>
+          <AccountField
+            label={t('fullName')}
+            value={profile.fullName}
+            editable={isEditing && canEditIdentityFields}
+            placeholder={t('enterFullName')}
+            onChangeText={(value) => updateProfile('fullName', value)}
+          />
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('registeredMobileLabel').toUpperCase()}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={profile.mobileNumber}
+                editable={false}
+                placeholder={t('notProvided')}
+                placeholderTextColor={palette.placeholder}
+              />
+              <Pressable
+                style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
+                onPress={() => openContactModal('mobile')}
+                disabled={isBlocked}
+                accessibilityRole="button"
+                accessibilityLabel="Edit registered mobile number"
+              >
+                <Text style={styles.saveText}>{t('edit').toUpperCase()}</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('registeredEmailLabel').toUpperCase()}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={profile.email}
+                editable={false}
+                placeholder={t('notProvided')}
+                placeholderTextColor={palette.placeholder}
+              />
+              <Pressable
+                style={[styles.saveButton, isBlocked && { opacity: 0.4 }]}
+                onPress={() => openContactModal('email')}
+                disabled={isBlocked}
+                accessibilityRole="button"
+                accessibilityLabel="Edit registered email address"
+              >
+                <Text style={styles.saveText}>{t('edit').toUpperCase()}</Text>
+              </Pressable>
+            </View>
+          </View>
+          <AccountField
+            label={t('username')}
+            value={profile.username}
+            editable={isEditing}
+            placeholder={t('enterUsername')}
+            onChangeText={(value) => updateProfile('username', value)}
+          />
+
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('password').toUpperCase()}</Text>
+            <Pressable
+              style={styles.changePasswordButton}
+              onPress={() => {
+                setPasswordError('');
+                setShowChangePasswordModal(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('changePassword')}
+            >
+              <Text style={styles.changePasswordText}>{t('changePassword').toUpperCase()}</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.row}>
+            <AccountDateField
+              label={t('dateOfBirth')}
+              value={profile.dateOfBirth}
+              editable={isEditing && canEditIdentityFields}
+              onChangeText={(value) => updateProfile('dateOfBirth', value)}
+            />
+            <View style={styles.fieldSmall}>
+              <Text style={styles.label}>{t('age').toUpperCase()}</Text>
+              <TextInput
+                style={styles.input}
+                value={computedAge || t('notAvailable')}
+                editable={false}
+              />
+            </View>
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('yourGender').toUpperCase()}</Text>
+            <View style={styles.row}>
+              {(['male', 'female'] as const).map((option) => {
+                const selected = profile.gender === option;
+                return (
+                  <Pressable
+                    key={option}
+                    style={[
+                      styles.genderBox,
+                      selected && styles.genderBoxSelected,
+                      styles.genderBoxReadOnly,
+                    ]}
+                    disabled
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                  >
+                    <Text style={[styles.genderText, selected && styles.genderTextSelected]}>
+                      {option === 'male' ? t('male').toUpperCase() : t('female').toUpperCase()}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <AccountField
+            label={t('languagesKnown')}
+            value={profile.languagesKnown}
+            editable={isEditing}
+            placeholder={t('languagesKnown')}
+            onChangeText={(value) => updateProfile('languagesKnown', value)}
+          />
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('yourReferralCode').toUpperCase()}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={crewId || profile.referralCode}
+                editable={false}
+                placeholder={t('notAvailable')}
+                placeholderTextColor={palette.placeholder}
+              />
+              <Pressable
+                style={[
+                  styles.saveButton,
+                  {
+                    width: 42,
+                    height: 42,
+                    paddingHorizontal: 0,
+                    marginLeft: 0,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                ]}
+                onPress={() => void handleShareReferral()}
+                accessibilityRole="button"
+                accessibilityLabel="Share referral code"
+              >
+                <AccountShareIcon color="#FFFFFF" />
+              </Pressable>
+            </View>
+          </View>
+
+          <Text style={styles.footer}>© {t('companyFooterLlp')}</Text>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       <Modal
@@ -1122,6 +1231,19 @@ const baseStyles = StyleSheet.create({
   profileDetails: { flex: 1, minWidth: 0 },
   profileName: { fontSize: 18, fontWeight: '800', color: '#000' },
   profileMeta: { marginTop: 6, fontSize: 11, fontWeight: '700', color: '#000' },
+  changePhotoButton: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    backgroundColor: '#000',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  changePhotoButtonText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
   crewIdInfo: { alignItems: 'flex-end', marginLeft: 8 },
   crewIdLabel: { fontSize: 8, fontWeight: '900', color: '#000' },
   crewIdValue: {
@@ -1137,6 +1259,7 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#000',
     paddingHorizontal: 10,
     height: 30,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   saveText: { color: '#FFF', fontSize: 9, fontWeight: '800' },

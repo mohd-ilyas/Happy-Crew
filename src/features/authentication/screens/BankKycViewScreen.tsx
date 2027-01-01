@@ -1,25 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { AppHeader } from '../../../components/common/AppHeader';
 import ScreenContainer from '../../../components/layout/ScreenContainer';
 import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { AuthStackParamList } from '../../../navigation/types';
 import { apiRequest, requireSessionToken, showAlert } from '../../../services/api';
 import { supabase } from './supabase';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { BankValues, FormField, signUpStyles } from '../components/signUpShared';
 
-type Navigation = NativeStackNavigationProp<AuthStackParamList, 'BankKycView'>;
-
 let bankKycChannelSeq = 0;
 
 const BankKycViewScreen: React.FC = () => {
-  const navigation = useNavigation<Navigation>();
   const { t } = useLang();
   const { palette } = useTheme();
   const styles = useThemedStyles(signUpStyles);
@@ -30,7 +25,6 @@ const BankKycViewScreen: React.FC = () => {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [hasSavedBank, setHasSavedBank] = useState(false);
   const [bankStatus, setBankStatus] = useState<'pending' | 'approved' | 'rejected'>('pending');
-  const [onboardingStatus, setOnboardingStatus] = useState<string>('draft');
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
@@ -60,11 +54,8 @@ const BankKycViewScreen: React.FC = () => {
           (payload) => {
             if (!active) return;
             const nextStatus = (payload.new as { onboarding_status?: string }).onboarding_status;
-            if (nextStatus) {
-              setOnboardingStatus(nextStatus);
-              if (nextStatus === 'approved') {
-                setIsResubmitting(false);
-              }
+            if (nextStatus === 'approved') {
+              setIsResubmitting(false);
             }
           },
         )
@@ -135,7 +126,6 @@ const BankKycViewScreen: React.FC = () => {
           }>('/api/drivers/me', { token });
 
           if (!active) return;
-          setOnboardingStatus(driver.onboardingStatus);
           setIsBlocked(Boolean(driver.isBlocked));
           setBlockReason(driver.blockReason ?? '');
           if (driver.bank) {
@@ -229,7 +219,6 @@ const BankKycViewScreen: React.FC = () => {
       setIsResubmitting(false);
       setSavedBankSnapshot({ ...bank });
       setBankStatus('pending');
-      setOnboardingStatus('pending_verification');
       setShowSuccessModal(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to save bank details');

@@ -10,6 +10,7 @@ import { useLang } from '../../../context/LangContext';
 import { useSignUp } from '../../../context/SignUpContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { apiRequest } from '../../../services/api';
+import { unregisterDevicePushToken } from '../../../services/deviceNotifications';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { supabase } from './supabase';
 
@@ -125,7 +126,7 @@ const ProfileScreen: React.FC = () => {
               .then((res) => {
                 if (active) setProfilePhotoUrl(res.viewUrl);
               })
-              .catch(() => {});
+              .catch(() => { });
           } else {
             setProfilePhotoUrl('');
           }
@@ -269,7 +270,9 @@ const ProfileScreen: React.FC = () => {
         <Pressable
           style={[styles.menuItem, { borderColor: palette.border, backgroundColor: palette.surface }]}
           onPress={async () => {
-            await supabase.auth.signOut().catch(() => {});
+            const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+            await unregisterDevicePushToken(data.session?.access_token);
+            await supabase.auth.signOut().catch(() => { });
             resetAllSignUp();
             navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
           }}

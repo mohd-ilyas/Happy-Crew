@@ -7,7 +7,7 @@ import { createEmailOtpService } from '../emailOtp.service.js';
 import { createOtpService } from '../otp.service.js';
 import { createPasswordResetService } from '../passwordReset.service.js';
 
-function createMockStores(driversList: Array<{ id: string; fullName: string; mobile: string; email: string | null; onboardingStatus?: 'draft' | 'pending_verification' | 'approved' | 'rejected' }>) {
+function createMockStores(driversList: { id: string; fullName: string; mobile: string; email: string | null; onboardingStatus?: 'draft' | 'pending_verification' | 'approved' | 'rejected' }[]) {
   const phoneStore = new Map<string, any>();
   const emailStore = new Map<string, any>();
 

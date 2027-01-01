@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -35,6 +36,7 @@ import { useSignUp } from '../../../context/SignUpContext';
 import { useThemedStyles } from '../../../theme/useThemedStyles';
 import { apiRequest, showAlert } from '../../../services/api';
 import { hydrateDriverFromSession } from '../components/hydrateDriverProfile';
+import { extractReferralCodeFromUrl } from '../components/shareReferral';
 import { supabase } from './supabase';
 
 
@@ -97,12 +99,26 @@ const LoginScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    const handleIncomingReferral = (url?: string | null) => {
+      const refCode = extractReferralCodeFromUrl(url);
+      if (!refCode || !active) return;
+      setForm((prev) => ({ ...prev, referralCode: refCode }));
+      navigation.navigate('SignUp');
+    };
+
     (async () => {
       try {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
-        if (!token || !active) return;
-
+        if (!token || !active) {
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            handleIncomingReferral(window.location.href);
+          } else {
+            const initialUrl = await Linking.getInitialURL().catch(() => null);
+            handleIncomingReferral(initialUrl);
+          }
+          return;
+        }
 
         const targetRoute = await hydrateDriverFromSession(token, {
           setForm,

@@ -6,7 +6,7 @@ import { createEmailOtpService } from '../../auth/emailOtp.service.js';
 import { createOtpService } from '../../auth/otp.service.js';
 import { createContactChangeService } from '../contactChange.service.js';
 
-function createContactMockEnv(initialDrivers: Array<{ id: string; fullName: string; mobile: string; email: string | null }>) {
+function createContactMockEnv(initialDrivers: { id: string; fullName: string; mobile: string; email: string | null }[]) {
   const drivers = initialDrivers.map((d) => ({ ...d, mobileVerified: true, mobileVerifiedAt: new Date(), emailVerified: Boolean(d.email), emailVerifiedAt: d.email ? new Date() : null }));
   const phoneStore = new Map<string, any>();
   const emailStore = new Map<string, any>();

@@ -27,9 +27,9 @@ function createMockDeleteEnv() {
   };
 
   let reviewDetails: Record<string, unknown> = {};
-  const deletedAccounts: Array<{ driverId: string; snapshot: string }> = [];
-  const auditLogs: Array<{ action: string; section: string }> = [];
-  const bannedUsers: Array<{ uid: string; ban_duration?: string }> = [];
+  const deletedAccounts: { driverId: string; snapshot: string }[] = [];
+  const auditLogs: { action: string; section: string }[] = [];
+  const bannedUsers: { uid: string; ban_duration?: string }[] = [];
 
   interface MockPrisma {
     driverProfile: {
